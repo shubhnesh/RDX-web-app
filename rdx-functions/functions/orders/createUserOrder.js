@@ -421,29 +421,34 @@ exports.createUserOrder = functions
     const freeDeliveryAbove = Number(fees.free_delivery_above) || 0;
     const longDistanceFeeValue = Number(fees.long_distance_fee) || 0;
 
-    // Master switch + individual toggles for non-GST fees.
-    let masterFeesOn = fees.fees_enabled !== false;
-    let lateNightDeliveryOn = fees.late_night_delivery !== false;
-    let longDistanceDeliveryOn = fees.long_distance_delivery !== false;
-    if (fees.fees_enabled === undefined) {
+    // Individual toggles for non-GST fees. Require explicit true so missing
+    // fields default OFF (fees stay hidden on user checkout until admin enables).
+    let lateNightDeliveryOn = fees.late_night_delivery === true;
+    let longDistanceDeliveryOn = fees.long_distance_delivery === true;
+    if (
+      fees.late_night_delivery === undefined ||
+      fees.long_distance_delivery === undefined
+    ) {
       for (const id of ["restaurant", "config", "main", "general"]) {
         const s = await db.collection("settings").doc(id).get();
         if (s.exists) {
           const d = s.data() || {};
-          if (d.fees_enabled !== undefined) masterFeesOn = d.fees_enabled !== false;
-          if (d.late_night_delivery !== undefined) {
-            lateNightDeliveryOn = d.late_night_delivery !== false;
+          if (
+            fees.late_night_delivery === undefined &&
+            d.late_night_delivery !== undefined
+          ) {
+            lateNightDeliveryOn = d.late_night_delivery === true;
           }
-          if (d.long_distance_delivery !== undefined) {
-            longDistanceDeliveryOn = d.long_distance_delivery !== false;
+          if (
+            fees.long_distance_delivery === undefined &&
+            d.long_distance_delivery !== undefined
+          ) {
+            longDistanceDeliveryOn = d.long_distance_delivery === true;
           }
           break;
         }
       }
     }
-
-    // Customer app: long distance only when client sends the flag (amount still server-owned).
-    const applyLongDistanceFee = !!(data && data.apply_long_distance_fee);
 
     // 3. Build order lines with authoritative server prices
     let itemTotal = 0;
@@ -976,11 +981,17 @@ exports.createUserOrder = functions
     // Long-distance: client flag only (optional at checkout).
     // Delivery fee: always for delivery orders (customer app is delivery).
     const isLate = isLateNight(now, lateNightStart, lateNightEnd);
+    // Late night: admin toggle ON + inside time window.
     const lateNightFee =
-      lateNightDeliveryOn && isLate ? lateNightFeeValue : 0;
-    const longDistanceFee = applyLongDistanceFee
-      ? longDistanceFeeValue
-      : 0;
+      lateNightDeliveryOn && isLate && lateNightFeeValue > 0
+        ? lateNightFeeValue
+        : 0;
+    // Long distance: admin toggle ON (customer orders are always delivery).
+    // Amount is still server-owned; client never sends the fee value.
+    const longDistanceFee =
+      longDistanceDeliveryOn && longDistanceFeeValue > 0
+        ? longDistanceFeeValue
+        : 0;
 
     let finalDeliveryFee = deliveryFeeBase;
     if (freeDeliveryAbove > 0 && itemTotal >= freeDeliveryAbove) {

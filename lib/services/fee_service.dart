@@ -22,7 +22,7 @@ class FeeService {
     return CheckoutFees.fromJson(Map<String, dynamic>.from(snap.data()!));
   }
 
-  /// Live updates when admin changes fees (optional).
+  /// Live updates when admin changes fees / toggles.
   Stream<CheckoutFees> watchFees() {
     return _firestore.doc(_feesPath).snapshots().map((snap) {
       if (!snap.exists || snap.data() == null) return CheckoutFees.empty;

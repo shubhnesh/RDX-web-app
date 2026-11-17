@@ -487,6 +487,8 @@ class OrderModel {
   final double couponDiscount;
   final String? couponCode;
   final double deliveryFee;
+  final double lateNightFee;
+  final double longDistanceFee;
   final double taxes;
 
   /// GST rate applied by the server (e.g. 5.0 for 5%).
@@ -534,6 +536,8 @@ class OrderModel {
     this.couponDiscount = 0,
     this.couponCode,
     this.deliveryFee = 0,
+    this.lateNightFee = 0,
+    this.longDistanceFee = 0,
     this.taxes = 0,
     this.gstPercent = 0,
     this.rewardPointsUsed = 0,
@@ -614,6 +618,8 @@ class OrderModel {
       couponDiscount: couponDiscount,
       couponCode: couponCode,
       deliveryFee: deliveryFee,
+      lateNightFee: lateNightFee,
+      longDistanceFee: longDistanceFee,
       taxes: taxes,
       gstPercent: gstPercent,
       rewardPointsUsed: rewardPointsUsed,
@@ -676,6 +682,8 @@ class OrderModel {
       couponDiscount: _parseDouble(json['coupon_discount']),
       couponCode: _parseNullableString(json['coupon_code']),
       deliveryFee: _parseDouble(json['delivery_fee']),
+      lateNightFee: _parseDouble(json['late_night_fee']),
+      longDistanceFee: _parseDouble(json['long_distance_fee']),
       taxes: _parseDouble(json['taxes']),
       gstPercent: _parseDouble(json['gst_percent']),
       rewardPointsUsed: _parseInt(json['reward_points_used']),
@@ -733,6 +741,8 @@ class OrderModel {
       'coupon_discount': couponDiscount,
       'coupon_code': couponCode,
       'delivery_fee': deliveryFee,
+      'late_night_fee': lateNightFee,
+      'long_distance_fee': longDistanceFee,
       'taxes': taxes,
       'gst_percent': gstPercent,
       'reward_points_used': rewardPointsUsed,
@@ -951,6 +961,18 @@ extension OrderBillX on OrderModel {
         OrderBillLine(
           label: 'Delivery fee',
           amount: deliveryFee,
+          kind: OrderBillLineKind.addition,
+        ),
+      if (lateNightFee > 0)
+        OrderBillLine(
+          label: 'Late Night Delivery',
+          amount: lateNightFee,
+          kind: OrderBillLineKind.addition,
+        ),
+      if (longDistanceFee > 0)
+        OrderBillLine(
+          label: 'Long Distance Fee',
+          amount: longDistanceFee,
           kind: OrderBillLineKind.addition,
         ),
       if (taxes > 0)

@@ -64,8 +64,8 @@ async function loadFeeToggles() {
       const d = snap.data() || {};
       return {
         feesEnabled: d.fees_enabled !== false && d.order_fees_enabled !== false,
-        lateNightDelivery: d.late_night_delivery !== false,
-        longDistanceDelivery: d.long_distance_delivery !== false,
+        lateNightDelivery: d.late_night_delivery === true,
+        longDistanceDelivery: d.long_distance_delivery === true,
       };
     }
   }
@@ -81,8 +81,8 @@ async function loadFeeToggles() {
   }
   return {
     feesEnabled: true,
-    lateNightDelivery: true,
-    longDistanceDelivery: true,
+    lateNightDelivery: false,
+    longDistanceDelivery: false,
   };
 }
 

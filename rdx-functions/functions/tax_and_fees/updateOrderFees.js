@@ -8,6 +8,7 @@
  * Client payload (SettingsService):
  *   { action: "updateFees", fees: { gst_percent, late_night_fee, ... } }
  *   { action: "setEnabled", enabled: boolean }
+ *   { action: "setToggle", field: "late_night_delivery"|"long_distance_delivery", value: boolean }
  */
 
 "use strict";
@@ -89,7 +90,7 @@ function normalizeFees(raw) {
     );
   }
 
-  return {
+  const result = {
     gst_percent: gstPercent,
     late_night_fee: lateNightFee,
     late_night_start: lateNightStart,
@@ -98,7 +99,22 @@ function normalizeFees(raw) {
     delivery_fee: deliveryFee,
     free_delivery_above: freeDeliveryAbove,
   };
+
+  // Optional toggles when sent with amount updates
+  if (typeof raw.late_night_delivery === "boolean") {
+    result.late_night_delivery = raw.late_night_delivery;
+  }
+  if (typeof raw.long_distance_delivery === "boolean") {
+    result.long_distance_delivery = raw.long_distance_delivery;
+  }
+
+  return result;
 }
+
+const TOGGLE_FIELDS = new Set([
+  "late_night_delivery",
+  "long_distance_delivery",
+]);
 
 // APP: ADMIN APP — restaurant order-fee configuration.
 const updateOrderFees = functions
@@ -121,6 +137,30 @@ const updateOrderFees = functions
       return { ok: true, fees_enabled: enabled };
     }
 
+    if (action === "setToggle") {
+      const field = String((data && data.field) || "").trim();
+      if (!TOGGLE_FIELDS.has(field) || typeof (data && data.value) !== "boolean") {
+        throw new functions.https.HttpsError(
+          "invalid-argument",
+          'field must be "late_night_delivery" or "long_distance_delivery" and value a boolean.'
+        );
+      }
+      await feesRef.set(
+        {
+          [field]: data.value,
+          updated_at: admin.firestore.FieldValue.serverTimestamp(),
+          updated_by: callerUid,
+        },
+        { merge: true }
+      );
+      logger.info("updateOrderFees setToggle", {
+        field,
+        value: data.value,
+        by: callerUid,
+      });
+      return { ok: true, [field]: data.value };
+    }
+
     if (action === "updateFees") {
       const fees = normalizeFees(data && data.fees);
       await feesRef.set(
@@ -140,7 +180,7 @@ const updateOrderFees = functions
 
     throw new functions.https.HttpsError(
       "invalid-argument",
-      'action must be "updateFees" or "setEnabled".'
+      'action must be "updateFees", "setEnabled", or "setToggle".'
     );
   });
 

@@ -256,6 +256,9 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     final estimatedGst = fees?.gstOn(taxableBase) ?? 0.0;
     // Always name the exact tax (e.g. "GST (5%)"), never a generic "Taxes".
     final gstLabel = fees?.gstLabel() ?? 'GST';
+    // Late-night / long-distance only when admin toggles are ON.
+    final lateNightFeeEstimate = fees?.lateNightFeeNow() ?? 0.0;
+    final longDistanceFeeEstimate = fees?.longDistanceFeeIfEnabled() ?? 0.0;
     final feesLoaded = checkoutFeesAsync.hasValue;
     if (kDebugMode && feesLoaded && estimatedGst == 0 && taxableBase > 0) {
       debugPrint('[Checkout] GST is 0 for taxable base $taxableBase '
@@ -264,7 +267,11 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
           'CheckoutFees.fromJson).');
     }
     final totalSavings = activeDiscount + rewardDiscount;
-    final estimatedTotal = (taxableBase + estimatedGst + deliveryFeeEstimate)
+    final estimatedTotal = (taxableBase +
+            estimatedGst +
+            deliveryFeeEstimate +
+            lateNightFeeEstimate +
+            longDistanceFeeEstimate)
         .clamp(0.0, double.infinity);
 
     return Scaffold(
@@ -655,6 +662,20 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                           'Delivery fee',
                           0,
                           trailingText: 'FREE',
+                        ),
+                      if (lateNightFeeEstimate > 0)
+                        _billRow(
+                          context,
+                          'Late Night Delivery',
+                          lateNightFeeEstimate,
+                          isAddition: true,
+                        ),
+                      if (longDistanceFeeEstimate > 0)
+                        _billRow(
+                          context,
+                          'Long Distance Fee',
+                          longDistanceFeeEstimate,
+                          isAddition: true,
                         ),
                       // Tax is charged on the amount AFTER coupon + reward
                       // deductions, so show that base when deductions exist.
