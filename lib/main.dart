@@ -8,6 +8,7 @@ import 'core/theme/app_colors.dart';
 import 'core/router/app_router.dart';
 import 'core/constants/storage_keys.dart';
 import 'core/cache/cache_service.dart';
+import 'services/notification_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -17,6 +18,7 @@ Future<void> main() async {
   //   iOS     -> ios/Runner/GoogleService-Info.plist
   //   Web     -> the <script> config block in web/index.html
   await Firebase.initializeApp();
+  await NotificationService.instance.initialize();
   if (!kIsWeb) {
     switch (defaultTargetPlatform) {
       case TargetPlatform.android:

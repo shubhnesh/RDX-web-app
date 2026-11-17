@@ -1,17 +1,3 @@
-/**
- * Server-side reward (coins) configuration — fixed policy for the user app.
- *
- * Rules (non-negotiable, enforced only in Cloud Functions):
- * - Points are awarded ONLY for orders with order_source === "app".
- * - Legacy points are awarded when status becomes "delivered" AND payment_status === "paid".
- * - Legacy earning bands (based on server order total after coupon, before fees/tax):
- *     0 – 499.99 ₹  → random integer 1–4
- *     500 ₹ and up  → random integer 5–9
- * - 1 point = 1 INR discount when redeeming.
- * - Max points redeemable per order = 100 (even if wallet balance is higher).
- * - Clients cannot write wallets or ledger; all generation & deduction is server-side.
- */
-
 "use strict";
 
 module.exports = {
