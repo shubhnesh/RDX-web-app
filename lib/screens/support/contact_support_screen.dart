@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/text_styles.dart';
 import '../../core/utils/responsive.dart';
@@ -250,6 +251,23 @@ class ContactSupportScreen extends StatelessWidget {
     );
   }
 
+  static Future<void> _recordSupportRequest(String channel) async {
+    final label = channel == 'tel' ? 'Phone call' : 'Email';
+    try {
+      await FirebaseFunctions.instanceFor(region: 'us-central1')
+          .httpsCallable('submitSupportRequest')
+          .call({
+        'subject': '$label support request',
+        'message':
+            'The user opened the $label contact option in the RDX app.',
+        'category': 'customer_support',
+      });
+    } catch (_) {
+      // Opening the support channel is the primary action; logging failure
+      // must not prevent the external app from opening.
+    }
+  }
+
   static Future<void> _launch(
     BuildContext context,
     Uri uri,
@@ -260,7 +278,11 @@ class ContactSupportScreen extends StatelessWidget {
         uri,
         mode: LaunchMode.externalApplication,
       );
-      if (launched || !context.mounted) return;
+      if (launched) {
+        await _recordSupportRequest(uri.scheme);
+        return;
+      }
+      if (!context.mounted) return;
     } catch (_) {
       if (!context.mounted) return;
     }

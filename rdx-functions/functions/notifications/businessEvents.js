@@ -4,13 +4,10 @@ const crypto = require("crypto");
 const functions = require("firebase-functions");
 const admin = require("firebase-admin");
 const {
-  COUPON_FIELDS,
-  MENU_FIELDS,
-  OFFER_FIELDS,
-  hasMeaningfulChange,
   isMenuItemVisible,
   isPromotionActive,
 } = require("./notificationPolicy");
+const { ADMIN_TOPIC } = require("./notificationPolicy");
 const {
   createAndDeliverNotification,
 } = require("./pushNotifications");
@@ -24,27 +21,58 @@ function eventDocumentId(category, eventId) {
   return `auto_${category}_${hash}`;
 }
 
-function publishEvent(category, eventId, title, message, sourceId) {
-  return createAndDeliverNotification({
-    eventId: eventDocumentId(category, eventId),
-    title,
-    message,
-    category,
-    sourceId,
-  });
+function publishEvent(
+  category,
+  eventId,
+  title,
+  message,
+  sourceId,
+  { customer = true, admin = false } = {}
+) {
+  const deliveries = [];
+  if (customer) {
+    deliveries.push(createAndDeliverNotification({
+      eventId: eventDocumentId(category, eventId),
+      title,
+      message,
+      category,
+      sourceId,
+      audience: "allApp",
+    }));
+  }
+  if (admin) {
+    deliveries.push(createAndDeliverNotification({
+      eventId: eventDocumentId(`${category}_admin`, eventId),
+      title,
+      message,
+      category,
+      sourceId,
+      audience: "admin",
+      topic: ADMIN_TOPIC,
+    }));
+  }
+  return Promise.all(deliveries);
+}
+
+function orderName(order) {
+  return String(order.customer_name || "").trim() || "A customer";
+}
+
+function orderAmount(order) {
+  const amount = Number(order.total);
+  return Number.isFinite(amount) && amount > 0
+    ? ` Total: Rs. ${amount.toFixed(2)}.`
+    : "";
+}
+
+function statusLabel(status) {
+  const value = String(status || "").trim().toLowerCase();
+  return value ? value.charAt(0).toUpperCase() + value.slice(1) : "Updated";
 }
 
 function itemName(data, fallback = "A menu item") {
   const name = String(data.name || "").trim();
   return name || fallback;
-}
-
-function promotionStartMillis(data) {
-  const value = data.start_date;
-  if (!value) return "now";
-  if (typeof value.toMillis === "function") return String(value.toMillis());
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "now" : String(date.getTime());
 }
 
 exports.notifyMenuItemCreated = functions
@@ -63,31 +91,17 @@ exports.notifyMenuItemCreated = functions
     );
   });
 
-exports.notifyMenuItemUpdated = functions
-  .region(REGION)
-  .firestore.document("menu_items/{itemId}")
-  .onUpdate(async (change, context) => {
-    const before = change.before.data() || {};
-    const after = change.after.data() || {};
-    if (!isMenuItemVisible(after)) return null;
-    if (!hasMeaningfulChange(before, after, MENU_FIELDS)) return null;
+function ignoreDocumentUpdates(collection) {
+  return functions
+    .region(REGION)
+    .firestore.document(`${collection}/{documentId}`)
+    .onUpdate(async () => null);
+}
 
-    const becameVisible = !isMenuItemVisible(before);
-    const name = itemName(after);
-    return publishEvent(
-      "menu",
-      context.eventId,
-      becameVisible ? "New menu item" : "Menu updated",
-      becameVisible
-        ? `Now available: ${name}.`
-        : `${name} has been updated.`,
-      context.params.itemId
-    );
-  });
+// Keep these exported names so deployments replace stale senders in place.
+exports.notifyMenuItemUpdated = ignoreDocumentUpdates("menu_items");
 
-function registerPromotionEvents(collection, category, fields, titleFor) {
-  const collectionRef = db.collection(collection);
-
+function registerPromotionCreatedEvent(collection, category, titleFor) {
   const created = functions
     .region(REGION)
     .firestore.document(`${collection}/{documentId}`)
@@ -104,62 +118,30 @@ function registerPromotionEvents(collection, category, fields, titleFor) {
       );
     });
 
-  const updated = functions
-    .region(REGION)
-    .firestore.document(`${collection}/{documentId}`)
-    .onUpdate(async (change, context) => {
-      const before = change.before.data() || {};
-      const after = change.after.data() || {};
-      if (!isPromotionActive(after)) return null;
-
-      const wasActive = isPromotionActive(before);
-      const becameActive = !wasActive;
-      if (!becameActive && !hasMeaningfulChange(before, after, fields)) {
-        return null;
-      }
-
-      const title = titleFor(after);
-      const activationEventId = becameActive
-        ? `${collection}_${context.params.documentId}_activated_${promotionStartMillis(after)}`
-        : context.eventId;
-      return publishEvent(
-        category,
-        activationEventId,
-        becameActive ? title : `${title} updated`,
-        becameActive
-          ? `${titleFor(after, true)} is now available.`
-          : `${titleFor(after, true)} has been updated.`,
-        context.params.documentId
-      );
-    });
-
-  return { created, updated };
+  return created;
 }
 
-const couponEvents = registerPromotionEvents(
+exports.notifyCouponCreated = registerPromotionCreatedEvent(
   "coupons",
   "coupon",
-  COUPON_FIELDS,
   (coupon, body = false) => {
     const code = String(coupon.code || "").trim();
     return body ? (code ? `Coupon ${code}` : "A new coupon") : "New coupon";
   }
 );
 
-const offerEvents = registerPromotionEvents(
+exports.notifyCouponUpdated = ignoreDocumentUpdates("coupons");
+
+exports.notifyOfferCreated = registerPromotionCreatedEvent(
   "offers",
   "offer",
-  OFFER_FIELDS,
   (offer, body = false) => {
     const title = String(offer.title || "").trim();
     return body ? (title || "A new offer") : "New offer";
   }
 );
 
-exports.notifyCouponCreated = couponEvents.created;
-exports.notifyCouponUpdated = couponEvents.updated;
-exports.notifyOfferCreated = offerEvents.created;
-exports.notifyOfferUpdated = offerEvents.updated;
+exports.notifyOfferUpdated = ignoreDocumentUpdates("offers");
 
 exports.notifyAppOrderCreated = functions
   .region(REGION)
@@ -173,12 +155,15 @@ exports.notifyAppOrderCreated = functions
       return null;
     }
 
+    const name = orderName(order);
+    const orderId = context.params.orderId;
     return publishEvent(
       "order",
       context.eventId,
-      "New order activity",
-      "A customer placed a new order.",
-      context.params.orderId
+      "Order placed successfully",
+      `${name} placed order ${orderId}.${orderAmount(order)}`,
+      orderId,
+      { customer: true, admin: true }
     );
   });
 
@@ -196,27 +181,88 @@ exports.notifyAppOrderStatusChanged = functions
       return null;
     }
 
+    const status = statusLabel(after.status);
+    const orderId = context.params.orderId;
     return publishEvent(
       "order",
       context.eventId,
-      "Order status updated",
-      "An order status has changed.",
-      context.params.orderId
+      `Order ${status}`,
+      `Order ${orderId} is now ${String(after.status || "updated").toLowerCase()}.`,
+      orderId,
+      { customer: true, admin: true }
+    );
+  });
+
+exports.notifyOrderPaymentChanged = functions
+  .region(REGION)
+  .firestore.document("orders/{orderId}")
+  .onUpdate(async (change, context) => {
+    const before = change.before.data() || {};
+    const after = change.after.data() || {};
+    const beforePaid = String(before.payment_status || "").toLowerCase() === "paid";
+    const afterPaid = String(after.payment_status || "").toLowerCase() === "paid";
+    if (beforePaid === afterPaid || !afterPaid) return null;
+
+    const orderId = context.params.orderId;
+    const method = String(after.payment_method || "the selected payment method")
+      .trim();
+    return publishEvent(
+      "payment",
+      context.eventId,
+      "Payment completed",
+      `Payment received for order ${orderId} via ${method}.${orderAmount(after)}`,
+      orderId,
+      { customer: true, admin: true }
+    );
+  });
+
+exports.notifyOrderRefundChanged = functions
+  .region(REGION)
+  .firestore.document("orders/{orderId}")
+  .onUpdate(async (change, context) => {
+    const before = change.before.data() || {};
+    const after = change.after.data() || {};
+    const wasCancelled =
+      String(before.status || "").toLowerCase() === "cancelled";
+    const isCancelled =
+      String(after.status || "").toLowerCase() === "cancelled";
+    if (wasCancelled || !isCancelled) return null;
+
+    const refundedPoints =
+      Math.max(0, Math.floor(Number(after.reward_points_refunded) || 0));
+    const paid = String(after.payment_status || "").toLowerCase() === "paid";
+    if (!paid && refundedPoints <= 0) return null;
+
+    const orderId = context.params.orderId;
+    const detail = paid
+      ? `The paid amount for order ${orderId} is eligible for refund processing.`
+      : `${refundedPoints} reward points were refunded for order ${orderId}.`;
+    return publishEvent(
+      "refund",
+      context.eventId,
+      "Refund update",
+      detail,
+      orderId,
+      { customer: true, admin: true }
     );
   });
 
 exports.notifySupportRequestCreated = functions
   .region(REGION)
   .firestore.document("support_requests/{requestId}")
-  .onCreate(async (_snapshot, context) =>
-    publishEvent(
+  .onCreate(async (snapshot, context) => {
+    const request = snapshot.data() || {};
+    const subject = String(request.subject || "Support request").trim();
+    const category = String(request.category || "general").trim();
+    return publishEvent(
       "support",
       context.eventId,
-      "Support activity",
-      "A new support request has been submitted.",
-      context.params.requestId
-    )
-  );
+      "New support request",
+      `${category}: ${subject}`,
+      context.params.requestId,
+      { customer: false, admin: true }
+    );
+  });
 
 exports.submitSupportRequest = functions
   .region(REGION)

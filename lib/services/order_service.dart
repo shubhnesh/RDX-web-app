@@ -139,6 +139,51 @@ class OrderService {
     }
   }
 
+  /// Places a customer order through the secure createUserOrder callable.
+  Future<OrderModel> placeOrder({
+    required List<Map<String, dynamic>> items,
+    String? couponCode,
+    String? offerId,
+    required String deliveryAddress,
+    required String deliverySubAddress,
+    required String paymentMethod,
+    String? customerName,
+    String? customerPhone,
+    int rewardPointsToUse = 0,
+    required String idempotencyKey,
+  }) async {
+    if (_auth.currentUser == null) {
+      throw Exception('You must be signed in to place an order.');
+    }
+    if (items.isEmpty) {
+      throw Exception('Order must contain at least one item.');
+    }
+
+    try {
+      final result = await _functions.httpsCallable('createUserOrder').call({
+        'items': items,
+        'coupon_code': couponCode?.trim(),
+        'offer_id': offerId?.trim(),
+        'delivery_address': deliveryAddress.trim(),
+        'delivery_sub_address': deliverySubAddress.trim(),
+        'payment_method': paymentMethod.trim().toLowerCase(),
+        'customer_name': customerName?.trim(),
+        'customer_phone': customerPhone?.trim(),
+        'reward_points_to_use': rewardPointsToUse,
+        'idempotency_key': idempotencyKey,
+      });
+      final data = result.data;
+      if (data is! Map) {
+        throw StateError('createUserOrder returned invalid response');
+      }
+      return OrderModel.fromJson(Map<String, dynamic>.from(data));
+    } on FirebaseFunctionsException catch (e) {
+      throw Exception(e.message ?? 'Failed to place order');
+    } catch (e) {
+      throw Exception('Failed to place order: $e');
+    }
+  }
+
   // ===========================================================================
   // LEGACY / EXISTING METHODS (kept for compatibility)
   // ===========================================================================
@@ -236,6 +281,20 @@ class OrderService {
         .map((snap) => snap.docs.map(OrderModel.fromFirestore).toList());
   }
 
+  /// Watches orders belonging to the signed-in customer.
+  Stream<List<OrderModel>> watchUserOrders() {
+    final userId = _auth.currentUser?.uid;
+    if (userId == null || userId.trim().isEmpty) {
+      return const Stream.empty();
+    }
+
+    return _ordersCol
+        .where('customer_id', isEqualTo: userId)
+        .orderBy('created_at', descending: true)
+        .snapshots()
+        .map((snap) => snap.docs.map(OrderModel.fromFirestore).toList());
+  }
+
   Future<OrderModel?> fetchOrderById(String id) async {
     final doc = await _ordersCol.doc(id).get();
     if (!doc.exists) return null;
@@ -321,15 +380,22 @@ class OrderService {
   }
 
   /// Cancels an order (same CF, status = cancelled).
-  Future<void> cancelOrder(
+  Future<OrderModel> cancelOrder(
     String orderId, {
     String? reason,
   }) async {
-    return updateOrderStatus(
-      orderId: orderId,
-      newStatus: OrderStatus.cancelled,
-      reason: reason,
-    );
+    if (_auth.currentUser == null) {
+      throw Exception('You must be signed in to cancel an order.');
+    }
+    await _functions.httpsCallable('cancelUserOrder').call({
+      'order_id': orderId.trim(),
+      if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
+    });
+    final cancelled = await fetchOrderById(orderId.trim());
+    if (cancelled == null) {
+      throw Exception('The cancelled order could not be loaded.');
+    }
+    return cancelled;
   }
 
   // ---------------------------------------------------------------------------

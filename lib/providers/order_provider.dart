@@ -85,7 +85,7 @@ class OrderController extends StateNotifier<OrderModel?> {
     if (orderToCancel == null) return null;
 
     final cancelled = await _service.cancelOrder(
-      orderToCancel,
+      orderToCancel.id,
       reason: reason,
     );
     if (state?.id == orderToCancel.id) state = cancelled;
