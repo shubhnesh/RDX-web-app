@@ -21,6 +21,9 @@ const { requireAdmin } = require("../auth/roles");
 const db = admin.firestore();
 const feesRef = db.collection("settings").doc("fees");
 
+/** Sanity ceiling for any single monetary fee (₹). Adjust to your business. */
+const MAX_FEE = 10000;
+
 /** HH:MM or H:MM (24h). */
 function isValidTime(value) {
   if (typeof value !== "string") return false;
@@ -28,20 +31,25 @@ function isValidTime(value) {
   return !!m;
 }
 
+/** Strict number: rejects null, "", booleans, NaN and Infinity. */
 function toNumber(value, field) {
-  const n = Number(value);
-  if (!Number.isFinite(n)) {
+  const ok =
+    (typeof value === "number" && Number.isFinite(value)) ||
+    (typeof value === "string" &&
+      value.trim() !== "" &&
+      Number.isFinite(Number(value)));
+  if (!ok) {
     throw new functions.https.HttpsError(
       "invalid-argument",
       `${field} must be a valid number.`
     );
   }
-  return n;
+  return Number(value);
 }
 
 /**
  * Validates and normalizes fee payload from the client.
- * All monetary values must be >= 0. GST 0–100.
+ * All monetary values must be 0..MAX_FEE. GST 0–100.
  */
 function normalizeFees(raw) {
   if (!raw || typeof raw !== "object") {
@@ -77,6 +85,12 @@ function normalizeFees(raw) {
       throw new functions.https.HttpsError(
         "invalid-argument",
         `${name} cannot be negative.`
+      );
+    }
+    if (value > MAX_FEE) {
+      throw new functions.https.HttpsError(
+        "invalid-argument",
+        `${name} cannot exceed ${MAX_FEE}.`
       );
     }
   }
@@ -124,7 +138,14 @@ const updateOrderFees = functions
     const action = String((data && data.action) || "").trim();
 
     if (action === "setEnabled") {
-      const enabled = !!(data && data.enabled);
+      // Strict boolean: "false" (string) must not become true.
+      if (typeof (data && data.enabled) !== "boolean") {
+        throw new functions.https.HttpsError(
+          "invalid-argument",
+          "enabled must be a boolean."
+        );
+      }
+      const enabled = data.enabled;
       await feesRef.set(
         {
           fees_enabled: enabled,

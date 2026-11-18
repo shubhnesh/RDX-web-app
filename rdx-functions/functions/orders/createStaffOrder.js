@@ -4,10 +4,11 @@
  * SECURITY (non-negotiable):
  * 1. Client NEVER sends prices, taxes, fee amounts, or totals.
  * 2. All product prices are read from Firestore (menu_items).
- * 3. GST is ALWAYS applied from settings/fees (no client toggle can disable it).
- * 4. Delivery / late-night / long-distance fees are applied only when the
- *    corresponding server-side toggles are ON (and for delivery orders).
- * 5. Client may only send apply_long_distance_fee: true|false (flag).
+ * 3. GST is ALWAYS applied from settings/fees.
+ * 4. Delivery / late-night / long-distance fees are controlled ONLY by
+ *    settings/fees (fees_enabled master switch + per-fee toggles).
+ * 5. Client may only send apply_long_distance_fee: true|false, and it is
+ *    honoured only if the server toggle long_distance_delivery is ON.
  * 6. Order document is written only by this function (Admin SDK).
  */
 
@@ -20,6 +21,16 @@ const { generateOrderId } = require("./orderId");
 
 const db = admin.firestore();
 
+const MAX_LINES = 50;
+const MAX_QTY = 99;
+const MAX_ADDONS = 10;
+
+const round2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
+
+function bad(message) {
+  return new functions.https.HttpsError("invalid-argument", message);
+}
+
 function parseTimeToMinutes(timeStr) {
   if (!timeStr || typeof timeStr !== "string") return null;
   const [h, m] = timeStr.split(":").map(Number);
@@ -27,63 +38,61 @@ function parseTimeToMinutes(timeStr) {
   return h * 60 + m;
 }
 
-/** Server-side late-night window check (supports overnight, e.g. 22:00–06:00). */
+/** Minutes since midnight in IST (UTC+5:30). Cloud Functions run in UTC. */
+function istMinutes(date) {
+  const ist = new Date(date.getTime() + (5 * 60 + 30) * 60 * 1000);
+  return ist.getUTCHours() * 60 + ist.getUTCMinutes();
+}
+
+/** Late-night window check in IST (supports overnight, e.g. 22:00–06:00). */
 function isLateNight(now, startStr, endStr) {
   const start = parseTimeToMinutes(startStr);
   const end = parseTimeToMinutes(endStr);
   if (start === null || end === null) return false;
-  const current = now.getHours() * 60 + now.getMinutes();
+  const current = istMinutes(now);
   if (start > end) {
     return current >= start || current < end;
   }
   return current >= start && current < end;
 }
 
+/** Strict: unknown size or missing/zero price is rejected, never free. */
 function getPriceForSize(product, sizeName) {
-  if (!sizeName || !Array.isArray(product.sizes) || product.sizes.length === 0) {
-    return Number(product.price) || 0;
+  const hasSizes = Array.isArray(product.sizes) && product.sizes.length > 0;
+  let price;
+  if (!sizeName || !hasSizes) {
+    if (sizeName && !hasSizes) throw bad("This item has no sizes.");
+    price = Number(product.price);
+  } else {
+    const found = product.sizes.find(
+      (s) =>
+        s.name && s.name.toString().trim() === sizeName.toString().trim()
+    );
+    if (!found) throw bad(`Unknown size "${sizeName}".`);
+    price = Number(found.price);
   }
-  const found = product.sizes.find(
-    (s) =>
-      s.name &&
-      s.name.toString().trim() === sizeName.toString().trim()
-  );
-  return found ? Number(found.price) || 0 : Number(product.price) || 0;
+  if (!Number.isFinite(price) || price <= 0) {
+    throw new functions.https.HttpsError(
+      "failed-precondition",
+      `${product.name || "Item"} has no valid price.`
+    );
+  }
+  return price;
 }
 
-/**
- * Load operational toggles that control whether non-GST fees apply.
- * Tries common document ids used by the admin app; defaults to enabled
- * when the document is missing so existing restaurants keep working.
- */
-async function loadFeeToggles() {
-  const candidates = ["restaurant", "config", "main", "general"];
-  for (const id of candidates) {
-    const snap = await db.collection("settings").doc(id).get();
-    if (snap.exists) {
-      const d = snap.data() || {};
-      return {
-        feesEnabled: d.fees_enabled !== false && d.order_fees_enabled !== false,
-        lateNightDelivery: d.late_night_delivery === true,
-        longDistanceDelivery: d.long_distance_delivery === true,
-      };
-    }
+/** Add-ons are stored as names only; the server never trusts client prices. */
+function sanitizeAddOns(raw) {
+  if (raw == null) return [];
+  if (!Array.isArray(raw) || raw.length > MAX_ADDONS) {
+    throw bad(`add_ons must be an array of at most ${MAX_ADDONS}.`);
   }
-  // Also check the fees document itself for enable flags.
-  const feesSnap = await db.collection("settings").doc("fees").get();
-  if (feesSnap.exists) {
-    const d = feesSnap.data() || {};
-    return {
-      feesEnabled: d.fees_enabled !== false,
-      lateNightDelivery: d.late_night_delivery !== false,
-      longDistanceDelivery: d.long_distance_delivery !== false,
-    };
-  }
-  return {
-    feesEnabled: true,
-    lateNightDelivery: false,
-    longDistanceDelivery: false,
-  };
+  return raw
+    .map((a) => {
+      const name =
+        typeof a === "string" ? a : a && typeof a.name === "string" ? a.name : "";
+      return { name: name.trim().slice(0, 40) };
+    })
+    .filter((a) => a.name);
 }
 
 // APP: ADMIN APP — restaurant staff/POS order creation.
@@ -112,8 +121,7 @@ exports.createStaffOrder = functions
     ];
     for (const key of forbiddenKeys) {
       if (Object.prototype.hasOwnProperty.call(data || {}, key)) {
-        throw new functions.https.HttpsError(
-          "invalid-argument",
+        throw bad(
           `Client is not allowed to send "${key}". All amounts are calculated server-side from settings/fees and menu_items.`
         );
       }
@@ -133,26 +141,22 @@ exports.createStaffOrder = functions
     } = data || {};
 
     if (!Array.isArray(items) || items.length === 0) {
-      throw new functions.https.HttpsError(
-        "invalid-argument",
-        "Order must contain at least one item."
-      );
+      throw bad("Order must contain at least one item.");
+    }
+    if (items.length > MAX_LINES) {
+      throw bad(`An order can have at most ${MAX_LINES} items.`);
     }
 
     const type = String(order_type).trim();
     if (!["dineIn", "takeaway", "delivery"].includes(type)) {
-      throw new functions.https.HttpsError(
-        "invalid-argument",
-        "order_type must be dineIn, takeaway, or delivery."
-      );
+      throw bad("order_type must be dineIn, takeaway, or delivery.");
     }
 
-    // ── Fees: amounts ONLY from settings/fees ─────────────────────────────
+    // ── Fees: ONE source of truth — settings/fees ─────────────────────────
     const feesSnap = await db.collection("settings").doc("fees").get();
     const fees = feesSnap.exists ? feesSnap.data() || {} : {};
 
-    // GST is always active (no toggle).
-    const gstPercent = Math.max(0, Number(fees.gst_percent) || 0);
+    const gstPercent = Math.min(100, Math.max(0, Number(fees.gst_percent) || 0));
     const lateNightFeeValue = Math.max(0, Number(fees.late_night_fee) || 0);
     const lateNightStart = (fees.late_night_start || "22:00").toString();
     const lateNightEnd = (fees.late_night_end || "06:00").toString();
@@ -166,31 +170,38 @@ exports.createStaffOrder = functions
       Number(fees.free_delivery_above) || 0
     );
 
-    // ── Toggles: control whether non-GST fees are applied ─────────────────
-    // fees_enabled (or order_fees_enabled) is the master switch for
-    // delivery / late-night / long-distance. GST is never gated by it.
-    const toggles = await loadFeeToggles();
-    // Prefer explicit fees_enabled on the fees document when present.
-    const masterFeesOn =
-      fees.fees_enabled === true ||
-      (fees.fees_enabled !== false && toggles.feesEnabled);
+    // Master switch gates delivery / late-night / long-distance. GST never.
+    const feesOn = fees.fees_enabled !== false;
+    const lateNightOn = fees.late_night_delivery === true;
+    const longDistanceOn = fees.long_distance_delivery === true;
 
     // ── Line items: server prices from menu_items ─────────────────────────
     let itemTotal = 0;
     const orderItems = [];
 
     for (const line of items) {
+      if (!line || typeof line !== "object") {
+        throw bad("Invalid item.");
+      }
       const productId = (line.product_id || line.menu_item_id || "")
         .toString()
         .trim();
-      const quantity = Number(line.quantity) || 0;
+      const quantity = line.quantity;
       const size = line.size || line.selected_size || null;
 
-      if (!productId || quantity <= 0) {
-        throw new functions.https.HttpsError(
-          "invalid-argument",
-          "Every item must have a valid product_id and quantity > 0."
+      if (
+        !productId ||
+        productId.includes("/") ||
+        !Number.isInteger(quantity) ||
+        quantity < 1 ||
+        quantity > MAX_QTY
+      ) {
+        throw bad(
+          `Every item must have a valid product_id and an integer quantity from 1 to ${MAX_QTY}.`
         );
+      }
+      if (size != null && typeof size !== "string") {
+        throw bad("size must be a string.");
       }
 
       const productSnap = await db
@@ -215,8 +226,7 @@ exports.createStaffOrder = functions
       }
 
       const unitPrice = getPriceForSize(product, size);
-      const lineTotal = unitPrice * quantity;
-      itemTotal += lineTotal;
+      itemTotal += unitPrice * quantity;
 
       orderItems.push({
         product_id: productId,
@@ -224,73 +234,65 @@ exports.createStaffOrder = functions
         quantity,
         price: unitPrice,
         size: size || null,
-        notes: (line.notes || "").toString().trim() || null,
+        notes: (line.notes || "").toString().trim().slice(0, 200) || null,
         spice_level: line.spice_level || line.spiceLevel || null,
-        add_ons: Array.isArray(line.add_ons || line.addOns)
-          ? line.add_ons || line.addOns
-          : [],
+        add_ons: sanitizeAddOns(line.add_ons || line.addOns),
       });
     }
+    itemTotal = round2(itemTotal);
 
-    // ── Apply fees (server clock + settings + toggles only) ───────────────
+    // ── Apply fees (server clock + settings only) ─────────────────────────
     const now = new Date();
     const isDelivery = type === "delivery";
 
-    // GST always calculated from item total.
-    const taxes = (itemTotal * gstPercent) / 100;
+    const taxes = round2((itemTotal * gstPercent) / 100);
 
-    // Delivery fee for delivery orders (amount from settings/fees only).
-    let deliveryFee = 0;
-    if (isDelivery) {
-      deliveryFee = deliveryFeeBase;
-      if (freeDeliveryAbove > 0 && itemTotal >= freeDeliveryAbove) {
-        deliveryFee = 0;
-      }
-    }
+    const freeDelivery = freeDeliveryAbove > 0 && itemTotal >= freeDeliveryAbove;
+    const deliveryFee =
+      feesOn && isDelivery && !freeDelivery ? round2(deliveryFeeBase) : 0;
 
-    // Late-night: delivery + settings toggle ON + inside late-night window.
-    // (Late Night toggle is the switch — no master fees_enabled gate.)
     const lateNightFee =
+      feesOn &&
       isDelivery &&
-      toggles.lateNightDelivery &&
+      lateNightOn &&
       isLateNight(now, lateNightStart, lateNightEnd)
-        ? lateNightFeeValue
+        ? round2(lateNightFeeValue)
         : 0;
 
-    // Long-distance: delivery + staff enabled optional checkout toggle.
-    // Amount always from settings/fees; never from client.
+    // Staff may request the fee, but only if the admin toggle is ON.
     const longDistanceFee =
-      isDelivery && apply_long_distance_fee === true
-        ? longDistanceFeeValue
+      feesOn &&
+      isDelivery &&
+      longDistanceOn &&
+      apply_long_distance_fee === true
+        ? round2(longDistanceFeeValue)
         : 0;
 
-    const total =
-      itemTotal + taxes + deliveryFee + lateNightFee + longDistanceFee;
+    const total = round2(
+      itemTotal + taxes + deliveryFee + lateNightFee + longDistanceFee
+    );
 
     const method = payment_method
       ? String(payment_method).toLowerCase().trim()
       : null;
     if (method && !["cash", "upi", "card"].includes(method)) {
-      throw new functions.https.HttpsError(
-        "invalid-argument",
-        "payment_method must be cash, upi, or card."
-      );
+      throw bad("payment_method must be cash, upi, or card.");
     }
 
     const base = {
       customer_id: null,
       customer_name:
-        String(customer_name || "Walk-in").trim() || "Walk-in",
-      customer_phone: String(customer_phone || "").trim(),
+        String(customer_name || "Walk-in").trim().slice(0, 60) || "Walk-in",
+      customer_phone: String(customer_phone || "").trim().slice(0, 20),
       delivery_address: isDelivery
-        ? String(delivery_address || "").trim()
+        ? String(delivery_address || "").trim().slice(0, 300)
         : "",
       status: "pending",
       order_type: type,
       order_source: "staff",
       table_number:
         type === "dineIn" && table_number
-          ? String(table_number).trim()
+          ? String(table_number).trim().slice(0, 20)
           : null,
       payment_method: method,
       payment_status: method ? "paid" : "unpaid",
@@ -302,9 +304,9 @@ exports.createStaffOrder = functions
       late_night_fee: lateNightFee,
       long_distance_fee: longDistanceFee,
       total,
-      notes: notes ? String(notes).trim() : null,
+      notes: notes ? String(notes).trim().slice(0, 500) : null,
       coupon_code: coupon_code
-        ? String(coupon_code).trim().toUpperCase()
+        ? String(coupon_code).trim().toUpperCase().slice(0, 100)
         : null,
       created_by: uid,
       created_at: admin.firestore.FieldValue.serverTimestamp(),

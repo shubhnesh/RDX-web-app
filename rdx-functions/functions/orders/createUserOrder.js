@@ -977,21 +977,12 @@ exports.createUserOrder = functions
 
     // 5. Fees (server-owned — amounts only from settings/fees)
     // GST always applies.
-    // Late-night: settings toggle + time window.
-    // Long-distance: client flag only (optional at checkout).
     // Delivery fee: always for delivery orders (customer app is delivery).
-    const isLate = isLateNight(now, lateNightStart, lateNightEnd);
-    // Late night: admin toggle ON + inside time window.
-    const lateNightFee =
-      lateNightDeliveryOn && isLate && lateNightFeeValue > 0
-        ? lateNightFeeValue
-        : 0;
-    // Long distance: admin toggle ON (customer orders are always delivery).
-    // Amount is still server-owned; client never sends the fee value.
-    const longDistanceFee =
-      longDistanceDeliveryOn && longDistanceFeeValue > 0
-        ? longDistanceFeeValue
-        : 0;
+    // Late-night + long-distance fees are intentionally NOT charged on
+    // customer (app) orders. They remain available for staff/POS only via
+    // createStaffOrder + admin settings toggles.
+    const lateNightFee = 0;
+    const longDistanceFee = 0;
 
     let finalDeliveryFee = deliveryFeeBase;
     if (freeDeliveryAbove > 0 && itemTotal >= freeDeliveryAbove) {

@@ -963,18 +963,8 @@ extension OrderBillX on OrderModel {
           amount: deliveryFee,
           kind: OrderBillLineKind.addition,
         ),
-      if (lateNightFee > 0)
-        OrderBillLine(
-          label: 'Late Night Delivery',
-          amount: lateNightFee,
-          kind: OrderBillLineKind.addition,
-        ),
-      if (longDistanceFee > 0)
-        OrderBillLine(
-          label: 'Long Distance Fee',
-          amount: longDistanceFee,
-          kind: OrderBillLineKind.addition,
-        ),
+      // Late-night + long-distance fees are admin/POS only — never listed
+      // on customer bill lines (checkout, success, history, track, cancel).
       if (taxes > 0)
         OrderBillLine(
           label: taxLabel,

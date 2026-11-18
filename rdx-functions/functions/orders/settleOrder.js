@@ -1,5 +1,5 @@
 /**
- * settleOrder.js — Mark order paid. NEVER accepts client totals.
+ * settleOrder.js — Mark order paid. NEVER accepts client totals or fees.
  */
 "use strict";
 
@@ -17,14 +17,24 @@ exports.settleOrder = functions
 
     const { order_id, payment_method, notes = null } = data || {};
 
-    if (
-      data != null &&
-      Object.prototype.hasOwnProperty.call(data, "final_total")
-    ) {
-      throw new functions.https.HttpsError(
-        "invalid-argument",
-        "final_total is not allowed. Order total is set at create time and cannot be changed on settle."
-      );
+    // Reject every client attempt to push money fields.
+    const forbiddenKeys = [
+      "final_total",
+      "total",
+      "taxes",
+      "late_night_fee",
+      "long_distance_fee",
+      "delivery_fee",
+      "apply_late_night_fee",
+      "apply_long_distance_fee",
+    ];
+    for (const key of forbiddenKeys) {
+      if (data != null && Object.prototype.hasOwnProperty.call(data, key)) {
+        throw new functions.https.HttpsError(
+          "invalid-argument",
+          `${key} is not allowed. Order total is set at create time and cannot be changed on settle.`
+        );
+      }
     }
 
     if (!order_id || typeof order_id !== "string" || order_id.trim() === "") {
@@ -55,6 +65,14 @@ exports.settleOrder = functions
 
       const order = snap.data();
 
+      const status = String(order.status || "").trim().toLowerCase();
+      if (!["pending", "preparing", "ready"].includes(status)) {
+        throw new functions.https.HttpsError(
+          "failed-precondition",
+          "This order can no longer be settled."
+        );
+      }
+
       if (order.payment_status === "paid") {
         throw new functions.https.HttpsError(
           "failed-precondition",
@@ -71,7 +89,7 @@ exports.settleOrder = functions
       };
 
       if (notes && typeof notes === "string" && notes.trim()) {
-        updateData.settlement_notes = notes.trim();
+        updateData.settlement_notes = notes.trim().slice(0, 500);
       }
 
       transaction.update(orderRef, updateData);

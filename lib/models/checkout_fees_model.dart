@@ -68,40 +68,12 @@ class CheckoutFees {
     return 'GST ($pct%)';
   }
 
-  /// Late-night fee for preview: only when toggle is ON and now is in window.
-  double lateNightFeeNow([DateTime? now]) {
-    if (!lateNightDeliveryEnabled || lateNightFee <= 0) return 0;
-    if (!_isWithinLateNightWindow(now ?? DateTime.now())) return 0;
-    return lateNightFee;
-  }
+  /// Customer app never shows or estimates late-night fee.
+  /// Admin toggles still live in settings/fees for staff / POS only.
+  double lateNightFeeNow([DateTime? now]) => 0;
 
-  /// Long-distance fee for preview: only when toggle is ON.
-  double longDistanceFeeIfEnabled() {
-    if (!longDistanceDeliveryEnabled || longDistanceFee <= 0) return 0;
-    return longDistanceFee;
-  }
-
-  bool _isWithinLateNightWindow(DateTime now) {
-    int? toMinutes(String value) {
-      final parts = value.trim().split(':');
-      if (parts.length < 2) return null;
-      final h = int.tryParse(parts[0]);
-      final m = int.tryParse(parts[1]);
-      if (h == null || m == null) return null;
-      if (h < 0 || h > 23 || m < 0 || m > 59) return null;
-      return h * 60 + m;
-    }
-
-    final start = toMinutes(lateNightStart);
-    final end = toMinutes(lateNightEnd);
-    if (start == null || end == null) return false;
-    final current = now.hour * 60 + now.minute;
-    if (start > end) {
-      // Overnight e.g. 22:00–06:00
-      return current >= start || current < end;
-    }
-    return current >= start && current < end;
-  }
+  /// Customer app never shows or estimates long-distance fee.
+  double longDistanceFeeIfEnabled() => 0;
 
   static double _num(Object? value) {
     if (value is num) return value.toDouble();
