@@ -290,9 +290,12 @@ class OrderService {
 
     return _ordersCol
         .where('customer_id', isEqualTo: userId)
-        .orderBy('created_at', descending: true)
         .snapshots()
-        .map((snap) => snap.docs.map(OrderModel.fromFirestore).toList());
+        .map((snap) {
+      final orders = snap.docs.map(OrderModel.fromFirestore).toList();
+      orders.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      return orders;
+    });
   }
 
   Future<OrderModel?> fetchOrderById(String id) async {

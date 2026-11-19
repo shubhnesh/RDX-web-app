@@ -32,18 +32,23 @@ class OrderHistoryTab extends ConsumerWidget {
       bottom: false,
       child: ordersAsync.when(
         loading: () => const OrderHistoryLoadingShimmer(),
-        error: (e, _) => Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text('Could not load orders', style: AppTextStyles.body(context)),
-              TextButton(
-                onPressed: () => ref.invalidate(userOrdersProvider),
-                child: const Text('Retry'),
-              ),
-            ],
-          ),
-        ),
+        error: (error, stackTrace) {
+          debugPrint('[OrderHistoryTab] Could not load orders: $error');
+          debugPrintStack(stackTrace: stackTrace);
+          return Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('Could not load orders',
+                    style: AppTextStyles.body(context)),
+                TextButton(
+                  onPressed: () => ref.invalidate(userOrdersProvider),
+                  child: const Text('Retry'),
+                ),
+              ],
+            ),
+          );
+        },
         data: (orders) {
           final activeOrder = orders.where((o) => o.isActive).toList();
           final pastOrders = orders.where((o) => !o.isActive).toList();
