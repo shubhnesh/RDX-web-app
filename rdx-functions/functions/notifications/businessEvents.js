@@ -163,7 +163,7 @@ exports.notifyAppOrderCreated = functions
       "Order placed successfully",
       `${name} placed order ${orderId}.${orderAmount(order)}`,
       orderId,
-      { customer: true, admin: true }
+      { customer: false, admin: true }
     );
   });
 
