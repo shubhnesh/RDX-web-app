@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pin_code_fields/pin_code_fields.dart';
@@ -32,6 +33,9 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
   // loader can never appear while the boxes are still being filled.
   bool _isVerifying = false;
 
+  // Inline error shown under the boxes (replaces the snackbar for bad codes).
+  String? _errorText;
+
   @override
   void initState() {
     super.initState();
@@ -50,10 +54,23 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
     });
   }
 
+  // "+919876543210" -> "+91 98765 43210"
+  String get _prettyPhone {
+    final p = widget.phoneNumber;
+    if (p.length == 13 && p.startsWith('+91')) {
+      return '+91 ${p.substring(3, 8)} ${p.substring(8)}';
+    }
+    return p;
+  }
+
   // Fires automatically the instant the 6th digit is entered.
   Future<void> _verify(String smsCode) async {
     if (_isVerifying || smsCode.length < 6) return;
-    setState(() => _isVerifying = true);
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _isVerifying = true;
+      _errorText = null;
+    });
 
     try {
       final success =
@@ -61,13 +78,13 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
 
       if (!mounted) return;
       if (!success) {
-        setState(() => _isVerifying = false);
+        HapticFeedback.mediumImpact();
         final error = ref.read(otpControllerProvider).error;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(error ?? 'Invalid code. Please try again.')),
-        );
         _otpController.clear();
-        setState(() {});
+        setState(() {
+          _isVerifying = false;
+          _errorText = error?.toString() ?? 'Invalid code. Please try again.';
+        });
         return;
       }
 
@@ -120,6 +137,14 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
     }
   }
 
+  void _resend() {
+    HapticFeedback.selectionClick();
+    _otpController.clear();
+    setState(() => _errorText = null);
+    ref.read(otpControllerProvider.notifier).sendOtp(widget.phoneNumber);
+    _startTimer();
+  }
+
   @override
   void dispose() {
     _timer?.cancel();
@@ -136,103 +161,197 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
     final availableWidth = MediaQuery.sizeOf(context).width -
         (horizontalPadding * 2) -
         (spacing * 4);
-    // final fieldWidth = (availableWidth / 6).clamp(context.w(38), context.w(52));
     final fieldWidth = ((availableWidth - (spacing * 5)) / 6).clamp(
       context.w(58),
       context.w(68),
     );
     final fieldHeight = fieldWidth * 1.15;
+    final hasError = _errorText != null;
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: SafeArea(
-        child: Padding(
-          padding: context.defaultScreenPadding(),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const AppBackButton(),
-              SizedBox(height: context.h(40)),
-              Text('Verify Your Number', style: AppTextStyles.h1(context)),
-              SizedBox(height: context.h(10)),
-              Text("We've sent a 6-digit verification code to",
-                  style: AppTextStyles.body(context)),
-              SizedBox(height: context.h(10)),
-              Text(widget.phoneNumber,
-                  style: AppTextStyles.bodyLarge(context)
-                      .copyWith(color: AppColors.primaryRed)),
-              SizedBox(height: context.h(40)),
-              PinCodeTextField(
-                appContext: context,
-                length: 6,
-                controller: _otpController,
-                keyboardType: TextInputType.number,
-                animationType: AnimationType.fade,
-                autoFocus: true,
-                autoDisposeControllers: false,
-                enablePinAutofill: true,
-                textStyle: AppTextStyles.h3(context),
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                // mainAxisAlignment: MainAxisAlignment.center,
-                pinTheme: PinTheme(
-                  shape: PinCodeFieldShape.box,
-                  borderRadius: BorderRadius.circular(context.w(10)),
-                  fieldHeight: fieldHeight,
-                  fieldWidth: fieldWidth,
-                  fieldOuterPadding: EdgeInsets.zero,
-                  borderWidth: 1.4,
-                  activeColor: AppColors.primaryRed,
-                  selectedColor: AppColors.primaryRed,
-                  inactiveColor: AppColors.border,
-                  activeFillColor: AppColors.surface,
-                  selectedFillColor: AppColors.surface,
-                  inactiveFillColor: AppColors.surface,
-                ),
-                enableActiveFill: true,
-                onCompleted: _verify,
-                onChanged: (_) {},
-              ),
-              SizedBox(height: context.h(10)),
-              Center(
-                child: _secondsLeft > 0
-                    ? Text(
-                        'RESEND CODE IN  00:${_secondsLeft.toString().padLeft(2, '0')}',
-                        style: AppTextStyles.body(context))
-                    : GestureDetector(
-                        onTap: () {
-                          _otpController.clear();
-                          ref
-                              .read(otpControllerProvider.notifier)
-                              .sendOtp(widget.phoneNumber);
-                          _startTimer();
-                        },
-                        child: Text('RESEND OTP',
-                            style: AppTextStyles.bodyLarge(context)
-                                .copyWith(color: AppColors.primaryRed)),
-                      ),
-              ),
-              SizedBox(height: context.h(30)),
-              if (_isVerifying)
-                Center(
-                  child: Column(
-                    children: [
-                      SizedBox(
-                        height: context.h(30),
-                        width: context.h(30),
-                        child: const CircularProgressIndicator(
-                          strokeWidth: 2.4,
-                          color: AppColors.primaryRed,
-                        ),
-                      ),
-                      SizedBox(height: context.h(10)),
-                      Text(
-                        'Verifying...',
-                        style: AppTextStyles.bodySmall(context),
-                      ),
-                    ],
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => FocusScope.of(context).unfocus(),
+      child: Scaffold(
+        backgroundColor: AppColors.background,
+        body: SafeArea(
+          child: Padding(
+            padding: context.defaultScreenPadding(),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const AppBackButton(),
+                SizedBox(height: context.h(32)),
+
+                // ─── Icon badge ───
+                Container(
+                  height: context.w(64),
+                  width: context.w(64),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: AppColors.primaryRed.withAlpha(30),
+                    border:
+                        Border.all(color: AppColors.primaryRed.withAlpha(90)),
+                  ),
+                  child: Icon(
+                    Icons.sms_outlined,
+                    color: AppColors.primaryRed,
+                    size: context.w(28),
                   ),
                 ),
-            ],
+                SizedBox(height: context.h(24)),
+
+                Text('Verify Your Number', style: AppTextStyles.h1(context)),
+                SizedBox(height: context.h(10)),
+                Text("We've sent a 6-digit verification code to",
+                    style: AppTextStyles.body(context)),
+                SizedBox(height: context.h(8)),
+                Row(
+                  children: [
+                    Text(_prettyPhone,
+                        style: AppTextStyles.bodyLarge(context)
+                            .copyWith(color: AppColors.primaryRed)),
+                    SizedBox(width: context.w(10)),
+                    GestureDetector(
+                      onTap: _isVerifying ? null : () => context.pop(),
+                      child: Icon(
+                        Icons.edit_outlined,
+                        size: context.w(18),
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+                SizedBox(height: context.h(36)),
+
+                // ─── OTP boxes ───
+                PinCodeTextField(
+                  appContext: context,
+                  length: 6,
+                  controller: _otpController,
+                  keyboardType: TextInputType.number,
+                  animationType: AnimationType.scale,
+                  animationDuration: const Duration(milliseconds: 150),
+                  autoFocus: true,
+                  autoDisposeControllers: false,
+                  enablePinAutofill: true,
+                  enabled: !_isVerifying,
+                  cursorColor: AppColors.primaryRed,
+                  textStyle: AppTextStyles.h3(context),
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  pinTheme: PinTheme(
+                    shape: PinCodeFieldShape.box,
+                    borderRadius: BorderRadius.circular(context.w(14)),
+                    fieldHeight: fieldHeight,
+                    fieldWidth: fieldWidth,
+                    fieldOuterPadding: EdgeInsets.zero,
+                    borderWidth: 1.4,
+                    activeColor: AppColors.primaryRed,
+                    selectedColor: AppColors.primaryRed,
+                    inactiveColor:
+                        hasError ? AppColors.primaryRed : AppColors.border,
+                    activeFillColor: AppColors.surfaceLight,
+                    selectedFillColor: AppColors.surfaceLight,
+                    inactiveFillColor: AppColors.surface,
+                  ),
+                  enableActiveFill: true,
+                  onCompleted: _verify,
+                  onChanged: (_) {
+                    if (_errorText != null) setState(() => _errorText = null);
+                  },
+                ),
+
+                // ─── Inline error ───
+                AnimatedSize(
+                  duration: const Duration(milliseconds: 200),
+                  alignment: Alignment.topLeft,
+                  child: hasError
+                      ? Padding(
+                          padding: EdgeInsets.only(top: context.h(4)),
+                          child: Text(
+                            _errorText!,
+                            style: AppTextStyles.overline(context)
+                                .copyWith(color: AppColors.primaryRed),
+                          ),
+                        )
+                      : const SizedBox(width: double.infinity),
+                ),
+                SizedBox(height: context.h(24)),
+
+                // ─── Resend ───
+                Center(
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 200),
+                    child: _secondsLeft > 0
+                        ? Container(
+                            key: const ValueKey('timer'),
+                            padding: EdgeInsets.symmetric(
+                                horizontal: context.w(18),
+                                vertical: context.h(10)),
+                            decoration: BoxDecoration(
+                              color: AppColors.surface,
+                              borderRadius:
+                                  BorderRadius.circular(context.w(30)),
+                              border: Border.all(color: AppColors.border),
+                            ),
+                            child: Text(
+                              'Resend code in 00:${_secondsLeft.toString().padLeft(2, '0')}',
+                              style: AppTextStyles.bodySmall(context),
+                            ),
+                          )
+                        : GestureDetector(
+                            key: const ValueKey('resend'),
+                            onTap: _isVerifying ? null : _resend,
+                            child: Container(
+                              padding: EdgeInsets.symmetric(
+                                  horizontal: context.w(22),
+                                  vertical: context.h(10)),
+                              decoration: BoxDecoration(
+                                color: AppColors.primaryRed.withAlpha(30),
+                                borderRadius:
+                                    BorderRadius.circular(context.w(30)),
+                                border: Border.all(
+                                    color: AppColors.primaryRed.withAlpha(120)),
+                              ),
+                              child: Text(
+                                'Resend OTP',
+                                style: AppTextStyles.bodyLarge(context)
+                                    .copyWith(color: AppColors.primaryRed),
+                              ),
+                            ),
+                          ),
+                  ),
+                ),
+                SizedBox(height: context.h(30)),
+
+                // ─── Verifying loader ───
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 200),
+                  child: _isVerifying
+                      ? Center(
+                          key: const ValueKey('loading'),
+                          child: Column(
+                            children: [
+                              SizedBox(
+                                height: context.h(30),
+                                width: context.h(30),
+                                child: const CircularProgressIndicator(
+                                  strokeWidth: 2.4,
+                                  color: AppColors.primaryRed,
+                                ),
+                              ),
+                              SizedBox(height: context.h(10)),
+                              Text(
+                                'Verifying...',
+                                style: AppTextStyles.bodySmall(context),
+                              ),
+                            ],
+                          ),
+                        )
+                      : const SizedBox(
+                          key: ValueKey('idle'), width: double.infinity),
+                ),
+              ],
+            ),
           ),
         ),
       ),

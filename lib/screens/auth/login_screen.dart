@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_svg/svg.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/text_styles.dart';
@@ -19,11 +18,20 @@ class LoginScreen extends ConsumerStatefulWidget {
 
 class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _phoneController = TextEditingController();
+  final _phoneFocus = FocusNode();
   bool _isRequestingOtp = false;
+  bool _showError = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _phoneFocus.addListener(() => setState(() {}));
+  }
 
   @override
   void dispose() {
     _phoneController.dispose();
+    _phoneFocus.dispose();
     super.dispose();
   }
 
@@ -32,11 +40,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   Future<void> _continueWithPhone() async {
     if (!_validatePhoneRequirements()) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Enter a valid phone number')),
-      );
+      HapticFeedback.lightImpact();
+      setState(() => _showError = true);
       return;
     }
+    FocusScope.of(context).unfocus();
     final fullPhone = '+91${_phoneController.text}';
     setState(() => _isRequestingOtp = true);
     try {
@@ -52,154 +60,294 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Widget build(BuildContext context) {
     final otpState = ref.watch(otpControllerProvider);
     final busy = otpState.isLoading || _isRequestingOtp;
-    final canContinue = _validatePhoneRequirements() && !busy;
+    final isValid = _validatePhoneRequirements();
+    final canContinue = isValid && !busy;
+    final focused = _phoneFocus.hasFocus;
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      resizeToAvoidBottomInset: false,
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            return SingleChildScrollView(
-              padding: context.defaultScreenPadding(
-                  top: context.h(40), bottom: context.h(14)),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  minHeight: constraints.maxHeight -
-                      context.h(80), // account for vertical padding
-                ),
-                child: IntrinsicHeight(
-                  child: Column(
-                    children: [
-                      // ─── Top content ───
-                      SizedBox(height: context.h(40)),
-                      SvgPicture.asset(
-                        'assets/images/logo/rdx_logo_text.svg',
-                        height: context.h(30),
-                        fit: BoxFit.contain,
-                      ),
-                      SizedBox(height: context.h(10)),
-                      Text('We Serve Passion',
-                          style: AppTextStyles.body(context)),
-                      SizedBox(height: context.h(50)),
-                      Container(
-                        padding: EdgeInsets.all(context.w(20)),
-                        decoration: BoxDecoration(
-                          color: AppColors.surface,
-                          borderRadius: BorderRadius.circular(context.w(30)),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Log in',
-                              style: AppTextStyles.h2(context),
-                            ),
-                            SizedBox(height: context.h(10)),
-                            Text(
-                              'Enter your mobile number to continue.',
-                              style: AppTextStyles.bodySmall(context),
-                            ),
-                            SizedBox(height: context.h(30)),
-                            Container(
-                              height: context.h(70),
-                              decoration: BoxDecoration(
-                                color: AppColors.surfaceLight,
-                                borderRadius:
-                                    BorderRadius.circular(context.w(20)),
-                              ),
-                              child: Row(
-                                children: [
-                                  Padding(
-                                    padding: EdgeInsets.symmetric(
-                                        horizontal: context.w(40)),
-                                    child: Text(
-                                      '+91',
-                                      style: AppTextStyles.body(context),
-                                    ),
-                                  ),
-                                  Container(
-                                    width: context.w(1),
-                                    height: context.h(40),
-                                    color: AppColors.border,
-                                  ),
-                                  Expanded(
-                                    child: Padding(
-                                      padding: EdgeInsets.symmetric(
-                                          horizontal: context.w(40)),
-                                      child: TextField(
-                                        controller: _phoneController,
-                                        keyboardType: TextInputType.phone,
-                                        maxLength: 10,
-                                        inputFormatters: [
-                                          FilteringTextInputFormatter
-                                              .digitsOnly,
-                                          LengthLimitingTextInputFormatter(10),
-                                        ],
-                                        onChanged: (_) => setState(() {}),
-                                        style: AppTextStyles.body(context),
-                                        decoration: InputDecoration(
-                                          counterText: '',
-                                          border: InputBorder.none,
-                                          hintText: 'Mobile number',
-                                          hintStyle: AppTextStyles.body(context)
-                                              .copyWith(
-                                                  color: AppColors.textMuted),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            SizedBox(height: context.h(20)),
-                            CustomButton(
-                              label: 'Login',
-                              isLoading: busy,
-                              isEnabled: canContinue,
-                              disabledBackgroundColor:
-                                  AppColors.surfaceElevated,
-                              disabledTextColor: AppColors.textSecondary,
-                              onPressed: _continueWithPhone,
-                            ),
-                          ],
-                        ),
-                      ),
+    final borderColor = _showError && !isValid
+        ? AppColors.primaryRed
+        : focused
+            ? AppColors.primaryRed
+            : AppColors.border;
 
-                      // This Spacer pushes the terms text to the bottom
-                      const Spacer(),
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => FocusScope.of(context).unfocus(),
+      child: Scaffold(
+        backgroundColor: AppColors.background,
+        body: SafeArea(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              return SingleChildScrollView(
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                padding: context.defaultScreenPadding(
+                    top: context.h(40), bottom: context.h(14)),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minHeight: constraints.maxHeight - context.h(54),
+                  ),
+                  child: IntrinsicHeight(
+                    child: Column(
+                      children: [
+                        SizedBox(height: context.h(30)),
 
-                      Padding(
-                        padding: EdgeInsets.only(bottom: context.h(4)),
-                        child: Text.rich(
-                          TextSpan(
-                            text: 'By continuing, you agree to our ',
-                            style: AppTextStyles.bodySmall(context),
+                        // ─── Logo with soft red glow ───
+                        _FadeSlide(
+                          child: Column(
                             children: [
-                              TextSpan(
-                                text: 'Terms of Service',
-                                style: AppTextStyles.bodySmallSemi(context)
-                                    .copyWith(color: AppColors.primaryRed),
+                              Container(
+                                padding: EdgeInsets.all(context.w(28)),
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  gradient: RadialGradient(
+                                    colors: [
+                                      AppColors.primaryRed.withAlpha(50),
+                                      AppColors.primaryRed.withAlpha(0),
+                                    ],
+                                  ),
+                                ),
+                                child: Image.asset(
+                                  'assets/images/logo/rdx_auth_logo.png',
+                                  height: context.h(80),
+                                  fit: BoxFit.contain,
+                                ),
                               ),
-                              const TextSpan(text: ' and '),
-                              TextSpan(
-                                text: 'Privacy Policy',
-                                style: AppTextStyles.bodySmallSemi(context)
-                                    .copyWith(color: AppColors.primaryRed),
+                              Text(
+                                'We Serve Passion',
+                                style: AppTextStyles.bodySmallSemi(context),
                               ),
                             ],
                           ),
-                          textAlign: TextAlign.center,
                         ),
-                      ),
-                    ],
+                        SizedBox(height: context.h(40)),
+
+                        // ─── Login card ───
+                        _FadeSlide(
+                          delay: const Duration(milliseconds: 150),
+                          child: Container(
+                            width: double.infinity,
+                            padding: EdgeInsets.all(context.w(22)),
+                            decoration: BoxDecoration(
+                              color: AppColors.surface,
+                              borderRadius:
+                                  BorderRadius.circular(context.w(30)),
+                              border: Border.all(
+                                  color: AppColors.border.withAlpha(120)),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withAlpha(90),
+                                  blurRadius: 30,
+                                  offset: const Offset(0, 14),
+                                ),
+                              ],
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('Welcome back',
+                                    style: AppTextStyles.h2(context)),
+                                SizedBox(height: context.h(8)),
+                                Text(
+                                  'Enter your mobile number to continue.',
+                                  style: AppTextStyles.bodySmall(context),
+                                ),
+                                SizedBox(height: context.h(28)),
+
+                                // ─── Phone field ───
+                                AnimatedContainer(
+                                  duration: const Duration(milliseconds: 200),
+                                  height: context.h(70),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.surfaceLight,
+                                    borderRadius:
+                                        BorderRadius.circular(context.w(20)),
+                                    border: Border.all(
+                                        color: borderColor, width: 1.4),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Padding(
+                                        padding: EdgeInsets.symmetric(
+                                            horizontal: context.w(24)),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Text('🇮🇳',
+                                                style: TextStyle(
+                                                    fontSize: context.w(20))),
+                                            SizedBox(width: context.w(8)),
+                                            Text('+91',
+                                                style: AppTextStyles.body(
+                                                    context)),
+                                          ],
+                                        ),
+                                      ),
+                                      Container(
+                                        width: context.w(1),
+                                        height: context.h(32),
+                                        color: AppColors.border,
+                                      ),
+                                      Expanded(
+                                        child: Padding(
+                                          padding: EdgeInsets.only(
+                                              left: context.w(20),
+                                              right: context.w(12)),
+                                          child: TextField(
+                                            controller: _phoneController,
+                                            focusNode: _phoneFocus,
+                                            keyboardType: TextInputType.phone,
+                                            textInputAction:
+                                                TextInputAction.done,
+                                            autofillHints: const [
+                                              AutofillHints.telephoneNumberNational
+                                            ],
+                                            cursorColor: AppColors.primaryRed,
+                                            maxLength: 10,
+                                            inputFormatters: [
+                                              FilteringTextInputFormatter
+                                                  .digitsOnly,
+                                              LengthLimitingTextInputFormatter(
+                                                  10),
+                                            ],
+                                            onChanged: (_) => setState(() {
+                                              if (_validatePhoneRequirements()) {
+                                                _showError = false;
+                                              }
+                                            }),
+                                            onSubmitted: (_) =>
+                                                _continueWithPhone(),
+                                            style: AppTextStyles.body(context)
+                                                .copyWith(letterSpacing: 1.2),
+                                            decoration: InputDecoration(
+                                              counterText: '',
+                                              border: InputBorder.none,
+                                              hintText: 'Mobile number',
+                                              hintStyle:
+                                                  AppTextStyles.body(context)
+                                                      .copyWith(
+                                                          color: AppColors
+                                                              .textMuted),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      AnimatedSwitcher(
+                                        duration:
+                                            const Duration(milliseconds: 200),
+                                        child: isValid
+                                            ? Padding(
+                                                key: const ValueKey('ok'),
+                                                padding: EdgeInsets.only(
+                                                    right: context.w(16)),
+                                                child: Icon(
+                                                  Icons.check_circle_rounded,
+                                                  color: AppColors.primaryRed,
+                                                  size: context.w(22),
+                                                ),
+                                              )
+                                            : const SizedBox.shrink(
+                                                key: ValueKey('no')),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+
+                                // ─── Inline error ───
+                                AnimatedSize(
+                                  duration: const Duration(milliseconds: 200),
+                                  alignment: Alignment.topLeft,
+                                  child: _showError && !isValid
+                                      ? Padding(
+                                          padding: EdgeInsets.only(
+                                              top: context.h(8),
+                                              left: context.w(6)),
+                                          child: Text(
+                                            'Enter a valid 10-digit mobile number',
+                                            style:
+                                                AppTextStyles.overline(context)
+                                                    .copyWith(
+                                                        color: AppColors
+                                                            .primaryRed),
+                                          ),
+                                        )
+                                      : const SizedBox(width: double.infinity),
+                                ),
+                                SizedBox(height: context.h(20)),
+
+                                CustomButton(
+                                  label: 'Continue',
+                                  isLoading: busy,
+                                  isEnabled: canContinue,
+                                  disabledBackgroundColor:
+                                      AppColors.surfaceElevated,
+                                  disabledTextColor: AppColors.textSecondary,
+                                  onPressed: _continueWithPhone,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+
+                        const Spacer(),
+                        SizedBox(height: context.h(20)),
+
+                        Padding(
+                          padding: EdgeInsets.only(bottom: context.h(4)),
+                          child: Text.rich(
+                            TextSpan(
+                              text: 'By continuing, you agree to our ',
+                              style: AppTextStyles.overline(context),
+                              children: [
+                                TextSpan(
+                                  text: 'Terms of Service',
+                                  style: AppTextStyles.overline(context)
+                                      .copyWith(color: AppColors.primaryRed),
+                                ),
+                                const TextSpan(text: ' and '),
+                                TextSpan(
+                                  text: 'Privacy Policy',
+                                  style: AppTextStyles.overline(context)
+                                      .copyWith(color: AppColors.primaryRed),
+                                ),
+                              ],
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            );
-          },
+              );
+            },
+          ),
         ),
       ),
+    );
+  }
+}
+
+/// Subtle fade + upward slide on first build.
+class _FadeSlide extends StatelessWidget {
+  const _FadeSlide({required this.child, this.delay = Duration.zero});
+
+  final Widget child;
+  final Duration delay;
+
+  @override
+  Widget build(BuildContext context) {
+    final total = const Duration(milliseconds: 600) + delay;
+    final start = delay.inMilliseconds / total.inMilliseconds;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: total,
+      curve: Interval(start, 1, curve: Curves.easeOutCubic),
+      builder: (context, t, child) => Opacity(
+        opacity: t,
+        child: Transform.translate(offset: Offset(0, 24 * (1 - t)), child: child),
+      ),
+      child: child,
     );
   }
 }

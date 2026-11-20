@@ -11,7 +11,7 @@ import '../../providers/bootstrap_provider.dart';
 import '../../providers/filter_provider.dart';
 import '../../providers/product_provider.dart';
 import '../../providers/home_visibility_provider.dart';
-import '../../widgets/main_bottom_nav.dart';
+import 'main_bottom_nav.dart';
 import '../cart/widgets/floating_cart.dart';
 
 /// Main application shell.

@@ -12,7 +12,7 @@ import '../../core/utils/responsive.dart';
 import '../../widgets/custom_button.dart';
 
 /// Three-page onboarding shown only once for first-time users.
-/// Completion is persisted in Hive (`onboarding_completed`).
+/// Completion is persisted in Hive `onboarding_completed`).
 ///
 /// - Auto-advances every 4 seconds until the last page.
 /// - Skip jumps to the final (Get Started) page; Skip is hidden there.
@@ -26,17 +26,13 @@ class OnboardingScreen extends StatefulWidget {
 }
 
 class _OnboardingPage {
-  final String eyebrow;
   final String title;
   final String subtitle;
-  final IconData icon;
   final String? assetImage;
 
   const _OnboardingPage({
-    required this.eyebrow,
     required this.title,
     required this.subtitle,
-    required this.icon,
     this.assetImage,
   });
 }
@@ -50,27 +46,21 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   static const _pages = [
     _OnboardingPage(
-      eyebrow: 'DISCOVER RDX',
       title: 'Find your next\nRDX favourite',
       subtitle:
           'Browse the menu, discover new favourites, and order straight from the app.',
-      icon: Icons.restaurant_menu_rounded,
       assetImage: 'assets/images/onboarding/onboard-1.png',
     ),
     _OnboardingPage(
-      eyebrow: 'CLEAR CHECKOUT',
       title: 'Know your total\nbefore you order',
       subtitle:
           'Apply available offers and review delivery fees and GST before placing your order.',
-      icon: Icons.receipt_long_rounded,
       assetImage: 'assets/images/onboarding/onboard-2.png',
     ),
     _OnboardingPage(
-      eyebrow: 'TRACKING + REWARDS',
       title: 'Track every step.\nEarn as you go.',
       subtitle:
           'Follow live order updates, earn points on eligible delivered orders, and redeem them for future discounts.',
-      icon: Icons.delivery_dining_rounded,
       assetImage: 'assets/images/onboarding/onboard-3.png',
     ),
   ];
@@ -348,7 +338,7 @@ class _OnboardingPageContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hasAsset = page.assetImage != null;
-    final bottomReserve = context.h(188) + MediaQuery.paddingOf(context).bottom;
+    final bottomReserve = context.h(160) + MediaQuery.paddingOf(context).bottom;
 
     return Stack(
       fit: StackFit.expand,
@@ -379,26 +369,6 @@ class _OnboardingPageContent extends StatelessWidget {
             ),
           ),
         ),
-        if (!hasAsset)
-          Align(
-            alignment: const Alignment(0, -0.28),
-            child: Container(
-              height: context.h(120),
-              width: context.h(120),
-              decoration: BoxDecoration(
-                color: AppColors.primaryRed.withValues(alpha: 0.18),
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: AppColors.primaryRed.withValues(alpha: 0.4),
-                ),
-              ),
-              child: Icon(
-                page.icon,
-                size: context.w(56),
-                color: AppColors.primaryRed,
-              ),
-            ),
-          ),
         Positioned(
           left: context.screenGutter,
           right: context.screenGutter,
@@ -411,38 +381,6 @@ class _OnboardingPageContent extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: context.w(10),
-                      vertical: context.h(6),
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.primaryRed.withValues(alpha: 0.16),
-                      borderRadius: BorderRadius.circular(context.w(20)),
-                      border: Border.all(
-                        color: AppColors.primaryRed.withValues(alpha: 0.4),
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          page.icon,
-                          size: context.h(14),
-                          color: AppColors.primaryRed,
-                        ),
-                        SizedBox(width: context.w(6)),
-                        Text(
-                          page.eyebrow,
-                          style: AppTextStyles.overline(context).copyWith(
-                            color: AppColors.textPrimary,
-                            letterSpacing: 0.8,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  SizedBox(height: context.h(12)),
                   Text(
                     page.title,
                     style: AppTextStyles.h1(context).copyWith(

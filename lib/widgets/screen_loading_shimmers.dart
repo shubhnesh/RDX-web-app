@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/theme/app_colors.dart';
 import '../core/utils/responsive.dart';
-import 'main_bottom_nav.dart';
+import '../screens/main/main_bottom_nav.dart';
 import 'shimmer_skeleton.dart';
 
 class HomeScreenShimmer extends StatelessWidget {

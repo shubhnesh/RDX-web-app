@@ -10,8 +10,7 @@ import '../../core/router/app_router.dart';
 import '../../models/order_history_item_model.dart';
 import '../../models/order_model.dart';
 import '../../providers/order_history_provider.dart';
-import '../../widgets/main_bottom_nav.dart';
-import '../../widgets/bottom_sheet_heading_spacing.dart';
+import '../main/main_bottom_nav.dart';
 import '../../widgets/screen_loading_shimmers.dart';
 
 Color _orderStatusColor(OrderStatus status) => switch (status) {
@@ -855,7 +854,7 @@ class OrderHistoryTab extends ConsumerWidget {
                           ),
                         ),
 
-                        const BottomSheetHeadingSpacing(),
+                        SizedBox(height: context.h(5)),
 
                         _detailRow(
                           sheetContext,
@@ -891,7 +890,7 @@ class OrderHistoryTab extends ConsumerWidget {
                           style: AppTextStyles.h3(sheetContext),
                         ),
 
-                        const BottomSheetHeadingSpacing(),
+                        SizedBox(height: context.h(5)),
 
                         ...order.items.map(
                           (item) => Padding(

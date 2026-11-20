@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:rdx_app/screens/main/widgets/animated_branch_container.dart';
 import 'package:rdx_app/screens/menu/menu_screen.dart';
 import 'package:rdx_app/screens/order/order_confirmation_screen.dart';
 import 'package:rdx_app/screens/settings/address_editor_screen.dart';
@@ -155,7 +156,7 @@ final GoRouter appRouter = GoRouter(
     // MAIN APPLICATION
     // -----------------------------------------------------------------------
 
-    StatefulShellRoute.indexedStack(
+    StatefulShellRoute(
       builder: (
         context,
         state,
@@ -164,6 +165,16 @@ final GoRouter appRouter = GoRouter(
         return MainShellScreen(
           navigationShell: navigationShell,
           currentPath: state.uri.path,
+        );
+      },
+      navigatorContainerBuilder: (
+        context,
+        navigationShell,
+        children,
+      ) {
+        return AnimatedBranchContainer(
+          currentIndex: navigationShell.currentIndex,
+          children: children,
         );
       },
       branches: [
@@ -249,10 +260,32 @@ final GoRouter appRouter = GoRouter(
       ],
     ),
 
-    GoRoute(
-      path: AppRoutes.profile,
-      builder: (context, state) => const SettingScreen(),
-    ),
+GoRoute(
+  path: AppRoutes.profile,
+  pageBuilder: (context, state) {
+    return CustomTransitionPage<void>(
+      key: state.pageKey,
+      child: const SettingScreen(),
+      transitionDuration: const Duration(milliseconds: 300),
+      reverseTransitionDuration: const Duration(milliseconds: 300),
+      transitionsBuilder: (context, animation, secondaryAnimation, child) {
+        final curved = CurvedAnimation(
+          parent: animation,
+          curve: Curves.easeInOutCubic,
+          reverseCurve: Curves.easeInOutCubic,
+        );
+
+        return SlideTransition(
+          position: Tween<Offset>(
+            begin: const Offset(1.0, 0.0), // starts off-screen on the right
+            end: Offset.zero,
+          ).animate(curved),
+          child: child,
+        );
+      },
+    );
+  },
+),
 
     // Coupons are intentionally outside the bottom-navigation shell.
     // Checkout is the only in-app entry point to this screen.

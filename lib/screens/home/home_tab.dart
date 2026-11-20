@@ -25,8 +25,6 @@ import '../../providers/home_visibility_provider.dart';
 import '../../widgets/rdx_header.dart';
 import '../../widgets/empty_state_message.dart';
 import '../../widgets/promo_style_card.dart';
-import '../cart/widgets/floating_cart.dart';
-import '../../widgets/bottom_sheet_heading_spacing.dart';
 import '../menu/widgets/menu_item_card.dart';
 import '../../widgets/screen_loading_shimmers.dart';
 import '../../widgets/priority_bottom_sheet.dart';
@@ -64,8 +62,10 @@ class HomeTab extends ConsumerWidget {
     WidgetRef ref,
     _QuickPick pick,
   ) async {
+    // Highlight the tapped button immediately, then give the user a brief
+    // moment to see it before the sheet slides up.
     ref.read(menuProvider.notifier).state = pick.label;
-    await Future<void>.delayed(const Duration(milliseconds: 160));
+    await Future<void>.delayed(const Duration(milliseconds: 110));
     if (!context.mounted) return;
 
     showPriorityBottomSheet<void>(
@@ -91,60 +91,39 @@ class HomeTab extends ConsumerWidget {
                 top: Radius.circular(context.w(25)),
               ),
               clipBehavior: Clip.antiAlias,
-              child: Stack(
+              child: Column(
                 children: [
-                  Column(
-                    children: [
-                      Padding(
-                        padding: EdgeInsets.only(
-                          top: context.h(10),
-                          bottom: context.h(8),
-                        ),
-                        child: Container(
-                          height: context.h(4),
-                          width: context.w(120),
-                          decoration: BoxDecoration(
-                            color: AppColors.textMuted,
-                            borderRadius: BorderRadius.circular(context.w(4)),
-                          ),
-                        ),
+                  Padding(
+                    padding: EdgeInsets.only(
+                      top: context.h(10),
+                      bottom: context.h(8),
+                    ),
+                    child: Container(
+                      height: context.h(4),
+                      width: context.w(120),
+                      decoration: BoxDecoration(
+                        color: AppColors.textMuted,
+                        borderRadius: BorderRadius.circular(context.w(4)),
                       ),
-                      Padding(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: context.screenGutter,
-                        ),
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            pick.label,
-                            style: AppTextStyles.h3(context),
-                          ),
-                        ),
-                      ),
-                      const BottomSheetHeadingSpacing(),
-                      Expanded(
-                        child: _QuickPickProducts(
-                          pick: pick,
-                          scrollController: scrollController,
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    bottom: 0,
-                    child: FloatingCart(
-                      showOfferBanner: false,
-                      onCartTap: () {
-                        final navigator = Navigator.of(sheetContext);
-                        navigator.pop();
-                        Future.microtask(() {
-                          if (navigator.mounted) {
-                            FloatingCart.showCartSheet(navigator.context, ref);
-                          }
-                        });
-                      },
+                  Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: context.screenGutter,
+                    ),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        pick.label,
+                        style: AppTextStyles.h3(context),
+                      ),
+                    ),
+                  ),
+                  SizedBox(height: context.h(5)),
+                  Expanded(
+                    child: _QuickPickProducts(
+                      pick: pick,
+                      scrollController: scrollController,
                     ),
                   ),
                 ],
@@ -247,6 +226,8 @@ class HomeTab extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Preload the full catalog so Quick Pick sheets open with data ready.
+    ref.watch(productsProvider);
     final productsAsync = ref.watch(popularProductsProvider);
     final topSellingProductsAsync = ref.watch(topSellingProductsProvider);
     final categoriesAsync = ref.watch(categoriesProvider);
@@ -515,7 +496,7 @@ class HomeTab extends ConsumerWidget {
     AsyncValue<List<CategoryModel>> categoriesAsync,
     String? selectedQuickPick,
   ) {
-    final topRadius = Radius.circular(context.w(60));
+    final topRadius = Radius.circular(context.w(40));
     final topCorners = BorderRadius.only(
       topLeft: topRadius,
       topRight: topRadius,
@@ -525,9 +506,9 @@ class HomeTab extends ConsumerWidget {
       child: Container(
         padding: EdgeInsets.fromLTRB(
           context.w(8),
-          context.h(42),
+          context.h(36),
           context.w(8),
-          context.h(4),
+          context.h(8),
         ),
         decoration: BoxDecoration(
           color: AppColors.background,
@@ -541,7 +522,7 @@ class HomeTab extends ConsumerWidget {
               'Quick Picks',
               icon: Icons.local_fire_department_rounded,
             ),
-            SizedBox(height: context.h(14)),
+            SizedBox(height: context.h(16)),
             categoriesAsync.when(
               data: (categories) {
                 final picks = _buildQuickPicks(categories);
@@ -583,12 +564,19 @@ class HomeTab extends ConsumerWidget {
         Expanded(
           child: Row(
             children: [
-              Icon(
-                icon,
-                color: AppColors.primaryRed,
-                size: context.w(26),
+              Container(
+                padding: EdgeInsets.all(context.w(6)),
+                decoration: BoxDecoration(
+                  color: AppColors.primaryRed.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(context.w(10)),
+                ),
+                child: Icon(
+                  icon,
+                  color: AppColors.primaryRed,
+                  size: context.w(20),
+                ),
               ),
-              SizedBox(width: context.w(8)),
+              SizedBox(width: context.w(10)),
               Flexible(
                 child: Text(
                   title,
@@ -626,95 +614,82 @@ class HomeTab extends ConsumerWidget {
   ) {
     if (picks.isEmpty) return const SizedBox.shrink();
 
-    final gap = context.w(12);
+    return SizedBox(
+      height: context.h(56),
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: EdgeInsets.symmetric(horizontal: context.w(12)),
+        itemCount: picks.length,
+        separatorBuilder: (_, __) => SizedBox(width: context.w(10)),
+        itemBuilder: (context, index) {
+          final pick = picks[index];
+          final isSelected = selectedMenu != null &&
+              selectedMenu.toLowerCase() == pick.label.toLowerCase();
+          final lower = pick.label.toLowerCase();
+          final flip = lower.contains('momo') || lower.contains('dumpling');
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final count = picks.length;
-        // Equal width tiles that fully occupy the row
-        final side = (constraints.maxWidth - gap * (count - 1)) / count;
-
-        return Row(
-          children: List.generate(count, (index) {
-            final pick = picks[index];
-            final isSelected = selectedMenu != null &&
-                selectedMenu.toLowerCase() == pick.label.toLowerCase();
-
-            return Padding(
-              padding: EdgeInsets.only(right: index == count - 1 ? 0 : gap),
-              child: SizedBox(
-                width: side,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () {
-                    _openQuickPickSheet(context, ref, pick);
-                  },
-                  child: Column(
-                    children: [
-                      Align(
-                        alignment: Alignment.center,
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 220),
-                          width: side * 0.88,
-                          height: side * 0.88,
-                          decoration: BoxDecoration(
-                            color: isSelected
-                                ? AppColors.primaryRed.withValues(alpha: 0.14)
-                                : AppColors.surface,
-                            borderRadius: BorderRadius.circular(side * 0.25),
-                            border: Border.all(
-                              color: isSelected
-                                  ? AppColors.primaryRed.withValues(alpha: 0.55)
-                                  : AppColors.border,
-                            ),
-                          ),
-                          alignment: Alignment.center,
-                          child: Container(
-                            width: side * 0.52,
-                            height: side * 0.52,
-                            decoration: BoxDecoration(
-                              color: isSelected
-                                  ? AppColors.primaryRed
-                                  : AppColors.surfaceLight,
-                              shape: BoxShape.circle,
-                            ),
-                            alignment: Alignment.center,
-                            child: Transform.rotate(
-                              angle:
-                                  pick.label.toLowerCase().contains('momo') ||
-                                          pick.label
-                                              .toLowerCase()
-                                              .contains('dumpling')
-                                      ? math.pi
-                                      : 0,
-                              child: Icon(
-                                pick.icon,
-                                color: AppColors.textPrimary,
-                                size: side * 0.28,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      SizedBox(height: context.h(6)),
-                      Text(
-                        pick.label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.center,
-                        style: isSelected
-                            ? AppTextStyles.bodySmallSemi(context)
-                                .copyWith(color: AppColors.primaryRed)
-                            : AppTextStyles.bodySmall(context),
-                      ),
-                    ],
-                  ),
-                ),
+          return _PressableScale(
+            onTap: () => _openQuickPickSheet(context, ref, pick),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 90),
+              curve: Curves.easeOut,
+              padding: EdgeInsets.only(
+                left: context.w(6),
+                right: context.w(18),
               ),
-            );
-          }),
-        );
-      },
+              decoration: BoxDecoration(
+                color: isSelected ? AppColors.primaryRed : AppColors.surface,
+                borderRadius: BorderRadius.circular(context.w(40)),
+                border: Border.all(
+                  color: isSelected ? AppColors.primaryRed : AppColors.border,
+                ),
+                boxShadow: isSelected
+                    ? [
+                        BoxShadow(
+                          color: AppColors.primaryRed.withValues(alpha: 0.35),
+                          blurRadius: 14,
+                          offset: const Offset(0, 5),
+                        ),
+                      ]
+                    : null,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: context.w(40),
+                    height: context.w(40),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: isSelected
+                          ? Colors.white.withValues(alpha: 0.22)
+                          : AppColors.surfaceLight,
+                    ),
+                    alignment: Alignment.center,
+                    child: Transform.rotate(
+                      angle: flip ? math.pi : 0,
+                      child: Icon(
+                        pick.icon,
+                        size: context.w(22),
+                        color:
+                            isSelected ? Colors.white : AppColors.textPrimary,
+                      ),
+                    ),
+                  ),
+                  SizedBox(width: context.w(10)),
+                  Text(
+                    pick.label,
+                    maxLines: 1,
+                    style: AppTextStyles.bodySemi(context).copyWith(
+                      color: isSelected ? Colors.white : AppColors.textPrimary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 
@@ -941,44 +916,52 @@ class _QuickPickProducts extends ConsumerWidget {
               );
             }
 
-            return SingleChildScrollView(
+            final spacing = context.w(10);
+            final rowCount = (items.length + 1) ~/ 2;
+
+            return ListView.builder(
               controller: scrollController,
               padding: EdgeInsets.fromLTRB(
                 context.screenGutter,
                 0,
                 context.screenGutter,
-                context.h(84),
+                context.h(24),
               ),
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final spacing = context.w(10);
-                  final cardWidth = (constraints.maxWidth - spacing) / 2;
+              itemCount: rowCount,
+              itemBuilder: (context, row) {
+                final first = items[row * 2];
+                final secondIndex = row * 2 + 1;
+                final second =
+                    secondIndex < items.length ? items[secondIndex] : null;
 
-                  return Align(
-                    alignment: Alignment.topLeft,
-                    child: SizedBox(
-                      width: constraints.maxWidth,
-                      child: Wrap(
-                        alignment: WrapAlignment.start,
-                        crossAxisAlignment: WrapCrossAlignment.start,
-                        spacing: spacing,
-                        runSpacing: context.h(8),
-                        children: items.map((product) {
-                          return SizedBox(
-                            width: cardWidth,
-                            child: MenuItemCard(
-                              product: product,
-                              onAdd: () => unawaited(
-                                _addProductToCart(context, ref, product),
-                              ),
-                            ),
-                          );
-                        }).toList(),
+                return Padding(
+                  padding: EdgeInsets.only(bottom: context.h(8)),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: MenuItemCard(
+                          product: first,
+                          onAdd: () => unawaited(
+                            _addProductToCart(context, ref, first),
+                          ),
+                        ),
                       ),
-                    ),
-                  );
-                },
-              ),
+                      SizedBox(width: spacing),
+                      Expanded(
+                        child: second == null
+                            ? const SizedBox.shrink()
+                            : MenuItemCard(
+                                product: second,
+                                onAdd: () => unawaited(
+                                  _addProductToCart(context, ref, second),
+                                ),
+                              ),
+                      ),
+                    ],
+                  ),
+                );
+              },
             );
           },
         );
@@ -996,6 +979,42 @@ Future<void> _addProductToCart(
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('Could not save your cart change: $error')),
+    );
+  }
+}
+
+/// Tap target with a subtle press-down scale.
+class _PressableScale extends StatefulWidget {
+  final Widget child;
+  final VoidCallback onTap;
+
+  const _PressableScale({required this.child, required this.onTap});
+
+  @override
+  State<_PressableScale> createState() => _PressableScaleState();
+}
+
+class _PressableScaleState extends State<_PressableScale> {
+  bool _pressed = false;
+
+  void _set(bool v) {
+    if (_pressed != v) setState(() => _pressed = v);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTapDown: (_) => _set(true),
+      onTapUp: (_) => _set(false),
+      onTapCancel: () => _set(false),
+      onTap: widget.onTap,
+      child: AnimatedScale(
+        scale: _pressed ? 0.94 : 1,
+        duration: const Duration(milliseconds: 80),
+        curve: Curves.easeOut,
+        child: widget.child,
+      ),
     );
   }
 }
