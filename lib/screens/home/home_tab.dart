@@ -239,8 +239,8 @@ class HomeTab extends ConsumerWidget {
     addFromCategory(starters, _allowedStarterSubs);
     addFromCategory(beverages, _allowedBeverageSubs);
 
-    // Fallback: if a starter-style subcategory lives under another parent
-    // category (e.g. top as its own top-level category), still surface it.
+    // Fallback: if pizza/noodles/burger live under another parent category
+    // (e.g. Chinese / Mains), still surface them as Quick Picks.
     if (picks.length < 4) {
       for (final c in categories) {
         if (identical(c, starters) || identical(c, beverages)) continue;
