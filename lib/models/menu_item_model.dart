@@ -88,7 +88,12 @@ class MenuItemModel {
       servedWithCategories.any(_isSelectedServedWithValue) ||
       servedWithSubcategories.any(_isSelectedServedWithValue) ||
       servedWithItems.any(_isSelectedServedWithValue);
-  bool get isConfiguredExtra => isExtra || hasServedWithSelection;
+  /// Only explicit extras are hidden from main lists / Quick Picks.
+  /// Having a `served_with` mapping (categories / subcategories / items)
+  /// means "this item can be offered as an extra for those scopes" — it must
+  /// not hide normal menu items such as pizza, noodles, or burgers that also
+  /// happen to declare what they are served with.
+  bool get isConfiguredExtra => isExtra;
 
   /// User-app UI helpers (not stored differently in Firestore).
   String get tag => tags.isNotEmpty ? tags.first.toUpperCase() : '';

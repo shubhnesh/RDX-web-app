@@ -171,11 +171,34 @@ class HomeTab extends ConsumerWidget {
     return Icons.restaurant_rounded;
   }
 
-  static const _allowedStarterSubs = ['momo', 'pizza', 'noodles', 'burger'];
-  static const _allowedBeverageSubs = ['shake'];
+  static const _allowedStarterSubs = [
+    'momo',
+    'momos',
+    'pizza',
+    'pizzas',
+    'noodle',
+    'noodles',
+    'burger',
+    'burgers',
+  ];
+  static const _allowedBeverageSubs = ['shake', 'shakes'];
+
+  /// Loose subcategory name match (handles plurals / partial names).
+  static bool _subNameMatches(String name, String allowed) {
+    final n = name.trim().toLowerCase();
+    final a = allowed.trim().toLowerCase();
+    if (n.isEmpty || a.isEmpty) return false;
+    if (n == a) return true;
+    if (n == '${a}s' || a == '${n}s') return true;
+    if (n.startsWith(a) || a.startsWith(n)) return true;
+    if (n.contains(a) || a.contains(n)) return true;
+    return false;
+  }
 
   static List<_QuickPick> _buildQuickPicks(List<CategoryModel> categories) {
     final picks = <_QuickPick>[];
+    final seenIds = <String>{};
+    final seenLabels = <String>{};
 
     CategoryModel? starters;
     CategoryModel? beverages;
@@ -187,37 +210,41 @@ class HomeTab extends ConsumerWidget {
       }
     }
 
-    if (starters != null) {
-      for (final allowed in _allowedStarterSubs) {
-        for (final s in starters.subcategories) {
-          if (s.name.trim().toLowerCase() == allowed) {
-            picks.add(
-              _QuickPick(
-                label: s.name,
-                subCategoryId: s.id,
-                icon: _iconFor(s.name),
-              ),
-            );
-            break;
-          }
+    void addFromCategory(
+      CategoryModel? category,
+      List<String> allowedNames,
+    ) {
+      if (category == null) return;
+      for (final allowed in allowedNames) {
+        for (final s in category.subcategories) {
+          if (!_subNameMatches(s.name, allowed)) continue;
+          final id = s.id.trim();
+          final labelKey = s.name.trim().toLowerCase();
+          if (id.isNotEmpty && seenIds.contains(id)) continue;
+          if (seenLabels.contains(labelKey)) continue;
+          if (id.isNotEmpty) seenIds.add(id);
+          seenLabels.add(labelKey);
+          picks.add(
+            _QuickPick(
+              label: s.name,
+              subCategoryId: s.id,
+              icon: _iconFor(s.name),
+            ),
+          );
+          break;
         }
       }
     }
 
-    if (beverages != null) {
-      for (final allowed in _allowedBeverageSubs) {
-        for (final s in beverages.subcategories) {
-          if (s.name.trim().toLowerCase() == allowed) {
-            picks.add(
-              _QuickPick(
-                label: s.name,
-                subCategoryId: s.id,
-                icon: _iconFor(s.name),
-              ),
-            );
-            break;
-          }
-        }
+    addFromCategory(starters, _allowedStarterSubs);
+    addFromCategory(beverages, _allowedBeverageSubs);
+
+    // Fallback: if a starter-style subcategory lives under another parent
+    // category (e.g. top as its own top-level category), still surface it.
+    if (picks.length < 4) {
+      for (final c in categories) {
+        if (identical(c, starters) || identical(c, beverages)) continue;
+        addFromCategory(c, _allowedStarterSubs);
       }
     }
 
@@ -898,10 +925,16 @@ class _QuickPickProducts extends ConsumerWidget {
               if (!product.isAvailable || product.isConfiguredExtra) {
                 return false;
               }
-              return (subCategoryId.isNotEmpty &&
-                      product.subCategoryId.trim().toLowerCase() ==
-                          subCategoryId) ||
-                  product.subCategory.trim().toLowerCase() == label;
+              final productSubId =
+                  product.subCategoryId.trim().toLowerCase();
+              final productSubName =
+                  product.subCategory.trim().toLowerCase();
+              if (subCategoryId.isNotEmpty && productSubId == subCategoryId) {
+                return true;
+              }
+              if (productSubName == label) return true;
+              // Loose match so "Pizza" / "Pizzas" / "Noodle" / "Noodles" still hit.
+              return HomeTab._subNameMatches(productSubName, label);
             }).toList()
               ..sort((a, b) {
                 final order = a.sortOrder.compareTo(b.sortOrder);

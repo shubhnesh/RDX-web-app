@@ -121,9 +121,14 @@ final menuProductsProvider = Provider<AsyncValue<List<ProductModel>>>((ref) {
       if (!matchesQuery) return false;
 
       // Quick Pick subcategory (from Home) — match sub_category field.
+      // Accept exact or loose plural/partial matches (Pizza/Pizzas, etc.).
       if (quickPickSub != null && quickPickSub.trim().isNotEmpty) {
         final sub = product.subCategory.trim().toLowerCase();
-        if (sub != quickPickSub.trim().toLowerCase()) {
+        final pick = quickPickSub.trim().toLowerCase();
+        final exact = sub == pick;
+        final plural = sub == '${pick}s' || pick == '${sub}s';
+        final partial = sub.contains(pick) || pick.contains(sub);
+        if (!exact && !plural && !partial) {
           return false;
         }
       }
