@@ -12,6 +12,7 @@ import '../../core/utils/responsive.dart';
 import '../../models/order_model.dart';
 import '../../providers/order_provider.dart';
 import '../../widgets/custom_button.dart';
+import '../../widgets/pay_pending_order_button.dart';
 import '../../widgets/order_reward_dialog.dart';
 
 class OrderConfirmationScreen extends ConsumerWidget {
@@ -27,7 +28,15 @@ class OrderConfirmationScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final confirmedOrder = order ?? ref.watch(orderControllerProvider);
-    final statusColor = isCancelled ? AppColors.primaryRed : AppColors.success;
+    final paymentPending = !isCancelled &&
+        confirmedOrder != null &&
+        confirmedOrder.paymentMethod == PaymentMethod.online &&
+        confirmedOrder.isUnpaid;
+    final statusColor = isCancelled
+        ? AppColors.primaryRed
+        : paymentPending
+            ? AppColors.warning
+            : AppColors.success;
     final gutter = context.screenGutter;
 
     return Scaffold(
@@ -72,7 +81,9 @@ class OrderConfirmationScreen extends ConsumerWidget {
                               shape: BoxShape.circle,
                             ),
                             child: Icon(
-                              Icons.check_rounded,
+                              paymentPending
+                                  ? Icons.hourglass_top_rounded
+                                  : Icons.check_rounded,
                               color: Colors.white,
                               size: context.w(58),
                             ),
@@ -82,7 +93,9 @@ class OrderConfirmationScreen extends ConsumerWidget {
                         Text(
                           isCancelled
                               ? 'Order Cancelled'
-                              : 'Order Placed Successfully!',
+                              : paymentPending
+                                  ? 'Payment Pending'
+                                  : 'Order Placed Successfully!',
                           textAlign: TextAlign.center,
                           style: AppTextStyles.h1(context).copyWith(
                             color: statusColor,
@@ -92,7 +105,11 @@ class OrderConfirmationScreen extends ConsumerWidget {
                         Text(
                           isCancelled
                               ? 'Your order has been cancelled.'
-                              : 'Your order is being prepared.',
+                              : paymentPending
+                                  ? 'Your order will not be prepared until '
+                                      'payment is confirmed. Retry payment now '
+                                      'or later from Track Order.'
+                                  : 'Your order is being prepared.',
                           textAlign: TextAlign.center,
                           style: AppTextStyles.body(context).copyWith(
                             color: AppColors.textMuted,
@@ -117,8 +134,14 @@ class OrderConfirmationScreen extends ConsumerWidget {
                           )
                         : Column(
                             children: [
+                              if (paymentPending) ...[
+                                PayPendingOrderButton(order: confirmedOrder),
+                                SizedBox(height: context.h(10)),
+                              ],
                               CustomButton(
-                                label: 'Track Order',
+                                label: paymentPending
+                                    ? 'Track Order / Retry Later'
+                                    : 'Track Order',
                                 trailingIcon: Icons.arrow_forward,
                                 onPressed: () => context.push(
                                   AppRoutes.trackOrder,

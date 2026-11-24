@@ -17,6 +17,10 @@ class OrderController extends StateNotifier<OrderModel?> {
   String? _pendingIdempotencyKey;
   bool get isPlacing => _placing;
 
+  void setCurrentOrder(OrderModel order) {
+    state = order;
+  }
+
   /// Places the order. On success [state] holds the new order (with id).
   /// [OrderService.placeOrder] returns after the callable commits the order.
   Future<OrderModel> placeOrder({

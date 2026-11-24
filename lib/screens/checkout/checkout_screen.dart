@@ -23,13 +23,13 @@ import '../../providers/offer_provider.dart';
 import '../../providers/product_provider.dart';
 import '../../providers/reward_provider.dart';
 import '../../providers/fee_provider.dart';
+import '../../services/razorpay_payment_service.dart';
 import '../../widgets/app_back_button.dart';
 import '../../widgets/custom_button.dart';
 import '../../widgets/quantity_pill.dart';
 
 enum PaymentMethod {
-  creditCard,
-  applePay,
+  onlinePayment,
   cashOnDelivery,
 }
 
@@ -204,6 +204,9 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     });
 
     final cart = ref.watch(cartControllerProvider);
+    final supportsRazorpay = !kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.android ||
+            defaultTargetPlatform == TargetPlatform.iOS);
     final itemTotal = ref.watch(cartTotalProvider);
     final selectedPayment = ref.watch(selectedPaymentProvider);
     final checkoutFeesAsync = ref.watch(checkoutFeesProvider);
@@ -578,24 +581,17 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                         style: AppTextStyles.h3(context),
                       ),
                       SizedBox(height: context.h(20)),
-                      _paymentTile(
-                        context,
-                        PaymentMethod.applePay,
-                        Icons.currency_rupee,
-                        'UPI',
-                        null,
-                        selectedPayment,
-                      ),
-                      SizedBox(height: context.h(20)),
-                      _paymentTile(
-                        context,
-                        PaymentMethod.creditCard,
-                        Icons.credit_card,
-                        'Card',
-                        '**** **** **** 8824',
-                        selectedPayment,
-                      ),
-                      SizedBox(height: context.h(20)),
+                      if (supportsRazorpay) ...[
+                        _paymentTile(
+                          context,
+                          PaymentMethod.onlinePayment,
+                          Icons.currency_rupee,
+                          'Pay Online',
+                          'UPI, cards, net banking and more',
+                          selectedPayment,
+                        ),
+                        SizedBox(height: context.h(20)),
+                      ],
                       _paymentTile(
                         context,
                         PaymentMethod.cashOnDelivery,
@@ -762,7 +758,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                                 )
                                 .toList();
 
-                            await ref
+                            final order = await ref
                                 .read(orderControllerProvider.notifier)
                                 .placeOrder(
                                   items: itemsWithImage,
@@ -774,11 +770,34 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                                   offerId: selectedOffer?.id,
                                   deliveryAddress: address.addressLine,
                                   deliverySubAddress: address.tag,
-                                  paymentMethod: _paymentLabel(paymentMethod),
+                                  paymentMethod: paymentMethod ==
+                                          PaymentMethod.onlinePayment
+                                      ? 'online'
+                                      : 'cash',
                                   customerName: profile?.fullName,
                                   customerPhone: profile?.phone,
                                   rewardPointsToUse: rewardPointsToUse,
                                 );
+
+                            if (paymentMethod == PaymentMethod.onlinePayment) {
+                              try {
+                                final paidOrder = await ref
+                                    .read(razorpayPaymentServiceProvider)
+                                    .payForOrder(
+                                      orderId: order.id,
+                                      customerName: profile?.fullName,
+                                      customerPhone: profile?.phone,
+                                    );
+                                ref
+                                    .read(orderControllerProvider.notifier)
+                                    .setCurrentOrder(paidOrder);
+                              } catch (error) {
+                                debugPrint(
+                                  'Razorpay payment is pending for order '
+                                  '${order.id}: $error',
+                                );
+                              }
+                            }
 
                             if (!mounted) return;
 
@@ -864,17 +883,6 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     );
     if (!mounted || address == null) return;
     ref.read(selectedAddressProvider.notifier).state = address;
-  }
-
-  String _paymentLabel(PaymentMethod method) {
-    switch (method) {
-      case PaymentMethod.creditCard:
-        return 'Credit Card';
-      case PaymentMethod.applePay:
-        return 'Apple Pay';
-      case PaymentMethod.cashOnDelivery:
-        return 'Cash on Delivery';
-    }
   }
 
   Widget _sectionCard(

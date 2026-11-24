@@ -30,6 +30,7 @@ const {
   initializeReferralOpportunity,
 } = require("./referrals/referrals");
 const { settleOrder } = require("./orders/settleOrder");
+const razorpayPayments = require("./orders/razorpayPayments");
 const { updateStaffOrder } = require("./orders/updateStaffOrder");
 const { updateOrderStatus } = require("./orders/updateOrderStatus");
 const {
@@ -83,6 +84,9 @@ exports.initializeReferralOpportunity = initializeReferralOpportunity;
 exports.getDashboardStats = getDashboardStats;
 exports.getTopSellingProducts = getTopSellingProducts;
 exports.settleOrder = settleOrder;
+exports.createRazorpayOrder = razorpayPayments.createRazorpayOrder;
+exports.verifyRazorpayPayment = razorpayPayments.verifyRazorpayPayment;
+exports.razorpayWebhook = razorpayPayments.razorpayWebhook;
 exports.updateStaffOrder = updateStaffOrder;
 exports.updateOrderStatus = updateOrderStatus;
 exports.bootstrapAdmin = bootstrapAdmin;

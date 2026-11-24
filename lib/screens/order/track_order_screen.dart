@@ -12,6 +12,7 @@ import '../../core/utils/responsive.dart';
 import '../../models/order_model.dart';
 import '../../providers/order_provider.dart';
 import '../../widgets/app_back_button.dart';
+import '../../widgets/pay_pending_order_button.dart';
 
 class TrackOrderScreen extends ConsumerStatefulWidget {
   final OrderModel? order;
@@ -85,6 +86,10 @@ class _TrackOrderScreenState extends ConsumerState<TrackOrderScreen>
     final isReady = status == OrderStatus.ready;
     final isDelivered = status == OrderStatus.delivered;
     final isCancelled = status == OrderStatus.cancelled;
+    final isPaymentPending =
+        trackedOrder?.paymentMethod == PaymentMethod.online &&
+            trackedOrder?.isUnpaid == true &&
+            !isCancelled;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -202,8 +207,12 @@ class _TrackOrderScreenState extends ConsumerState<TrackOrderScreen>
                           children: [
                             _statusStep(
                               context,
-                              title: 'Order Placed',
-                              subtitle: 'Your order has been received',
+                              title: isPaymentPending
+                                  ? 'Payment Pending'
+                                  : 'Order Placed',
+                              subtitle: isPaymentPending
+                                  ? 'Complete payment to confirm your order'
+                                  : 'Your order has been received',
                               time: DateFormat('h:mm a')
                                   .format(trackedOrder.placedAt),
                               isDone: true,
@@ -357,8 +366,8 @@ class _TrackOrderScreenState extends ConsumerState<TrackOrderScreen>
                               ),
                               Text(
                                 line.formattedAmount,
-                                style:
-                                    AppTextStyles.bodySmallSemi(context).copyWith(
+                                style: AppTextStyles.bodySmallSemi(context)
+                                    .copyWith(
                                   color: line.isDeduction
                                       ? AppColors.success
                                       : null,
@@ -381,7 +390,7 @@ class _TrackOrderScreenState extends ConsumerState<TrackOrderScreen>
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text(
-                            'TOTAL PAID',
+                            isPaymentPending ? 'TOTAL' : 'TOTAL PAID',
                             style: AppTextStyles.bodySmall(context).copyWith(
                               letterSpacing: 0.6,
                             ),
@@ -398,6 +407,18 @@ class _TrackOrderScreenState extends ConsumerState<TrackOrderScreen>
                   ),
                 ),
                 SizedBox(height: context.h(20)),
+
+                if (trackedOrder.paymentMethod == PaymentMethod.online &&
+                    trackedOrder.isUnpaid &&
+                    trackedOrder.status != OrderStatus.cancelled) ...[
+                  PayPendingOrderButton(
+                    order: trackedOrder,
+                    onPaymentComplete: (order) {
+                      if (mounted) setState(() => _refreshedOrder = order);
+                    },
+                  ),
+                  SizedBox(height: context.h(12)),
+                ],
 
                 SizedBox(
                   height: context.h(50),

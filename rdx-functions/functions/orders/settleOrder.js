@@ -66,6 +66,12 @@ exports.settleOrder = functions
       const order = snap.data();
 
       const status = String(order.status || "").trim().toLowerCase();
+      if (String(order.payment_method || "").toLowerCase() === "online") {
+        throw new functions.https.HttpsError(
+          "failed-precondition",
+          "Online payments must be verified by Razorpay."
+        );
+      }
       if (!["pending", "preparing", "ready"].includes(status)) {
         throw new functions.https.HttpsError(
           "failed-precondition",
