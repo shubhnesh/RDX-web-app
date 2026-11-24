@@ -9,10 +9,16 @@ import 'package:razorpay_flutter/razorpay_flutter.dart';
 import '../models/order_model.dart';
 
 final razorpayPaymentServiceProvider = Provider<RazorpayPaymentService>(
-  (ref) => RazorpayPaymentService(
-    functions: FirebaseFunctions.instanceFor(region: 'us-central1'),
-    auth: FirebaseAuth.instance,
-  ),
+  (ref) {
+    final auth = FirebaseAuth.instance;
+    return RazorpayPaymentService(
+      functions: FirebaseFunctions.instanceFor(
+        app: auth.app,
+        region: 'us-central1',
+      ),
+      auth: auth,
+    );
+  },
 );
 
 class RazorpayPaymentCancelledException implements Exception {
@@ -153,31 +159,44 @@ class RazorpayPaymentService {
     String callableName,
     Map<String, dynamic> data,
   ) async {
-    final user = _auth.currentUser;
-    if (user == null) {
-      throw StateError(
-        'Your sign-in session has expired. Sign in again to complete payment.',
-      );
-    }
-
+    final user = await _refreshAuthToken();
     final callable = _functions.httpsCallable(callableName);
     try {
       return (await callable.call(data)).data;
     } on FirebaseFunctionsException catch (error) {
       if (error.code != 'unauthenticated') rethrow;
 
-      final currentUser = _auth.currentUser;
-      if (currentUser == null || currentUser.uid != user.uid) rethrow;
-
-      await currentUser.getIdToken(true);
-      if (_auth.currentUser?.uid != user.uid) {
-        throw StateError(
-          'Your sign-in session changed. Sign in again to complete payment.',
-        );
-      }
-
+      await _refreshAuthToken(expectedUid: user.uid);
       return (await callable.call(data)).data;
     }
+  }
+
+  Future<User> _refreshAuthToken({String? expectedUid}) async {
+    final user = _auth.currentUser;
+    if (user == null) {
+      throw StateError(
+        'Your sign-in session has expired. Sign in again to complete payment.',
+      );
+    }
+    if (expectedUid != null && user.uid != expectedUid) {
+      throw StateError(
+        'Your sign-in session changed. Sign in again to complete payment.',
+      );
+    }
+
+    final token = await user.getIdToken(true);
+    if (token == null || token.isEmpty) {
+      throw StateError(
+        'Firebase could not refresh your sign-in session. '
+        'Sign in again to complete payment.',
+      );
+    }
+    if (_auth.currentUser?.uid != user.uid) {
+      throw StateError(
+        'Your sign-in session changed. Sign in again to complete payment.',
+      );
+    }
+    return user;
   }
 
   Map<String, dynamic> _asMap(Object? value, String operation) {
