@@ -1,5 +1,8 @@
 {
   "projects": {
-    "default": "rdx-restaurant-3ca6c"
-  }
+    "default": "rdx-restaurant-3ca6c",
+    "rdx": "rdx-restaurant-3ca6c"
+  },
+  "targets": {},
+  "etags": {}
 }
