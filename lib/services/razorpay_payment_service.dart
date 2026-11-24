@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:razorpay_flutter/razorpay_flutter.dart';
@@ -10,6 +11,7 @@ import '../models/order_model.dart';
 final razorpayPaymentServiceProvider = Provider<RazorpayPaymentService>(
   (ref) => RazorpayPaymentService(
     functions: FirebaseFunctions.instanceFor(region: 'us-central1'),
+    auth: FirebaseAuth.instance,
   ),
 );
 
@@ -21,10 +23,14 @@ class RazorpayPaymentCancelledException implements Exception {
 }
 
 class RazorpayPaymentService {
-  RazorpayPaymentService({required FirebaseFunctions functions})
-      : _functions = functions;
+  RazorpayPaymentService({
+    required FirebaseFunctions functions,
+    required FirebaseAuth auth,
+  })  : _functions = functions,
+        _auth = auth;
 
   final FirebaseFunctions _functions;
+  final FirebaseAuth _auth;
   bool _checkoutInProgress = false;
 
   Future<OrderModel> payForOrder({
@@ -47,10 +53,10 @@ class RazorpayPaymentService {
     _checkoutInProgress = true;
     Razorpay? checkout;
     try {
-      final orderResult = await _functions
-          .httpsCallable('createRazorpayOrder')
-          .call({'order_id': orderId});
-      final orderData = _asMap(orderResult.data, 'createRazorpayOrder');
+      final orderData = _asMap(
+        await _callAuthenticated('createRazorpayOrder', {'order_id': orderId}),
+        'createRazorpayOrder',
+      );
 
       if (orderData['is_paid'] == true) {
         return OrderModel.fromJson(
@@ -125,19 +131,52 @@ class RazorpayPaymentService {
         throw StateError('Razorpay returned incomplete payment details.');
       }
 
-      final verification =
-          await _functions.httpsCallable('verifyRazorpayPayment').call({
-        'order_id': orderId,
-        'razorpay_order_id': payment.orderId ?? razorpayOrderId,
-        'razorpay_payment_id': paymentId,
-        'razorpay_signature': signature,
-      });
+      final verification = await _callAuthenticated(
+        'verifyRazorpayPayment',
+        {
+          'order_id': orderId,
+          'razorpay_order_id': payment.orderId ?? razorpayOrderId,
+          'razorpay_payment_id': paymentId,
+          'razorpay_signature': signature,
+        },
+      );
       return OrderModel.fromJson(
-        _asMap(verification.data, 'verifyRazorpayPayment'),
+        _asMap(verification, 'verifyRazorpayPayment'),
       );
     } finally {
       checkout?.clear();
       _checkoutInProgress = false;
+    }
+  }
+
+  Future<Object?> _callAuthenticated(
+    String callableName,
+    Map<String, dynamic> data,
+  ) async {
+    final user = _auth.currentUser;
+    if (user == null) {
+      throw StateError(
+        'Your sign-in session has expired. Sign in again to complete payment.',
+      );
+    }
+
+    final callable = _functions.httpsCallable(callableName);
+    try {
+      return (await callable.call(data)).data;
+    } on FirebaseFunctionsException catch (error) {
+      if (error.code != 'unauthenticated') rethrow;
+
+      final currentUser = _auth.currentUser;
+      if (currentUser == null || currentUser.uid != user.uid) rethrow;
+
+      await currentUser.getIdToken(true);
+      if (_auth.currentUser?.uid != user.uid) {
+        throw StateError(
+          'Your sign-in session changed. Sign in again to complete payment.',
+        );
+      }
+
+      return (await callable.call(data)).data;
     }
   }
 

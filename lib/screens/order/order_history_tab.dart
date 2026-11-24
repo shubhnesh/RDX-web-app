@@ -12,6 +12,7 @@ import '../../models/order_model.dart';
 import '../../providers/order_history_provider.dart';
 import '../main/main_bottom_nav.dart';
 import '../../widgets/screen_loading_shimmers.dart';
+import '../../widgets/pay_pending_order_button.dart';
 
 Color _orderStatusColor(OrderStatus status) => switch (status) {
       OrderStatus.pending || OrderStatus.preparing => AppColors.warning,
@@ -882,6 +883,13 @@ class OrderHistoryTab extends ConsumerWidget {
                           'Payment',
                           order.paymentMethodLabel,
                         ),
+
+                        if (order.paymentMethod == PaymentMethod.online &&
+                            order.isUnpaid &&
+                            order.status != OrderStatus.cancelled) ...[
+                          SizedBox(height: context.h(8)),
+                          PayPendingOrderButton(order: order),
+                        ],
 
                         SizedBox(height: context.h(12)),
 
