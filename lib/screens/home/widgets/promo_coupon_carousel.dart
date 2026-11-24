@@ -138,7 +138,8 @@ class _PromoCouponCarouselState extends ConsumerState<PromoCouponCarousel> {
       );
     }
 
-    for (final offer in offerSnapshot.offers.take(4)) {
+    for (final offer
+        in offerSnapshot.offers.where((offer) => !offer.isFreebie).take(4)) {
       final remaining = offer.remainingForCart(0);
       list.add(
         _PromotionTile(
@@ -158,6 +159,23 @@ class _PromoCouponCarouselState extends ConsumerState<PromoCouponCarousel> {
       );
     }
 
+    for (final freebie
+        in offerSnapshot.offers.where((offer) => offer.isFreebie).take(4)) {
+      list.add(
+        _PromotionTile(
+          id: 'freebie-${freebie.id}',
+          title: PromotionTagline.offerHeadline(freebie),
+          subtitle: PromotionTagline.forOffer(freebie),
+          badge: 'FREEBIE',
+          promotion: freebie,
+          isOffer: true,
+          imageUrl: freebie.imageUrl,
+          description: freebie.description,
+          expiry: freebie.expiry,
+        ),
+      );
+    }
+
     list.sort((a, b) {
       final aPriority = a.isOffer ? 1 : 0;
       final bPriority = b.isOffer ? 1 : 0;
@@ -166,7 +184,7 @@ class _PromoCouponCarouselState extends ConsumerState<PromoCouponCarousel> {
     });
 
     final newItems = list.where((tile) => tile.product != null);
-    final promotions = list.where((tile) => tile.product == null).take(4);
+    final promotions = list.where((tile) => tile.product == null);
     return [...newItems, ...promotions];
   }
 

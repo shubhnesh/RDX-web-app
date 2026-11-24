@@ -40,6 +40,7 @@ final cartProgressOfferProvider = Provider<OfferModel?>((ref) {
   if (nextOffer != null) return nextOffer;
 
   for (final offer in offers) {
+    if (offer.isFreebie) continue;
     final eligibleSubtotal = OfferService.determineEligibleSubtotal(
       offer: offer,
       cart: cart,

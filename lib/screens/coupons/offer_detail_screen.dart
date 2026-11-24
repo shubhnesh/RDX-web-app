@@ -85,20 +85,23 @@ class OfferDetailScreen extends StatelessWidget {
                       children: [
                         Text(
                           PromotionTagline.offerHeadline(offer),
-                          style: AppTextStyles.h1(context).copyWith(color: AppColors.textPrimary, letterSpacing: 0.3),
+                          style: AppTextStyles.h1(context).copyWith(
+                              color: AppColors.textPrimary, letterSpacing: 0.3),
                         ),
                         if (offer.minOrderValue != null &&
                             offer.minOrderValue! > 0) ...[
                           SizedBox(height: context.h(4)),
                           Text(
                             'on minimum order of ₹${offer.minOrderValue!.toStringAsFixed(0)}',
-                            style: AppTextStyles.bodySmallSemi(context).copyWith(color: AppColors.textPrimary),
+                            style: AppTextStyles.bodySmallSemi(context)
+                                .copyWith(color: AppColors.textPrimary),
                           ),
                         ],
                         SizedBox(height: context.h(6)),
                         Text(
                           PromotionTagline.forOffer(offer),
-                          style: AppTextStyles.bodySmallSemi(context).copyWith(color: AppColors.textPrimary),
+                          style: AppTextStyles.bodySmallSemi(context)
+                              .copyWith(color: AppColors.textPrimary),
                         ),
                       ],
                     ),
@@ -162,22 +165,31 @@ class OfferDetailScreen extends StatelessWidget {
                   Text(
                     offer.description.trim().isNotEmpty
                         ? offer.description
-                        : '${offer.discountLabel} on eligible orders.',
-                    style: AppTextStyles.body(context).copyWith(color: AppColors.textMuted, height: 1.45),
+                        : offer.isFreebie
+                            ? 'Add the qualifying item to your order to become '
+                                'eligible for the free items.'
+                            : '${offer.discountLabel} on eligible orders.',
+                    style: AppTextStyles.body(context)
+                        .copyWith(color: AppColors.textMuted, height: 1.45),
                   ),
                   SizedBox(height: context.h(20)),
                   const Divider(color: AppColors.border, height: 1),
                   SizedBox(height: context.h(16)),
                   Text('How to use', style: AppTextStyles.h3(context)),
                   SizedBox(height: context.h(10)),
-                  _bullet(
-                    context,
-                    'Tap Apply below to use this offer on checkout.',
-                  ),
-                  _bullet(
-                    context,
-                    'The offer is automatically applied to eligible items in your cart.',
-                  ),
+                  if (offer.isFreebie)
+                    _bullet(
+                      context,
+                      'Add ${offer.qualifyingItemQuantity} qualifying '
+                      '${offer.qualifyingItemQuantity == 1 ? 'item' : 'items'} '
+                      'to your order to meet the Freebie requirements.',
+                    )
+                  else ...[
+                    _bullet(
+                      context,
+                      'The offer is automatically applied to eligible items in your cart.',
+                    ),
+                  ],
                   if (offer.minOrderValue != null && offer.minOrderValue! > 0)
                     _bullet(
                       context,
@@ -188,7 +200,20 @@ class OfferDetailScreen extends StatelessWidget {
                   SizedBox(height: context.h(16)),
                   Text('Terms', style: AppTextStyles.h3(context)),
                   SizedBox(height: context.h(10)),
-                  _termRow(context, 'Discount', offer.discountLabel),
+                  if (offer.isFreebie) ...[
+                    _termRow(context, 'Promotion', 'Freebie'),
+                    _termRow(
+                      context,
+                      'Free items',
+                      '${offer.freeItemIds.length}',
+                    ),
+                    _termRow(
+                      context,
+                      'Qualifying quantity',
+                      '${offer.qualifyingItemQuantity}',
+                    ),
+                  ] else
+                    _termRow(context, 'Discount', offer.discountLabel),
                   if (offer.minOrderValue != null)
                     _termRow(
                       context,
@@ -254,7 +279,8 @@ class OfferDetailScreen extends StatelessWidget {
           Expanded(
             child: Text(
               text,
-              style: AppTextStyles.body(context).copyWith(color: AppColors.textMuted, height: 1.4),
+              style: AppTextStyles.body(context)
+                  .copyWith(color: AppColors.textMuted, height: 1.4),
             ),
           ),
         ],
@@ -270,7 +296,8 @@ class OfferDetailScreen extends StatelessWidget {
         children: [
           Text(
             label,
-            style: AppTextStyles.body(context).copyWith(color: AppColors.textMuted),
+            style: AppTextStyles.body(context)
+                .copyWith(color: AppColors.textMuted),
           ),
           Flexible(
             child: Text(
@@ -299,7 +326,9 @@ class OfferDetailScreen extends StatelessWidget {
       ),
       alignment: Alignment.center,
       child: Icon(
-        Icons.local_offer_rounded,
+        offer.isFreebie
+            ? Icons.card_giftcard_rounded
+            : Icons.local_offer_rounded,
         size: context.w(64),
         color: AppColors.textPrimary.withValues(alpha: 0.9),
       ),

@@ -45,17 +45,32 @@ class PromotionTagline {
         _couponHeadlinePhrases,
       );
 
-  static String offerHeadline(OfferModel offer) => _formatHeadline(
-        offer.discountLabel,
-        offer.id.isNotEmpty ? offer.id : offer.title,
-        _offerHeadlinePhrases,
-      );
+  static String offerHeadline(OfferModel offer) {
+    if (offer.isFreebie) {
+      return offer.title.trim().isNotEmpty
+          ? offer.title.trim()
+          : 'Freebie offer';
+    }
+    return _formatHeadline(
+      offer.discountLabel,
+      offer.id.isNotEmpty ? offer.id : offer.title,
+      _offerHeadlinePhrases,
+    );
+  }
 
   static String forCoupon(CouponModel coupon) => _couponLines[_index(
       coupon.id.isNotEmpty ? coupon.id : coupon.code, _couponLines.length)];
 
-  static String forOffer(OfferModel offer) => _offerLines[
-      _index(offer.id.isNotEmpty ? offer.id : offer.title, _offerLines.length)];
+  static String forOffer(OfferModel offer) {
+    if (offer.isFreebie) {
+      final count = offer.freeItemIds.length;
+      return count > 0
+          ? 'Get $count free ${count == 1 ? 'item' : 'items'} with a qualifying order.'
+          : 'Free items available with a qualifying order.';
+    }
+    return _offerLines[_index(
+        offer.id.isNotEmpty ? offer.id : offer.title, _offerLines.length)];
+  }
 
   static String _formatHeadline(
     String discount,

@@ -15,8 +15,8 @@ class OfferModel {
   final double discountValue;
   final double? minOrderValue;
   final double? maxDiscount;
-  final DateTime startDate;
-  final DateTime endDate;
+  final DateTime? startDate;
+  final DateTime? endDate;
   final OfferStatus status;
   final String? imageUrl;
   final int usageLimit;
@@ -26,6 +26,10 @@ class OfferModel {
   final int homePriority;
   final String? applicableSubCategoryId;
   final String? applicableItemId;
+  final bool isFreebie;
+  final String? qualifyingItemId;
+  final int qualifyingItemQuantity;
+  final List<String> freeItemIds;
   final DateTime? createdAt;
   final DateTime? updatedAt;
 
@@ -37,8 +41,8 @@ class OfferModel {
     required this.discountValue,
     this.minOrderValue,
     this.maxDiscount,
-    required this.startDate,
-    required this.endDate,
+    this.startDate,
+    this.endDate,
     this.status = OfferStatus.active,
     this.imageUrl,
     this.usageLimit = 0,
@@ -48,24 +52,31 @@ class OfferModel {
     this.homePriority = 0,
     this.applicableSubCategoryId,
     this.applicableItemId,
+    this.isFreebie = false,
+    this.qualifyingItemId,
+    this.qualifyingItemQuantity = 1,
+    this.freeItemIds = const [],
     this.createdAt,
     this.updatedAt,
   });
 
   bool get isExpired {
     final now = DateTime.now();
-    return status == OfferStatus.expired || now.isAfter(endDate);
+    return status == OfferStatus.expired ||
+        (endDate != null && now.isAfter(endDate!));
   }
 
   bool get isActive {
     final now = DateTime.now();
     return status == OfferStatus.active &&
-        !now.isBefore(startDate) &&
-        !now.isAfter(endDate);
+        (startDate == null || !now.isBefore(startDate!)) &&
+        (endDate == null || !now.isAfter(endDate!));
   }
 
   String? get expiry {
     if (isExpired) return 'Expired';
+    final d = endDate;
+    if (d == null) return null;
     final months = [
       'Jan',
       'Feb',
@@ -80,7 +91,6 @@ class OfferModel {
       'Nov',
       'Dec',
     ];
-    final d = endDate;
     return 'Valid till ${d.day} ${months[d.month - 1]} ${d.year}';
   }
 
@@ -91,6 +101,7 @@ class OfferModel {
       discountType == DiscountType.flat ? discountValue : null;
 
   String get discountLabel {
+    if (isFreebie) return 'Free items';
     if (discountType == DiscountType.percentage) {
       final value = discountValue == discountValue.roundToDouble()
           ? discountValue.toInt().toString()
@@ -127,6 +138,7 @@ class OfferModel {
   }
 
   String unlockedHeading() {
+    if (isFreebie) return 'Free items';
     if (discountType == DiscountType.percentage) {
       final value = discountValue == discountValue.roundToDouble()
           ? discountValue.toInt().toString()
@@ -140,7 +152,7 @@ class OfferModel {
   }
 
   double calculateDiscount(double eligibleSubtotal) {
-    if (eligibleSubtotal <= 0) return 0;
+    if (isFreebie || eligibleSubtotal <= 0) return 0;
     if (minOrderValue != null && eligibleSubtotal < minOrderValue!) {
       return 0;
     }
@@ -172,7 +184,10 @@ class OfferModel {
             as Map<String, dynamic>? ??
         <String, dynamic>{};
     final id = ((doc is DocumentSnapshot ? doc.id : doc.id) ?? '').toString();
+    return OfferModel.fromJson({...data, 'id': id});
+  }
 
+  factory OfferModel.fromJson(Map<String, dynamic> data) {
     DiscountType type = DiscountType.flat;
     final rawType = (data['discount_type'] ?? data['discountType'] ?? '')
         .toString()
@@ -189,8 +204,8 @@ class OfferModel {
       status = OfferStatus.inactive;
     }
 
-    DateTime parseDate(dynamic value) {
-      if (value == null) return DateTime.now();
+    DateTime? parseDate(dynamic value) {
+      if (value == null) return null;
       if (value is DateTime) return value;
       try {
         return (value as dynamic).toDate() as DateTime;
@@ -198,13 +213,13 @@ class OfferModel {
         try {
           return DateTime.parse(value.toString());
         } catch (_) {
-          return DateTime.now();
+          return null;
         }
       }
     }
 
     return OfferModel(
-      id: id,
+      id: (data['id'] ?? '').toString(),
       title: (data['title'] ?? data['name'] ?? '').toString(),
       description: data['description']?.toString() ?? '',
       discountType: type,
@@ -233,6 +248,26 @@ class OfferModel {
           data['applicableSubCategoryId']?.toString(),
       applicableItemId: data['applicable_item_id']?.toString() ??
           data['applicableItemId']?.toString(),
+      isFreebie: data['offer_type']?.toString().toLowerCase() == 'freebie' ||
+          data['is_freebie'] == true ||
+          data['isFreebie'] == true,
+      qualifyingItemId: data['qualifying_item_id']?.toString() ??
+          data['qualifyingItemId']?.toString(),
+      qualifyingItemQuantity: (data['qualifying_item_quantity'] ??
+              data['qualifyingItemQuantity']) is num
+          ? ((data['qualifying_item_quantity'] ??
+                  data['qualifyingItemQuantity']) as num)
+              .toInt()
+          : 1,
+      freeItemIds: data['free_item_ids'] is List
+          ? (data['free_item_ids'] as List)
+              .whereType<String>()
+              .toList(growable: false)
+          : data['freeItemIds'] is List
+              ? (data['freeItemIds'] as List)
+                  .whereType<String>()
+                  .toList(growable: false)
+              : const [],
       createdAt: parseDate(data['created_at'] ?? data['createdAt']),
       updatedAt: parseDate(data['updated_at'] ?? data['updatedAt']),
     );

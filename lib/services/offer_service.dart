@@ -64,7 +64,11 @@ class OfferService {
         ..sort((a, b) {
           final priority = b.homePriority.compareTo(a.homePriority);
           if (priority != 0) return priority;
-          return b.startDate.compareTo(a.startDate);
+          final aStart = a.startDate;
+          final bStart = b.startDate;
+          if (aStart == null) return bStart == null ? 0 : 1;
+          if (bStart == null) return -1;
+          return bStart.compareTo(aStart);
         });
       final active = filterActiveOffers(all);
       try {
@@ -89,8 +93,8 @@ class OfferService {
               'discount_value': offer.discountValue,
               'min_order_value': offer.minOrderValue,
               'max_discount': offer.maxDiscount,
-              'start_date': offer.startDate.toIso8601String(),
-              'end_date': offer.endDate.toIso8601String(),
+              'start_date': offer.startDate?.toIso8601String(),
+              'end_date': offer.endDate?.toIso8601String(),
               'status': offer.status.name,
               'image_url': offer.imageUrl,
               'usage_limit': offer.usageLimit,
@@ -100,6 +104,10 @@ class OfferService {
               'home_priority': offer.homePriority,
               'applicable_sub_category_id': offer.applicableSubCategoryId,
               'applicable_item_id': offer.applicableItemId,
+              'offer_type': offer.isFreebie ? 'freebie' : 'discount',
+              'qualifying_item_id': offer.qualifyingItemId,
+              'qualifying_item_quantity': offer.qualifyingItemQuantity,
+              'free_item_ids': offer.freeItemIds,
             })
         .toList();
   }
@@ -108,36 +116,7 @@ class OfferService {
     final raw = payload as List<dynamic>? ?? const [];
     return raw.whereType<Map>().map((entry) {
       final map = Map<String, dynamic>.from(entry);
-      final type = (map['discount_type'] ?? '').toString().toLowerCase();
-      final statusName = map['status']?.toString().toLowerCase();
-      final status = OfferStatus.values.firstWhere(
-        (value) => value.name == statusName,
-        orElse: () => OfferStatus.active,
-      );
-      return OfferModel(
-        id: map['id']?.toString() ?? '',
-        title: (map['title'] ?? '').toString(),
-        description: map['description']?.toString() ?? '',
-        discountType: type.contains('percent')
-            ? DiscountType.percentage
-            : DiscountType.flat,
-        discountValue: (map['discount_value'] as num?)?.toDouble() ?? 0,
-        minOrderValue: (map['min_order_value'] as num?)?.toDouble(),
-        maxDiscount: (map['max_discount'] as num?)?.toDouble(),
-        startDate: DateTime.tryParse(map['start_date']?.toString() ?? '') ??
-            DateTime.now(),
-        endDate: DateTime.tryParse(map['end_date']?.toString() ?? '') ??
-            DateTime.now(),
-        status: status,
-        imageUrl: map['image_url']?.toString(),
-        usageLimit: (map['usage_limit'] as num?)?.toInt() ?? 0,
-        usageCount: (map['usage_count'] as num?)?.toInt() ?? 0,
-        autoApply: map['auto_apply'] == true,
-        showOnHome: map['show_on_home'] == true,
-        homePriority: (map['home_priority'] as num?)?.toInt() ?? 0,
-        applicableSubCategoryId: map['applicable_sub_category_id']?.toString(),
-        applicableItemId: map['applicable_item_id']?.toString(),
-      );
+      return OfferModel.fromJson(map);
     }).toList();
   }
 
@@ -148,8 +127,9 @@ class OfferService {
     final currentTime = now ?? DateTime.now();
     return offers.where((offer) {
       return offer.status == OfferStatus.active &&
-          !currentTime.isBefore(offer.startDate) &&
-          !currentTime.isAfter(offer.endDate);
+          (offer.startDate == null ||
+              !currentTime.isBefore(offer.startDate!)) &&
+          (offer.endDate == null || !currentTime.isAfter(offer.endDate!));
     }).toList();
   }
 
@@ -198,6 +178,7 @@ class OfferService {
     var smallestRemaining = double.infinity;
 
     for (final offer in filterActiveOffers(offers, now: now)) {
+      if (offer.isFreebie) continue;
       final threshold = offer.minOrderValue;
       if (threshold == null || threshold <= 0) continue;
 

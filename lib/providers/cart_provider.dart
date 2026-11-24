@@ -200,6 +200,13 @@ class CartController extends StateNotifier<List<CartItemModel>> {
     String? selectedSize,
     String? extraForProductId,
   }) async {
+    if (product.isConfiguredExtra &&
+        (extraForProductId == null || extraForProductId.trim().isEmpty)) {
+      throw StateError(
+        'Configured extras can only be added from their matching cart extras.',
+      );
+    }
+
     await _ensureHydrated();
     final lineKey = CartItemModel(
       product: product,

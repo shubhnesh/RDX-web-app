@@ -2,6 +2,56 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 enum DietaryType { veg, nonVeg, egg }
 
+enum MenuItemType { main, side }
+
+enum ServedWithTargetType { category, subcategory, item }
+
+class ServedWithTarget {
+  final ServedWithTargetType type;
+  final String categoryId;
+  final String categoryName;
+  final String subcategoryId;
+  final String subcategoryName;
+  final String itemId;
+  final String itemName;
+
+  const ServedWithTarget({
+    required this.type,
+    required this.categoryId,
+    required this.categoryName,
+    this.subcategoryId = '',
+    this.subcategoryName = '',
+    this.itemId = '',
+    this.itemName = '',
+  });
+
+  factory ServedWithTarget.fromJson(Map<String, dynamic> json) {
+    final type = ServedWithTargetType.values.firstWhere(
+      (value) => value.name == json['type']?.toString(),
+      orElse: () => ServedWithTargetType.category,
+    );
+    return ServedWithTarget(
+      type: type,
+      categoryId: json['category_id']?.toString() ?? '',
+      categoryName: json['category']?.toString() ?? '',
+      subcategoryId: json['subcategory_id']?.toString() ?? '',
+      subcategoryName: json['subcategory']?.toString() ?? '',
+      itemId: json['item_id']?.toString() ?? '',
+      itemName: json['item']?.toString() ?? '',
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'type': type.name,
+        'category_id': categoryId,
+        'category': categoryName,
+        'subcategory_id': subcategoryId,
+        'subcategory': subcategoryName,
+        'item_id': itemId,
+        'item': itemName,
+      };
+}
+
 /// A menu item. Category/subcategory/preparation/regionality are all
 /// resolved from Firestore-backed collections rather than hardcoded lists
 /// — each `*Id` field links to a document, and the plain-name field
@@ -24,8 +74,10 @@ class MenuItemModel {
   final String subCategory;
   final String regionalityId;
   final String regionality;
+  final MenuItemType itemType;
   final double price;
   final bool isExtra;
+  final List<ServedWithTarget> servedWithTargets;
   final List<MenuItemSize> sizes;
   final List<String> tags;
   final List<String> ingredients;
@@ -53,8 +105,10 @@ class MenuItemModel {
     String? subCategory,
     this.regionalityId = '',
     String? regionality,
+    this.itemType = MenuItemType.main,
     this.price = 0,
     this.isExtra = false,
+    this.servedWithTargets = const [],
     this.sizes = const [],
     this.tags = const [],
     this.ingredients = const [],
@@ -85,15 +139,17 @@ class MenuItemModel {
   bool get featuredItem => isFeatured;
   bool get isVeg => dietaryType == DietaryType.veg;
   bool get hasServedWithSelection =>
+      servedWithTargets.isNotEmpty ||
       servedWithCategories.any(_isSelectedServedWithValue) ||
       servedWithSubcategories.any(_isSelectedServedWithValue) ||
       servedWithItems.any(_isSelectedServedWithValue);
-  /// Only explicit extras are hidden from main lists / Quick Picks.
+
+  /// Configured sides and explicit extras are hidden from main lists.
   /// Having a `served_with` mapping (categories / subcategories / items)
   /// means "this item can be offered as an extra for those scopes" — it must
   /// not hide normal menu items such as pizza, noodles, or burgers that also
   /// happen to declare what they are served with.
-  bool get isConfiguredExtra => isExtra;
+  bool get isConfiguredExtra => isExtra || itemType == MenuItemType.side;
 
   /// User-app UI helpers (not stored differently in Firestore).
   String get tag => tags.isNotEmpty ? tags.first.toUpperCase() : '';
@@ -121,6 +177,8 @@ class MenuItemModel {
     bool? isAvailable,
     bool? isFeatured,
     bool? isExtra,
+    MenuItemType? itemType,
+    List<ServedWithTarget>? servedWithTargets,
     List<String>? ingredients,
     List<String>? servedWith,
     List<String>? servedWithCategories,
@@ -144,8 +202,10 @@ class MenuItemModel {
         subCategory: subCategory,
         regionalityId: regionalityId,
         regionality: regionality,
+        itemType: itemType ?? this.itemType,
         price: price,
         isExtra: isExtra ?? this.isExtra,
+        servedWithTargets: servedWithTargets ?? this.servedWithTargets,
         sizes: sizes,
         tags: tags,
         ingredients: ingredients ?? this.ingredients,
@@ -190,10 +250,12 @@ class MenuItemModel {
           '',
       regionalityId: json['regionality_id']?.toString() ?? '',
       regionality: json['regionality']?.toString() ?? '',
+      itemType: _menuItemType(json),
       price: (json['price'] as num?)?.toDouble() ?? 0,
       isExtra: json['is_extra'] == true ||
           json['isExtra'] == true ||
           json['is_extra_item'] == true,
+      servedWithTargets: _servedWithTargets(json),
       sizes: _sizes(json['sizes']),
       tags: _strings(json['tags']),
       ingredients: _strings(json['ingredients']),
@@ -249,8 +311,11 @@ class MenuItemModel {
         'sub_category': subCategory,
         'regionality_id': regionalityId,
         'regionality': regionality,
+        'item_type': itemType.name,
         'price': price,
         'is_extra': isExtra,
+        'served_with_targets':
+            servedWithTargets.map((target) => target.toJson()).toList(),
         'sizes': sizes.map((size) => size.toJson()).toList(),
         'tags': tags,
         'ingredients': ingredients,
@@ -270,6 +335,30 @@ class MenuItemModel {
       if (item.name == value) return item;
     }
     return null;
+  }
+
+  static MenuItemType _menuItemType(Map<String, dynamic> json) {
+    for (final type in MenuItemType.values) {
+      if (type.name == json['item_type']?.toString()) return type;
+    }
+    final targets = json['served_with_targets'];
+    final hasLegacyTarget =
+        (json['served_with_category_id']?.toString() ?? '').isNotEmpty;
+    return (targets is List && targets.isNotEmpty) || hasLegacyTarget
+        ? MenuItemType.side
+        : MenuItemType.main;
+  }
+
+  static List<ServedWithTarget> _servedWithTargets(
+    Map<String, dynamic> json,
+  ) {
+    final rawTargets = json['served_with_targets'];
+    if (rawTargets is! List) return const [];
+    return rawTargets
+        .whereType<Map>()
+        .map((target) =>
+            ServedWithTarget.fromJson(Map<String, dynamic>.from(target)))
+        .toList();
   }
 
   static List<String> _strings(dynamic value) => value is List
