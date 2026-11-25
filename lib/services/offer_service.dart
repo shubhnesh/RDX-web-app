@@ -169,6 +169,21 @@ class OfferService {
     return cart.fold(0.0, (total, item) => total + item.total);
   }
 
+  static int qualifyingItemCount({
+    required OfferModel offer,
+    required List<CartItemModel> cart,
+  }) {
+    final qualifyingItemId = offer.qualifyingItemId?.trim();
+    return cart
+        .where(
+          (item) =>
+              qualifyingItemId == null ||
+              qualifyingItemId.isEmpty ||
+              item.product.id == qualifyingItemId,
+        )
+        .fold(0, (total, item) => total + item.quantity);
+  }
+
   static OfferModel? nextOfferForCart(
     Iterable<OfferModel> offers,
     List<CartItemModel> cart, {

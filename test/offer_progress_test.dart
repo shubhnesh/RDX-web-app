@@ -105,6 +105,44 @@ void main() {
       );
     });
 
+    test('counts only qualifying products and includes their quantities', () {
+      const offer = OfferModel(
+        id: 'freebie',
+        title: 'Free side',
+        discountType: DiscountType.flat,
+        discountValue: 0,
+        qualifyingItemId: 'meal',
+        qualifyingItemQuantity: 3,
+        isFreebie: true,
+        freeItemIds: ['side'],
+      );
+      final cart = [
+        CartItemModel(
+          product: ProductModel(
+            id: 'meal',
+            name: 'Meal',
+            description: '',
+            price: 100,
+          ),
+          quantity: 2,
+        ),
+        CartItemModel(
+          product: ProductModel(
+            id: 'drink',
+            name: 'Drink',
+            description: '',
+            price: 50,
+          ),
+          quantity: 4,
+        ),
+      ];
+
+      expect(
+        OfferService.qualifyingItemCount(offer: offer, cart: cart),
+        2,
+      );
+    });
+
     test(
         'remaining unlock amount is calculated dynamically from subtotal and minimum order',
         () {

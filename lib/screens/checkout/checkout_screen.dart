@@ -23,6 +23,7 @@ import '../../providers/offer_provider.dart';
 import '../../providers/product_provider.dart';
 import '../../providers/reward_provider.dart';
 import '../../providers/fee_provider.dart';
+import '../../services/offer_service.dart';
 import '../../services/razorpay_payment_service.dart';
 import '../../widgets/app_back_button.dart';
 import '../../widgets/custom_button.dart';
@@ -1230,6 +1231,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
 
     final products =
         ref.watch(productsProvider).asData?.value ?? const <ProductModel>[];
+    final cart = ref.watch(cartControllerProvider);
+    final cartSubtotal = ref.watch(cartTotalProvider);
 
     return [
       SizedBox(height: context.h(18)),
@@ -1262,12 +1265,41 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         final qualifyingItems = '${offer.qualifyingItemQuantity} qualifying '
             '${offer.qualifyingItemQuantity == 1 ? 'item' : 'items'}'
             '${qualifyingItemName == null ? '' : ' ($qualifyingItemName)'}';
+        final requiredQuantity =
+            offer.qualifyingItemQuantity > 0 ? offer.qualifyingItemQuantity : 1;
+        final qualifyingQuantity = OfferService.qualifyingItemCount(
+          offer: offer,
+          cart: cart,
+        );
+        final missingQuantity = qualifyingQuantity >= requiredQuantity
+            ? 0
+            : requiredQuantity - qualifyingQuantity;
+        final minimumOrderValue =
+            (offer.minOrderValue ?? 0) > 0 ? offer.minOrderValue! : 0.0;
+        final missingOrderValue = cartSubtotal >= minimumOrderValue
+            ? 0.0
+            : minimumOrderValue - cartSubtotal;
+        final isEligible = missingQuantity == 0 && missingOrderValue == 0;
+        final freeItemCount =
+            offer.freeItemIds.isEmpty ? 1 : offer.freeItemIds.length;
         final freeItems = freeItemNames.isNotEmpty
             ? 'Free: ${freeItemNames.join(', ')}'
             : offer.freeItemIds.isNotEmpty
                 ? 'Free ${offer.freeItemIds.length} '
                     '${offer.freeItemIds.length == 1 ? 'item' : 'items'}'
                 : 'Free item included';
+        final missingRequirements = [
+          if (missingQuantity > 0)
+            'add $missingQuantity more qualifying '
+                '${missingQuantity == 1 ? 'item' : 'items'}',
+          if (missingOrderValue > 0)
+            'add ₹${missingOrderValue.toStringAsFixed(0)} more to your order',
+        ];
+        final eligibilityMessage = isEligible
+            ? "You're eligible! You'll get $freeItemCount free "
+                '${freeItemCount == 1 ? 'item' : 'items'}'
+                '${freeItemNames.isEmpty ? '.' : ': ${freeItemNames.join(', ')}.'}'
+            : '${missingRequirements.join(' and ')} to unlock this freebie.';
 
         return Padding(
           padding: EdgeInsets.only(bottom: context.h(10)),
@@ -1321,6 +1353,15 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                         freeItems,
                         style: AppTextStyles.bodySmall(context)
                             .copyWith(color: AppColors.textMuted),
+                      ),
+                      SizedBox(height: context.h(6)),
+                      Text(
+                        eligibilityMessage,
+                        style: AppTextStyles.bodySmallSemi(context).copyWith(
+                          color: isEligible
+                              ? AppColors.success
+                              : AppColors.textSecondary,
+                        ),
                       ),
                     ],
                   ),
