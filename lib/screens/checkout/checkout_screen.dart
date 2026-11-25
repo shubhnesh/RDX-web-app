@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -10,6 +9,7 @@ import 'package:rdx_app/providers/coupon_provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/text_styles.dart';
 import '../../core/utils/responsive.dart';
+import '../../core/utils/promotion_tagline.dart';
 import '../../core/router/app_router.dart';
 import '../../models/address_model.dart';
 import '../../models/offer_model.dart';
@@ -47,12 +47,9 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
 
   bool _isPlacingOrder = false;
   bool _useRewards = false;
-  String? _visiblePromoMessage;
-  Timer? _promoMessageTimer;
 
   @override
   void dispose() {
-    _promoMessageTimer?.cancel();
     _couponController.dispose();
     super.dispose();
   }
@@ -129,21 +126,6 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
 
   @override
   Widget build(BuildContext context) {
-    ref.listen<PromoApplyState>(promoApplyControllerProvider, (_, next) {
-      _promoMessageTimer?.cancel();
-      if (next.message == null || next.success) {
-        if (_visiblePromoMessage != null) {
-          setState(() => _visiblePromoMessage = null);
-        }
-        return;
-      }
-
-      setState(() => _visiblePromoMessage = next.message);
-      _promoMessageTimer = Timer(const Duration(seconds: 6), () {
-        if (mounted) setState(() => _visiblePromoMessage = null);
-      });
-    });
-
     ref.listen<String?>(pendingPromoCodeProvider, (_, pending) {
       final code = pending?.trim();
       if (code == null || code.isEmpty) return;
@@ -1091,6 +1073,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
               ],
             ),
           ),
+          ..._freebieOffers(context),
         ],
       );
     }
@@ -1157,6 +1140,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
               ],
             ),
           ),
+          ..._freebieOffers(context),
         ],
       );
     }
@@ -1195,27 +1179,27 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                       ),
                     ),
                   ),
-                  SizedBox(
-                    height: context.h(30),
-                    child: Padding(
-                      padding: EdgeInsets.only(top: context.h(6)),
-                      child: Align(
-                        alignment: Alignment.topLeft,
-                        child: _visiblePromoMessage != null
-                            ? Padding(
-                                padding: EdgeInsets.only(left: context.w(8)),
-                                child: Text(
-                                  _visiblePromoMessage!,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: AppTextStyles.bodySmall(context)
-                                      .copyWith(color: AppColors.primaryRed),
-                                ),
-                              )
-                            : const SizedBox.shrink(),
-                      ),
+                  if (!promoState.success && promoState.message != null) ...[
+                    SizedBox(height: context.h(8)),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(
+                          Icons.error_outline,
+                          color: AppColors.primaryRed,
+                          size: context.w(16),
+                        ),
+                        SizedBox(width: context.w(6)),
+                        Expanded(
+                          child: Text(
+                            promoState.message!,
+                            style: AppTextStyles.bodySmall(context)
+                                .copyWith(color: AppColors.primaryRed),
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
+                  ],
                 ],
               ),
             ),
@@ -1233,8 +1217,120 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
             ),
           ],
         ),
+        ..._freebieOffers(context),
       ],
     );
+  }
+
+  List<Widget> _freebieOffers(BuildContext context) {
+    final offers =
+        ref.watch(offersProvider).asData?.value.offers ?? const <OfferModel>[];
+    final freebies = offers.where((offer) => offer.isFreebie).toList();
+    if (freebies.isEmpty) return const [];
+
+    final products =
+        ref.watch(productsProvider).asData?.value ?? const <ProductModel>[];
+
+    return [
+      SizedBox(height: context.h(18)),
+      Text(
+        'Freebie offers',
+        style: AppTextStyles.bodyLargeSemi(context),
+      ),
+      SizedBox(height: context.h(10)),
+      ...freebies.map((offer) {
+        final freeItemNames = offer.freeItemIds
+            .map((id) {
+              for (final product in products) {
+                if (product.id == id) return product.name;
+              }
+              return null;
+            })
+            .whereType<String>()
+            .toList();
+        String? qualifyingItemName;
+        for (final product in products) {
+          if (product.id == offer.qualifyingItemId) {
+            qualifyingItemName = product.name;
+            break;
+          }
+        }
+
+        final description = offer.description.trim().isNotEmpty
+            ? offer.description.trim()
+            : PromotionTagline.forOffer(offer);
+        final qualifyingItems = '${offer.qualifyingItemQuantity} qualifying '
+            '${offer.qualifyingItemQuantity == 1 ? 'item' : 'items'}'
+            '${qualifyingItemName == null ? '' : ' ($qualifyingItemName)'}';
+        final freeItems = freeItemNames.isNotEmpty
+            ? 'Free: ${freeItemNames.join(', ')}'
+            : offer.freeItemIds.isNotEmpty
+                ? 'Free ${offer.freeItemIds.length} '
+                    '${offer.freeItemIds.length == 1 ? 'item' : 'items'}'
+                : 'Free item included';
+
+        return Padding(
+          padding: EdgeInsets.only(bottom: context.h(10)),
+          child: Container(
+            padding: EdgeInsets.all(context.w(14)),
+            decoration: BoxDecoration(
+              color: AppColors.surfaceLight,
+              borderRadius: BorderRadius.circular(context.w(14)),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: context.w(40),
+                  height: context.w(40),
+                  decoration: BoxDecoration(
+                    color: AppColors.primaryRed.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(context.w(11)),
+                  ),
+                  alignment: Alignment.center,
+                  child: Icon(
+                    Icons.card_giftcard_rounded,
+                    color: AppColors.primaryRed,
+                    size: context.w(21),
+                  ),
+                ),
+                SizedBox(width: context.w(12)),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        PromotionTagline.offerHeadline(offer),
+                        style: AppTextStyles.bodyLargeSemi(context),
+                      ),
+                      SizedBox(height: context.h(4)),
+                      Text(
+                        description,
+                        style: AppTextStyles.bodySmall(context)
+                            .copyWith(color: AppColors.textSecondary),
+                      ),
+                      SizedBox(height: context.h(6)),
+                      Text(
+                        'Requires $qualifyingItems',
+                        style: AppTextStyles.bodySmall(context)
+                            .copyWith(color: AppColors.textMuted),
+                      ),
+                      SizedBox(height: context.h(2)),
+                      Text(
+                        freeItems,
+                        style: AppTextStyles.bodySmall(context)
+                            .copyWith(color: AppColors.textMuted),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      }),
+    ];
   }
 
   Widget _couponHeading(BuildContext context) {
