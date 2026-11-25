@@ -1,5 +1,7 @@
 # Miscellaneous
 *.class
+.env.*
+!.env.example
 *.log
 *.pyc
 *.swp
