@@ -201,11 +201,18 @@ async function createRazorpayOrderHandler(request) {
   const uid = requireAuthenticatedUser(request);
   const orderId = requireNonEmptyString(request.data?.order_id, "order_id");
   const credentials = getCredentials();
-  const orderRef = db.collection("orders").doc(orderId);
+  const draftRef = db.collection("online_order_drafts").doc(orderId);
+  const placedOrderRef = db.collection("orders").doc(orderId);
   const lockToken = crypto.randomUUID();
 
   const claim = await db.runTransaction(async (transaction) => {
-    const snapshot = await transaction.get(orderRef);
+    const [draftSnapshot, placedOrderSnapshot] = await Promise.all([
+      transaction.get(draftRef),
+      transaction.get(placedOrderRef),
+    ]);
+    const isDraft = draftSnapshot.exists;
+    const orderRef = isDraft ? draftRef : placedOrderRef;
+    const snapshot = isDraft ? draftSnapshot : placedOrderSnapshot;
     if (!snapshot.exists) {
       throw new HttpsError("not-found", "Order not found.");
     }
@@ -213,7 +220,7 @@ async function createRazorpayOrderHandler(request) {
     validatePendingOrder(order, uid);
 
     if (order.payment_status === "paid") {
-      return { paidOrder: orderResponse(orderId, order) };
+      return { paidOrder: orderResponse(orderId, order), orderRef };
     }
     if (order.payment_status !== "unpaid") {
       throw new HttpsError(
@@ -232,6 +239,7 @@ async function createRazorpayOrderHandler(request) {
       return {
         razorpayOrderId: order.razorpay_order_id,
         amount: expectedAmount,
+        orderRef,
       };
     }
 
@@ -256,7 +264,7 @@ async function createRazorpayOrderHandler(request) {
         admin.firestore.FieldValue.serverTimestamp(),
       updated_at: admin.firestore.FieldValue.serverTimestamp(),
     });
-    return { amount: expectedAmount, claimed: true };
+    return { amount: expectedAmount, claimed: true, orderRef };
   });
 
   if (claim.paidOrder) {
@@ -301,7 +309,7 @@ async function createRazorpayOrderHandler(request) {
     }
 
     await db.runTransaction(async (transaction) => {
-      const snapshot = await transaction.get(orderRef);
+      const snapshot = await transaction.get(claim.orderRef);
       if (!snapshot.exists) {
         throw new HttpsError("not-found", "Order not found.");
       }
@@ -315,7 +323,7 @@ async function createRazorpayOrderHandler(request) {
         );
       }
 
-      transaction.update(orderRef, {
+      transaction.update(claim.orderRef, {
         razorpay_order_id: remoteOrder.id,
         razorpay_order_amount: claim.amount,
         razorpay_order_creation_token:
@@ -334,12 +342,12 @@ async function createRazorpayOrderHandler(request) {
     };
   } catch (error) {
     await db.runTransaction(async (transaction) => {
-      const snapshot = await transaction.get(orderRef);
+      const snapshot = await transaction.get(claim.orderRef);
       if (
         snapshot.exists &&
         snapshot.get("razorpay_order_creation_token") === lockToken
       ) {
-        transaction.update(orderRef, {
+        transaction.update(claim.orderRef, {
           razorpay_order_creation_token:
             admin.firestore.FieldValue.delete(),
           razorpay_order_creation_started_at:
@@ -382,8 +390,12 @@ async function verifyRazorpayPaymentHandler(request) {
     );
   }
 
-  const orderRef = db.collection("orders").doc(orderId);
-  const snapshot = await orderRef.get();
+  const draftRef = db.collection("online_order_drafts").doc(orderId);
+  const placedOrderRef = db.collection("orders").doc(orderId);
+  const draftSnapshot = await draftRef.get();
+  const isDraft = draftSnapshot.exists;
+  const orderRef = isDraft ? draftRef : placedOrderRef;
+  const snapshot = isDraft ? draftSnapshot : await placedOrderRef.get();
   if (!snapshot.exists) {
     throw new HttpsError("not-found", "Order not found.");
   }
@@ -439,19 +451,21 @@ async function verifyRazorpayPaymentHandler(request) {
   await markOrderPaid({
     orderRef,
     orderId,
+    isDraft,
     paymentId,
     razorpayOrderId,
     expectedAmount,
     uid,
     paymentMethod: payment.method,
   });
-  const updated = await orderRef.get();
+  const updated = await placedOrderRef.get();
   return orderResponse(orderId, updated.data() || {});
 }
 
 async function markOrderPaid({
   orderRef,
   orderId,
+  isDraft = false,
   paymentId,
   razorpayOrderId,
   expectedAmount,
@@ -464,6 +478,10 @@ async function markOrderPaid({
       throw new HttpsError("not-found", "Order not found.");
     }
     const order = snapshot.data() || {};
+    const placedOrderRef = db.collection("orders").doc(orderId);
+    const placedOrderSnapshot = isDraft
+      ? await transaction.get(placedOrderRef)
+      : snapshot;
     if (order.customer_id !== uid) {
       throw new HttpsError("not-found", "Order not found.");
     }
@@ -483,7 +501,7 @@ async function markOrderPaid({
       );
     }
 
-    transaction.update(orderRef, {
+    const paymentUpdates = {
       status: statusAfterPayment(order.status),
       payment_status: "paid",
       payment_method: "online",
@@ -491,7 +509,33 @@ async function markOrderPaid({
       razorpay_payment_method:
         typeof paymentMethod === "string" ? paymentMethod : null,
       updated_at: admin.firestore.FieldValue.serverTimestamp(),
-    });
+    };
+    if (isDraft) {
+      if (placedOrderSnapshot.exists) {
+        const placedOrder = placedOrderSnapshot.data() || {};
+        if (
+          placedOrder.payment_status === "paid" &&
+          placedOrder.razorpay_payment_id === paymentId
+        ) {
+          transaction.update(orderRef, paymentUpdates);
+          return;
+        }
+        throw new HttpsError(
+          "already-exists",
+          "An order already exists for this payment."
+        );
+      }
+
+      transaction.create(placedOrderRef, {
+        ...order,
+        ...paymentUpdates,
+        status: "pending",
+        created_at: admin.firestore.FieldValue.serverTimestamp(),
+      });
+    } else {
+      transaction.update(orderRef, paymentUpdates);
+    }
+    if (isDraft) transaction.update(orderRef, paymentUpdates);
   });
 }
 
@@ -525,11 +569,20 @@ async function razorpayWebhookHandler(request, response) {
     return;
   }
 
-  const matches = await db
-    .collection("orders")
+  let matches = await db
+    .collection("online_order_drafts")
     .where("razorpay_order_id", "==", payment.order_id)
     .limit(2)
     .get();
+  let isDraft = true;
+  if (matches.empty) {
+    matches = await db
+      .collection("orders")
+      .where("razorpay_order_id", "==", payment.order_id)
+      .limit(2)
+      .get();
+    isDraft = false;
+  }
   if (matches.size !== 1) {
     console.error("Captured Razorpay payment has no unique matching order.", {
       razorpayOrderId: payment.order_id,
@@ -553,6 +606,7 @@ async function razorpayWebhookHandler(request, response) {
     await markOrderPaid({
       orderRef: orderDoc.ref,
       orderId: orderDoc.id,
+      isDraft,
       paymentId: payment.id,
       razorpayOrderId: payment.order_id,
       expectedAmount: payment.amount,

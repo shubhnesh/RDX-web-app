@@ -334,7 +334,14 @@ async function findExistingOrderForRequest(requestRef, uid, requestHash) {
       "The saved order request is incomplete."
     );
   }
-  const orderSnapshot = await db.collection("orders").doc(orderId).get();
+  const collectionName =
+    request.order_collection === "online_order_drafts"
+      ? "online_order_drafts"
+      : "orders";
+  const orderSnapshot = await db
+    .collection(collectionName)
+    .doc(orderId)
+    .get();
   if (!orderSnapshot.exists || orderSnapshot.get("customer_id") !== uid) {
     throw new functions.https.HttpsError(
       "internal",
@@ -1123,6 +1130,8 @@ exports.createUserOrder = functions
 
     // 6. Atomic write: order, cart consumption, reward ledger, wallet,
     // coupon/offer usage, and request idempotency record.
+    const orderCollectionName =
+      normalizedPaymentMethod === "online" ? "online_order_drafts" : "orders";
     let orderRef;
     const walletRef = db.collection("reward_wallets").doc(uid);
     const cartCollection = db.collection("users").doc(uid).collection("cart");
@@ -1175,9 +1184,13 @@ exports.createUserOrder = functions
             );
           }
           const savedOrderId = String(request.order_id || "");
+          const savedOrderCollection =
+            request.order_collection === "online_order_drafts"
+              ? "online_order_drafts"
+              : "orders";
           const savedOrderSnapshot = savedOrderId
             ? await transaction.get(
-              db.collection("orders").doc(savedOrderId)
+              db.collection(savedOrderCollection).doc(savedOrderId)
             )
             : null;
           if (
@@ -1429,6 +1442,7 @@ exports.createUserOrder = functions
           user_id: uid,
           payload_hash: requestHash,
           order_id: orderRef.id,
+          order_collection: orderCollectionName,
           created_at: now,
         });
         return { orderId: orderRef.id };
@@ -1436,7 +1450,9 @@ exports.createUserOrder = functions
 
     let committedOrderId;
     for (let attempt = 0; attempt < 5; attempt++) {
-      orderRef = db.collection("orders").doc(generateOrderId());
+      orderRef = db
+        .collection(orderCollectionName)
+        .doc(generateOrderId());
 
       try {
         const result = await commitOrderTransaction();
@@ -1452,7 +1468,10 @@ exports.createUserOrder = functions
       }
     }
 
-    const savedOrder = await db.collection("orders").doc(committedOrderId).get();
+    const savedOrder = await db
+      .collection(orderCollectionName)
+      .doc(committedOrderId)
+      .get();
     return toOrderResponse(committedOrderId, savedOrder.data() || {});
   });
 

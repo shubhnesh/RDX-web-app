@@ -139,7 +139,8 @@ class OrderService {
     }
   }
 
-  /// Places a customer order through the secure createUserOrder callable.
+  /// Starts checkout through the secure createUserOrder callable.
+  /// Online checkouts stay in a private draft collection until payment succeeds.
   Future<OrderModel> placeOrder({
     required List<Map<String, dynamic>> items,
     String? couponCode,
