@@ -15,7 +15,10 @@ import '../../widgets/screen_loading_shimmers.dart';
 import '../../widgets/pay_pending_order_button.dart';
 
 Color _orderStatusColor(OrderStatus status) => switch (status) {
-      OrderStatus.pending || OrderStatus.preparing => AppColors.warning,
+      OrderStatus.paymentPending ||
+      OrderStatus.pending ||
+      OrderStatus.preparing =>
+        AppColors.warning,
       OrderStatus.ready || OrderStatus.delivered => AppColors.success,
       OrderStatus.outForDelivery => const Color(0xFF579DFF),
       OrderStatus.cancelled => AppColors.primaryRed,

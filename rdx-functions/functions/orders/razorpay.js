@@ -193,6 +193,10 @@ function assertOrderPayment(order, razorpayOrderId, expectedAmount) {
   }
 }
 
+function statusAfterPayment(status) {
+  return status === "payment_pending" ? "pending" : status;
+}
+
 async function createRazorpayOrderHandler(request) {
   const uid = requireAuthenticatedUser(request);
   const orderId = requireNonEmptyString(request.data?.order_id, "order_id");
@@ -480,6 +484,7 @@ async function markOrderPaid({
     }
 
     transaction.update(orderRef, {
+      status: statusAfterPayment(order.status),
       payment_status: "paid",
       payment_method: "online",
       razorpay_payment_id: paymentId,
@@ -595,6 +600,7 @@ exports._private = {
   amountInPaise,
   paymentSignature,
   safeEqualHex,
+  statusAfterPayment,
   verifyPaymentSignature,
   verifyWebhookSignature,
 };

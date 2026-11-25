@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-
 import '../../core/router/app_router.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/text_styles.dart';
@@ -61,7 +60,6 @@ class _AppSettingDetailScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final gutter = context.screenGutter;
-    final colors = Theme.of(context).colorScheme;
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,

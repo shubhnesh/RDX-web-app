@@ -406,6 +406,15 @@ exports.createUserOrder = functions
       customer_name = "",
       customer_phone = "",
     } = data || {};
+    const normalizedPaymentMethod = String(payment_method || "")
+      .trim()
+      .toLowerCase();
+    if (!["cash", "online"].includes(normalizedPaymentMethod)) {
+      throw new functions.https.HttpsError(
+        "invalid-argument",
+        "payment_method must be cash or online."
+      );
+    }
 
     const requestedRewardPoints = Math.max(
       0,
@@ -1124,10 +1133,11 @@ exports.createUserOrder = functions
       customer_phone: (customer_phone || "").toString().trim(),
       delivery_address: (delivery_address || "").toString().trim(),
       delivery_sub_address: (delivery_sub_address || "").toString().trim(),
-      status: "pending",
+      status:
+        normalizedPaymentMethod === "online" ? "payment_pending" : "pending",
       order_type: "delivery",
       order_source: "app",
-      payment_method: (payment_method || "").toString().toLowerCase() || null,
+      payment_method: normalizedPaymentMethod,
       payment_status: "unpaid",
       items: orderItemsWithRewardSubtotals,
       item_total: itemTotal,
@@ -1401,18 +1411,20 @@ exports.createUserOrder = functions
           reward_points_earned: rewardPointsEarned,
           reward_awarded_at: rewardPointsEarned > 0 ? now : null,
         });
-        const adminNotification = buildAdminOrderNotification(
-          orderRef.id,
-          {
-            customer_name: baseOrderFields.customer_name,
-            total,
-          },
-          now
-        );
-        transaction.create(
-          db.collection("notifications").doc(adminNotification.id),
-          adminNotification.data
-        );
+        if (normalizedPaymentMethod !== "online") {
+          const adminNotification = buildAdminOrderNotification(
+            orderRef.id,
+            {
+              customer_name: baseOrderFields.customer_name,
+              total,
+            },
+            now
+          );
+          transaction.create(
+            db.collection("notifications").doc(adminNotification.id),
+            adminNotification.data
+          );
+        }
         transaction.create(idempotencyRef, {
           user_id: uid,
           payload_hash: requestHash,

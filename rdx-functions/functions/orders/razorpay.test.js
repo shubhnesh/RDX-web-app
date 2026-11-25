@@ -12,6 +12,7 @@ if (!admin.apps.length) {
 const {
   amountInPaise,
   paymentSignature,
+  statusAfterPayment,
   verifyPaymentSignature,
   verifyWebhookSignature,
 } = require("./razorpay")._private;
@@ -27,6 +28,11 @@ test("rejects invalid order totals", () => {
       code: "failed-precondition",
     });
   }
+});
+
+test("online orders become pending only after payment succeeds", () => {
+  assert.equal(statusAfterPayment("payment_pending"), "pending");
+  assert.equal(statusAfterPayment("pending"), "pending");
 });
 
 test("verifies Razorpay payment signatures and rejects altered details", () => {

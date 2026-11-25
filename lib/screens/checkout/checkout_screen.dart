@@ -569,8 +569,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                           context,
                           PaymentMethod.onlinePayment,
                           Icons.currency_rupee,
-                          'Pay Online',
-                          'UPI, cards, net banking and more',
+                          'UPI / Card via Razorpay',
+                          'Choose a UPI app, card, net banking and more',
                           selectedPayment,
                         ),
                         SizedBox(height: context.h(20)),
@@ -763,23 +763,16 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                                 );
 
                             if (paymentMethod == PaymentMethod.onlinePayment) {
-                              try {
-                                final paidOrder = await ref
-                                    .read(razorpayPaymentServiceProvider)
-                                    .payForOrder(
-                                      orderId: order.id,
-                                      customerName: profile?.fullName,
-                                      customerPhone: profile?.phone,
-                                    );
-                                ref
-                                    .read(orderControllerProvider.notifier)
-                                    .setCurrentOrder(paidOrder);
-                              } catch (error) {
-                                debugPrint(
-                                  'Razorpay payment is pending for order '
-                                  '${order.id}: $error',
-                                );
-                              }
+                              final paidOrder = await ref
+                                  .read(razorpayPaymentServiceProvider)
+                                  .payForOrder(
+                                    orderId: order.id,
+                                    customerName: profile?.fullName,
+                                    customerPhone: profile?.phone,
+                                  );
+                              ref
+                                  .read(orderControllerProvider.notifier)
+                                  .setCurrentOrder(paidOrder);
                             }
 
                             if (!mounted) return;

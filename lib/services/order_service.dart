@@ -205,7 +205,10 @@ class OrderService {
 
     try {
       final snap = await query.orderBy('created_at', descending: true).get();
-      return snap.docs.map(OrderModel.fromFirestore).toList();
+      return snap.docs
+          .map(OrderModel.fromFirestore)
+          .where((order) => order.status != OrderStatus.paymentPending)
+          .toList();
     } on FirebaseException catch (e) {
       // Fallback if composite index is missing
       if (e.code == 'failed-precondition') {
@@ -214,7 +217,10 @@ class OrderService {
                 isGreaterThanOrEqualTo: Timestamp.fromDate(start))
             .where('created_at', isLessThanOrEqualTo: Timestamp.fromDate(end))
             .get();
-        final list = snap.docs.map(OrderModel.fromFirestore).toList();
+        final list = snap.docs
+            .map(OrderModel.fromFirestore)
+            .where((order) => order.status != OrderStatus.paymentPending)
+            .toList();
         list.sort((a, b) => b.createdAt.compareTo(a.createdAt));
         if (source != null) {
           return list.where((o) => o.orderSource == source).toList();
@@ -265,7 +271,11 @@ class OrderService {
     return _ordersCol.snapshots().map((snap) {
       final list = snap.docs
           .map(OrderModel.fromFirestore)
-          .where((order) => source == null || order.orderSource == source)
+          .where(
+            (order) =>
+                order.status != OrderStatus.paymentPending &&
+                (source == null || order.orderSource == source),
+          )
           .toList();
       list.sort((a, b) => b.createdAt.compareTo(a.createdAt));
       return list;
@@ -278,7 +288,12 @@ class OrderService {
         .orderBy('created_at', descending: true)
         .limit(limit)
         .snapshots()
-        .map((snap) => snap.docs.map(OrderModel.fromFirestore).toList());
+        .map(
+          (snap) => snap.docs
+              .map(OrderModel.fromFirestore)
+              .where((order) => order.status != OrderStatus.paymentPending)
+              .toList(),
+        );
   }
 
   /// Watches orders belonging to the signed-in customer.
@@ -292,7 +307,10 @@ class OrderService {
         .where('customer_id', isEqualTo: userId)
         .snapshots()
         .map((snap) {
-      final orders = snap.docs.map(OrderModel.fromFirestore).toList();
+      final orders = snap.docs
+          .map(OrderModel.fromFirestore)
+          .where((order) => order.status != OrderStatus.paymentPending)
+          .toList();
       orders.sort((a, b) => b.createdAt.compareTo(a.createdAt));
       return orders;
     });

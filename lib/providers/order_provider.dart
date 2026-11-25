@@ -19,9 +19,11 @@ class OrderController extends StateNotifier<OrderModel?> {
 
   void setCurrentOrder(OrderModel order) {
     state = order;
+    _pendingRequestSignature = null;
+    _pendingIdempotencyKey = null;
   }
 
-  /// Places the order. On success [state] holds the new order (with id).
+  /// Creates a checkout order; online orders remain drafts until paid.
   /// [OrderService.placeOrder] returns after the callable commits the order.
   Future<OrderModel> placeOrder({
     required List<Map<String, dynamic>> items,
@@ -76,8 +78,10 @@ class OrderController extends StateNotifier<OrderModel?> {
 
       // Store the real server order
       state = order;
-      _pendingRequestSignature = null;
-      _pendingIdempotencyKey = null;
+      if (paymentMethod != 'online') {
+        _pendingRequestSignature = null;
+        _pendingIdempotencyKey = null;
+      }
       return order;
     } finally {
       _placing = false;
