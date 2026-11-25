@@ -152,11 +152,7 @@ exports.notifyAppOrderCreated = functions
     const order = snapshot.data() || {};
     if (
       String(order.order_source || "").toLowerCase() !== "app" ||
-      !String(order.customer_id || "").trim() ||
-      (
-        String(order.payment_method || "").toLowerCase() === "online" &&
-        String(order.payment_status || "").toLowerCase() !== "paid"
-      )
+      !String(order.customer_id || "").trim()
     ) {
       return null;
     }

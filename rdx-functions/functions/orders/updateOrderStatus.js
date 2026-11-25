@@ -56,16 +56,6 @@ exports.updateOrderStatus = functions
       const paymentStatus = String(order.payment_status || "unpaid")
         .trim()
         .toLowerCase();
-      if (
-        String(order.payment_method || "").toLowerCase() === "online" &&
-        paymentStatus !== "paid" &&
-        newStatus !== "cancelled"
-      ) {
-        throw new functions.https.HttpsError(
-          "failed-precondition",
-          "Online payment must be completed before the restaurant can prepare this order."
-        );
-      }
       if (newStatus === "delivered" && paymentStatus !== "paid") {
         throw new functions.https.HttpsError(
           "failed-precondition",
