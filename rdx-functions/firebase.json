@@ -1,0 +1,10 @@
+{
+  "functions": {
+    "source": "rdx-functions/functions",
+    "runtime": "nodejs22"
+  },
+  "firestore": {
+    "rules": "rdx-functions/firestore.rules",
+    "indexes": "rdx-functions/firestore.indexes.json"
+  }
+}
