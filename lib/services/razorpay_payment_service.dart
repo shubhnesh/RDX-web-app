@@ -64,8 +64,10 @@ class RazorpayPaymentService {
       );
 
       if (orderData['is_paid'] == true) {
-        return OrderModel.fromJson(
-          _asMap(orderData['order'], 'createRazorpayOrder order'),
+        return _requirePaidOnlineOrder(
+          orderData['order'],
+          orderId,
+          'createRazorpayOrder order',
         );
       }
 
@@ -145,8 +147,10 @@ class RazorpayPaymentService {
           'razorpay_signature': signature,
         },
       );
-      return OrderModel.fromJson(
-        _asMap(verification, 'verifyRazorpayPayment'),
+      return _requirePaidOnlineOrder(
+        verification,
+        orderId,
+        'verifyRazorpayPayment',
       );
     } finally {
       checkout?.clear();
@@ -203,5 +207,22 @@ class RazorpayPaymentService {
       throw StateError('$operation returned an invalid response.');
     }
     return Map<String, dynamic>.from(value);
+  }
+
+  OrderModel _requirePaidOnlineOrder(
+    Object? value,
+    String orderId,
+    String operation,
+  ) {
+    final order = OrderModel.fromJson(_asMap(value, operation));
+    if (order.id != orderId ||
+        !order.isPaid ||
+        order.paymentMethod != PaymentMethod.online) {
+      throw StateError(
+        'Razorpay could not confirm payment for this order. '
+        'Check the order status before trying again.',
+      );
+    }
+    return order;
   }
 }

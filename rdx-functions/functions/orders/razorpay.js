@@ -193,6 +193,19 @@ function assertOrderPayment(order, razorpayOrderId, expectedAmount) {
   }
 }
 
+function isCapturedPaymentForOrder(
+  payment,
+  paymentId,
+  razorpayOrderId,
+  expectedAmount
+) {
+  return payment.id === paymentId &&
+    payment.order_id === razorpayOrderId &&
+    payment.status === "captured" &&
+    payment.amount === expectedAmount &&
+    payment.currency === INR_CURRENCY;
+}
+
 function statusAfterPayment(status) {
   return status === "payment_pending" ? "pending" : status;
 }
@@ -437,11 +450,12 @@ async function verifyRazorpayPaymentHandler(request) {
       body: { amount: expectedAmount, currency: INR_CURRENCY },
     });
   }
-  if (
-    payment.status !== "captured" ||
-    payment.amount !== expectedAmount ||
-    payment.currency !== INR_CURRENCY
-  ) {
+  if (!isCapturedPaymentForOrder(
+    payment,
+    paymentId,
+    razorpayOrderId,
+    expectedAmount
+  )) {
     throw new HttpsError(
       "failed-precondition",
       "The payment has not been captured. Please retry or contact support."
@@ -652,6 +666,7 @@ exports.razorpayWebhook = onRequest(
 
 exports._private = {
   amountInPaise,
+  isCapturedPaymentForOrder,
   paymentSignature,
   safeEqualHex,
   statusAfterPayment,
