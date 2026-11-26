@@ -9,7 +9,6 @@ import 'package:rdx_app/providers/coupon_provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/text_styles.dart';
 import '../../core/utils/responsive.dart';
-import '../../core/utils/promotion_tagline.dart';
 import '../../core/router/app_router.dart';
 import '../../models/address_model.dart';
 import '../../models/offer_model.dart';
@@ -1176,14 +1175,17 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                   if (!promoState.success && promoState.message != null) ...[
                     SizedBox(height: context.h(8)),
                     Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.baseline,
+                      textBaseline: TextBaseline.alphabetic,
                       children: [
-                        Icon(
-                          Icons.error_outline,
-                          color: AppColors.primaryRed,
-                          size: context.w(16),
+                        Padding(
+                          padding: EdgeInsets.only(right: context.w(6)),
+                          child: Icon(
+                            Icons.error_outline,
+                            color: AppColors.primaryRed,
+                            size: context.w(16),
+                          ),
                         ),
-                        SizedBox(width: context.w(6)),
                         Expanded(
                           child: Text(
                             promoState.message!,
@@ -1229,11 +1231,6 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
 
     return [
       SizedBox(height: context.h(18)),
-      Text(
-        'Freebie offers',
-        style: AppTextStyles.bodyLargeSemi(context),
-      ),
-      SizedBox(height: context.h(10)),
       ...freebies.map((offer) {
         final freeItemNames = offer.freeItemIds
             .map((id) {
@@ -1244,20 +1241,6 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
             })
             .whereType<String>()
             .toList();
-        String? qualifyingItemName;
-        for (final product in products) {
-          if (product.id == offer.qualifyingItemId) {
-            qualifyingItemName = product.name;
-            break;
-          }
-        }
-
-        final description = offer.description.trim().isNotEmpty
-            ? offer.description.trim()
-            : PromotionTagline.forOffer(offer);
-        final qualifyingItems = '${offer.qualifyingItemQuantity} qualifying '
-            '${offer.qualifyingItemQuantity == 1 ? 'item' : 'items'}'
-            '${qualifyingItemName == null ? '' : ' ($qualifyingItemName)'}';
         final requiredQuantity =
             offer.qualifyingItemQuantity > 0 ? offer.qualifyingItemQuantity : 1;
         final qualifyingQuantity = OfferService.qualifyingItemCount(
@@ -1275,12 +1258,6 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         final isEligible = missingQuantity == 0 && missingOrderValue == 0;
         final freeItemCount =
             offer.freeItemIds.isEmpty ? 1 : offer.freeItemIds.length;
-        final freeItems = freeItemNames.isNotEmpty
-            ? 'Free: ${freeItemNames.join(', ')}'
-            : offer.freeItemIds.isNotEmpty
-                ? 'Free ${offer.freeItemIds.length} '
-                    '${offer.freeItemIds.length == 1 ? 'item' : 'items'}'
-                : 'Free item included';
         final missingRequirements = [
           if (missingQuantity > 0)
             'add $missingQuantity more qualifying '
@@ -1296,70 +1273,10 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
 
         return Padding(
           padding: EdgeInsets.only(bottom: context.h(10)),
-          child: Container(
-            padding: EdgeInsets.all(context.w(14)),
-            decoration: BoxDecoration(
-              color: AppColors.surfaceLight,
-              borderRadius: BorderRadius.circular(context.w(14)),
-              border: Border.all(color: AppColors.border),
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: context.w(40),
-                  height: context.w(40),
-                  decoration: BoxDecoration(
-                    color: AppColors.primaryRed.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(context.w(11)),
-                  ),
-                  alignment: Alignment.center,
-                  child: Icon(
-                    Icons.card_giftcard_rounded,
-                    color: AppColors.primaryRed,
-                    size: context.w(21),
-                  ),
-                ),
-                SizedBox(width: context.w(12)),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        PromotionTagline.offerHeadline(offer),
-                        style: AppTextStyles.bodyLargeSemi(context),
-                      ),
-                      SizedBox(height: context.h(4)),
-                      Text(
-                        description,
-                        style: AppTextStyles.bodySmall(context)
-                            .copyWith(color: AppColors.textSecondary),
-                      ),
-                      SizedBox(height: context.h(6)),
-                      Text(
-                        'Requires $qualifyingItems',
-                        style: AppTextStyles.bodySmall(context)
-                            .copyWith(color: AppColors.textMuted),
-                      ),
-                      SizedBox(height: context.h(2)),
-                      Text(
-                        freeItems,
-                        style: AppTextStyles.bodySmall(context)
-                            .copyWith(color: AppColors.textMuted),
-                      ),
-                      SizedBox(height: context.h(6)),
-                      Text(
-                        eligibilityMessage,
-                        style: AppTextStyles.bodySmallSemi(context).copyWith(
-                          color: isEligible
-                              ? AppColors.success
-                              : AppColors.textSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+          child: Text(
+            eligibilityMessage,
+            style: AppTextStyles.bodySmallSemi(context).copyWith(
+              color: isEligible ? AppColors.success : AppColors.textSecondary,
             ),
           ),
         );
