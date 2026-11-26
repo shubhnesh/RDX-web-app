@@ -11,6 +11,7 @@ import '../../models/order_history_item_model.dart';
 import '../../models/order_model.dart';
 import '../../providers/order_history_provider.dart';
 import '../main/main_bottom_nav.dart';
+import '../../widgets/priority_bottom_sheet.dart';
 import '../../widgets/screen_loading_shimmers.dart';
 import '../../widgets/pay_pending_order_button.dart';
 
@@ -766,12 +767,18 @@ class OrderHistoryTab extends ConsumerWidget {
     OrderHistoryItemModel historyItem,
   ) {
     final order = historyItem.order;
-    final gutter = context.screenGutter;
+    final totalItemCount =
+        order.items.fold<int>(0, (count, item) => count + item.quantity);
+    final orderItemsHeading = order.items.isEmpty
+        ? 'Order Details'
+        : '${order.items.first.name}'
+            '${order.items.length > 1 ? ' + ${order.items.length - 1} more' : ''}';
 
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
+      showDragHandle: false,
       barrierColor: Colors.black54,
       isDismissible: true,
       enableDrag: true,
@@ -781,157 +788,131 @@ class OrderHistoryTab extends ConsumerWidget {
         final maxSheetHeight =
             mediaQuery.size.height - mediaQuery.padding.top - 24;
 
-        return Padding(
-          padding: EdgeInsets.only(
-            left: gutter,
-            right: gutter,
-            bottom: mediaQuery.padding.bottom,
+        return AppBottomSheetFrame(
+          backgroundColor: AppColors.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.vertical(
+              top: Radius.circular(context.h(20)),
+            ),
           ),
-          child: Align(
-            alignment: Alignment.bottomCenter,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                maxHeight: maxSheetHeight,
-              ),
-              child: Material(
-                color: AppColors.surface,
-                clipBehavior: Clip.antiAlias,
-                borderRadius: BorderRadius.vertical(
-                  top: Radius.circular(context.h(20)),
-                ),
-                child: SafeArea(
-                  top: false,
-                  left: false,
-                  right: false,
-                  child: SingleChildScrollView(
-                    physics: const BouncingScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(
-                      16,
-                      12,
-                      16,
-                      20,
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: maxSheetHeight,
+            ),
+            child: SafeArea(
+              top: false,
+              left: false,
+              right: false,
+              child: SingleChildScrollView(
+                physics: const BouncingScrollPhysics(),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Header
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
-                        // Drag handle
-                        Center(
-                          child: Container(
-                            width: context.h(42),
-                            height: context.h(4),
-                            margin: EdgeInsets.only(bottom: context.h(8)),
-                            decoration: BoxDecoration(
-                              color: AppColors.textMuted.withOpacity(0.35),
-                              borderRadius: BorderRadius.circular(
-                                context.h(10),
-                              ),
-                            ),
+                        Expanded(
+                          child: Text(
+                            orderItemsHeading,
+                            maxLines: 2,
+                            style: AppTextStyles.h2(sheetContext),
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
+                      ],
+                    ),
 
-                        // Header
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.center,
+                    Text(
+                      order.status.label,
+                      style: AppTextStyles.body(sheetContext).copyWith(
+                        color: _orderStatusColor(order.status),
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+
+                    const BottomSheetHeadingSpacing(),
+
+                    _detailRow(
+                      sheetContext,
+                      'Order ID',
+                      order.id,
+                    ),
+
+                    _detailRow(
+                      sheetContext,
+                      'Customer',
+                      order.customerName,
+                    ),
+
+                    _detailRow(
+                      sheetContext,
+                      'Phone',
+                      order.customerPhone,
+                    ),
+
+                    _detailRow(
+                      sheetContext,
+                      'Address',
+                      [
+                        order.deliveryAddress,
+                        order.deliverySubAddress,
+                      ].where((part) => part.trim().isNotEmpty).join(', '),
+                    ),
+
+                    _detailRow(
+                      sheetContext,
+                      'Payment',
+                      order.paymentMethodLabel,
+                    ),
+
+                    SizedBox(height: context.h(12)),
+
+                    Text(
+                      'Items',
+                      style: AppTextStyles.h3(sheetContext),
+                    ),
+
+                    SizedBox(height: context.h(5)),
+
+                    ...order.items.map(
+                      (item) => Padding(
+                        padding: EdgeInsets.only(bottom: context.h(8)),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Expanded(
                               child: Text(
-                                'Order ${order.id}',
-                                style: AppTextStyles.h2(sheetContext),
-                                overflow: TextOverflow.ellipsis,
+                                '${item.quantity} x ${item.name}${item.size == null ? '' : ' (${item.size})'}${item.isExtra && item.extraFor != null ? ' (Extra for ${item.extraFor})' : ''}',
+                                style: AppTextStyles.body(sheetContext)
+                                    .copyWith(color: AppColors.primaryRed),
                               ),
                             ),
-                            IconButton(
-                              onPressed: () {
-                                Navigator.of(sheetContext).pop();
-                              },
-                              icon: const Icon(Icons.close),
+                            SizedBox(width: context.w(24)),
+                            Text(
+                              '₹${(item.price * item.quantity).toStringAsFixed(2)}',
+                              style: AppTextStyles.body(sheetContext)
+                                  .copyWith(color: AppColors.primaryRed),
                             ),
                           ],
                         ),
+                      ),
+                    ),
 
-                        Text(
-                          order.status.label,
-                          style: AppTextStyles.body(sheetContext).copyWith(
-                            color: _orderStatusColor(order.status),
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
+                    const Divider(
+                      color: AppColors.border,
+                    ),
 
-                        SizedBox(height: context.h(5)),
+                    _detailRow(
+                      sheetContext,
+                      'Total items',
+                      '$totalItemCount',
+                    ),
 
-                        _detailRow(
-                          sheetContext,
-                          'Customer',
-                          order.customerName,
-                        ),
-
-                        _detailRow(
-                          sheetContext,
-                          'Phone',
-                          order.customerPhone,
-                        ),
-
-                        _detailRow(
-                          sheetContext,
-                          'Address',
-                          [
-                            order.deliveryAddress,
-                            order.deliverySubAddress,
-                          ].where((part) => part.trim().isNotEmpty).join(', '),
-                        ),
-
-                        _detailRow(
-                          sheetContext,
-                          'Payment',
-                          order.paymentMethodLabel,
-                        ),
-
-                        if (order.paymentMethod == PaymentMethod.online &&
-                            order.isUnpaid &&
-                            order.status != OrderStatus.cancelled) ...[
-                          SizedBox(height: context.h(8)),
-                          PayPendingOrderButton(order: order),
-                        ],
-
-                        SizedBox(height: context.h(12)),
-
-                        Text(
-                          'Items',
-                          style: AppTextStyles.h3(sheetContext),
-                        ),
-
-                        SizedBox(height: context.h(5)),
-
-                        ...order.items.map(
-                          (item) => Padding(
-                            padding: EdgeInsets.only(bottom: context.h(8)),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    '${item.quantity} x ${item.name}${item.size == null ? '' : ' (${item.size})'}${item.isExtra && item.extraFor != null ? ' (Extra for ${item.extraFor})' : ''}',
-                                    style: AppTextStyles.body(sheetContext)
-                                        .copyWith(color: AppColors.primaryRed),
-                                  ),
-                                ),
-                                SizedBox(width: context.w(24)),
-                                Text(
-                                  '₹${(item.price * item.quantity).toStringAsFixed(2)}',
-                                  style: AppTextStyles.body(sheetContext)
-                                      .copyWith(color: AppColors.primaryRed),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-
-                        const Divider(
-                          color: AppColors.border,
-                        ),
-
-                        ...order.billLines.map(
+                    ...order.billLines
+                        .where((line) => line.label != 'Items total')
+                        .map(
                           (line) => _detailRow(
                             sheetContext,
                             line.label,
@@ -939,29 +920,35 @@ class OrderHistoryTab extends ConsumerWidget {
                           ),
                         ),
 
-                        _detailRow(
-                          sheetContext,
-                          'Total',
-                          _money(order.total),
-                        ),
-
-                        if (order.hasRewardRedemption)
-                          _detailRow(
-                            sheetContext,
-                            'Rewards used',
-                            '${order.rewardPointsUsed} pts '
-                                '(${formatBillAmount(-order.rewardDiscount)})',
-                          ),
-
-                        if (order.rewardPointsEarned > 0)
-                          _detailRow(
-                            sheetContext,
-                            'Rewards earned',
-                            '${order.rewardPointsEarned} pts',
-                          ),
-                      ],
+                    _detailRow(
+                      sheetContext,
+                      'Total',
+                      _money(order.total),
+                      valueColor: AppColors.primaryRed,
                     ),
-                  ),
+
+                    if (order.hasRewardRedemption)
+                      _detailRow(
+                        sheetContext,
+                        'Rewards used',
+                        '${order.rewardPointsUsed} pts '
+                            '(${formatBillAmount(-order.rewardDiscount)})',
+                      ),
+
+                    if (order.rewardPointsEarned > 0)
+                      _detailRow(
+                        sheetContext,
+                        'Rewards earned',
+                        '${order.rewardPointsEarned} pts',
+                      ),
+
+                    if (order.paymentMethod == PaymentMethod.online &&
+                        order.isUnpaid &&
+                        order.status != OrderStatus.cancelled) ...[
+                      SizedBox(height: context.h(12)),
+                      PayPendingOrderButton(order: order),
+                    ],
+                  ],
                 ),
               ),
             ),
@@ -971,7 +958,12 @@ class OrderHistoryTab extends ConsumerWidget {
     );
   }
 
-  Widget _detailRow(BuildContext context, String label, String value) {
+  Widget _detailRow(
+    BuildContext context,
+    String label,
+    String value, {
+    Color? valueColor,
+  }) {
     return Padding(
       padding: EdgeInsets.only(bottom: context.h(8)),
       child: Row(
@@ -981,7 +973,12 @@ class OrderHistoryTab extends ConsumerWidget {
             width: context.h(120),
             child: Text(label, style: AppTextStyles.bodySmall(context)),
           ),
-          Expanded(child: Text(value, style: AppTextStyles.body(context))),
+          Expanded(
+            child: Text(
+              value,
+              style: AppTextStyles.body(context).copyWith(color: valueColor),
+            ),
+          ),
         ],
       ),
     );

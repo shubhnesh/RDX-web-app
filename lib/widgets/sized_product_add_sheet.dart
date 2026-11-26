@@ -60,61 +60,53 @@ class _SizedProductAddSheetState extends State<_SizedProductAddSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        context.screenGutter,
-        context.h(20),
-        context.screenGutter,
-        context.h(16) + MediaQuery.paddingOf(context).bottom,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(widget.product.name, style: AppTextStyles.h3(context)),
-          SizedBox(height: context.h(20)),
-          Text('Choose a size', style: AppTextStyles.bodyLarge(context)),
-          SizedBox(height: context.h(10)),
-          Wrap(
-            spacing: context.w(8),
-            runSpacing: context.h(8),
-            children: widget.product.sizes.map((size) {
-              final selected = size.name == _selectedSize.name;
-              return ProductSizeChip(
-                size: size,
-                selected: selected,
-                onSelected: () => setState(() => _selectedSize = size),
-              );
-            }).toList(),
-          ),
-          SizedBox(height: context.h(20)),
-          Row(
-            children: [
-              Text('Quantity', style: AppTextStyles.bodyLarge(context)),
-              const Spacer(),
-              IconButton(
-                onPressed:
-                    _quantity > 1 ? () => setState(() => _quantity--) : null,
-                icon: const Icon(Icons.remove_circle_outline),
-              ),
-              Text('$_quantity', style: AppTextStyles.bodyLarge(context)),
-              IconButton(
-                onPressed:
-                    _quantity < 99 ? () => setState(() => _quantity++) : null,
-                icon: const Icon(Icons.add_circle_outline),
-              ),
-            ],
-          ),
-          SizedBox(height: context.h(12)),
-          CustomButton(
-            label: 'Add',
-            onPressed: () {
-              widget.onAdd(_selectedSize, _quantity);
-              Navigator.of(context).pop();
-            },
-          ),
-        ],
-      ),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(widget.product.name, style: AppTextStyles.h3(context)),
+        SizedBox(height: context.h(20)),
+        Text('Choose a size', style: AppTextStyles.bodyLarge(context)),
+        SizedBox(height: context.h(10)),
+        Wrap(
+          spacing: context.w(8),
+          runSpacing: context.h(8),
+          children: widget.product.sizes.map((size) {
+            final selected = size.name == _selectedSize.name;
+            return ProductSizeChip(
+              size: size,
+              selected: selected,
+              onSelected: () => setState(() => _selectedSize = size),
+            );
+          }).toList(),
+        ),
+        SizedBox(height: context.h(20)),
+        Row(
+          children: [
+            Text('Quantity', style: AppTextStyles.bodyLarge(context)),
+            const Spacer(),
+            IconButton(
+              onPressed:
+                  _quantity > 1 ? () => setState(() => _quantity--) : null,
+              icon: const Icon(Icons.remove_circle_outline),
+            ),
+            Text('$_quantity', style: AppTextStyles.bodyLarge(context)),
+            IconButton(
+              onPressed:
+                  _quantity < 99 ? () => setState(() => _quantity++) : null,
+              icon: const Icon(Icons.add_circle_outline),
+            ),
+          ],
+        ),
+        SizedBox(height: context.h(12)),
+        CustomButton(
+          label: 'Add',
+          onPressed: () {
+            widget.onAdd(_selectedSize, _quantity);
+            Navigator.of(context).pop();
+          },
+        ),
+      ],
     );
   }
 }

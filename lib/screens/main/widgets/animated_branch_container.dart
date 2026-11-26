@@ -1,61 +1,59 @@
 import 'package:flutter/material.dart';
 
-/// Direction-aware slide container for [StatefulShellRoute] branches.
-///
-/// Only the previous and the current branch are visible and animated.
-/// Every other branch stays hidden, so jumping Home -> Cart shows just
-/// Home and Cart sliding side by side.
+/// Keeps each navigation branch alive while allowing direct, finger-driven
+/// horizontal navigation between branches.
 class AnimatedBranchContainer extends StatefulWidget {
   const AnimatedBranchContainer({
     super.key,
     required this.currentIndex,
     required this.children,
+    required this.onPageChanged,
   });
 
   final int currentIndex;
   final List<Widget> children;
+  final ValueChanged<int> onPageChanged;
 
   @override
   State<AnimatedBranchContainer> createState() =>
       _AnimatedBranchContainerState();
 }
 
-class _AnimatedBranchContainerState extends State<AnimatedBranchContainer>
-    with SingleTickerProviderStateMixin {
+class _AnimatedBranchContainerState extends State<AnimatedBranchContainer> {
   static const Duration _duration = Duration(milliseconds: 300);
   static const Curve _curve = Curves.easeInOutCubic;
 
-  late final AnimationController _controller;
-  late final Animation<double> _animation;
-
-  late int _previousIndex;
-  late int _currentIndex;
-
-  /// +1 when moving to a higher index (new screen enters from the right),
-  /// -1 when moving to a lower index (new screen enters from the left).
-  int _direction = 1;
+  late final PageController _controller;
+  bool _isUserDragging = false;
 
   @override
   void initState() {
     super.initState();
-    _currentIndex = widget.currentIndex;
-    _previousIndex = widget.currentIndex;
-
-    _controller = AnimationController(vsync: this, duration: _duration)
-      ..value = 1.0;
-    _animation = CurvedAnimation(parent: _controller, curve: _curve);
+    _controller = PageController(
+      initialPage: widget.currentIndex,
+      keepPage: false,
+    );
   }
 
   @override
   void didUpdateWidget(covariant AnimatedBranchContainer oldWidget) {
     super.didUpdateWidget(oldWidget);
-
-    if (widget.currentIndex != _currentIndex) {
-      _previousIndex = _currentIndex;
-      _currentIndex = widget.currentIndex;
-      _direction = _currentIndex > _previousIndex ? 1 : -1;
-      _controller.forward(from: 0.0);
+    if (widget.currentIndex == oldWidget.currentIndex ||
+        _isUserDragging ||
+        !_controller.hasClients) {
+      return;
     }
+
+    final currentPage = _controller.page;
+    if (currentPage != null && currentPage.round() == widget.currentIndex) {
+      return;
+    }
+
+    _controller.animateToPage(
+      widget.currentIndex,
+      duration: _duration,
+      curve: _curve,
+    );
   }
 
   @override
@@ -64,57 +62,29 @@ class _AnimatedBranchContainerState extends State<AnimatedBranchContainer>
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _animation,
-      builder: (context, _) {
-        final t = _animation.value; // 0 -> 1
-        final isAnimating = _controller.isAnimating && t < 1.0;
+  bool _handleScrollNotification(ScrollNotification notification) {
+    if (notification.depth != 0) return false;
 
-        return Stack(
-          fit: StackFit.expand,
-          children: [
-            for (int i = 0; i < widget.children.length; i++)
-              _buildBranch(i, t, isAnimating),
-          ],
-        );
-      },
-    );
+    if (notification is ScrollStartNotification) {
+      _isUserDragging = notification.dragDetails != null;
+    } else if (notification is ScrollEndNotification) {
+      _isUserDragging = false;
+    }
+    return false;
   }
 
-  Widget _buildBranch(int index, double t, bool isAnimating) {
-    final bool isCurrent = index == _currentIndex;
-    final bool isPrevious = isAnimating && index == _previousIndex;
-
-    // Offset in screen widths.
-    double dx;
-    bool visible;
-
-    if (isCurrent) {
-      // Enters: from (+direction) to 0.
-      dx = isAnimating ? _direction * (1.0 - t) : 0.0;
-      visible = true;
-    } else if (isPrevious) {
-      // Leaves: from 0 to (-direction).
-      dx = -_direction * t;
-      visible = true;
-    } else {
-      dx = 0.0;
-      visible = false;
-    }
-
-    return Offstage(
-      offstage: !visible,
-      child: IgnorePointer(
-        ignoring: !isCurrent,
-        child: TickerMode(
-          enabled: visible,
-          child: FractionalTranslation(
-            translation: Offset(dx, 0),
-            child: widget.children[index],
-          ),
-        ),
+  @override
+  Widget build(BuildContext context) {
+    return NotificationListener<ScrollNotification>(
+      onNotification: _handleScrollNotification,
+      child: PageView(
+        controller: _controller,
+        onPageChanged: (index) {
+          if (index != widget.currentIndex) {
+            widget.onPageChanged(index);
+          }
+        },
+        children: widget.children,
       ),
     );
   }

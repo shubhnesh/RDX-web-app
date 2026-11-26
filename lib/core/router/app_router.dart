@@ -175,6 +175,7 @@ final GoRouter appRouter = GoRouter(
         return AnimatedBranchContainer(
           currentIndex: navigationShell.currentIndex,
           children: children,
+          onPageChanged: (index) => navigationShell.goBranch(index),
         );
       },
       branches: [

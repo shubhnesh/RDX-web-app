@@ -552,71 +552,64 @@ class _FilterTypeSheetState extends ConsumerState<_FilterTypeSheet> {
   @override
   Widget build(BuildContext context) {
     return SafeArea(
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          context.screenGutter,
-          context.h(16),
-          context.screenGutter,
-          context.h(12),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Filter by',
-                          style: AppTextStyles.bodyLarge(context)),
-                      SizedBox(height: context.h(10)),
-                      ...MenuFilterType.values.map((type) {
-                        return _option(
-                          label: type.label,
-                          isSelected: _filterType == type,
-                          onTap: () => setState(() => _filterType = type),
-                        );
-                      }),
-                    ],
-                  ),
+      top: false,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Filter by',
+                        style: AppTextStyles.bodyLarge(context)),
+                    SizedBox(height: context.h(10)),
+                    ...MenuFilterType.values.map((type) {
+                      return _option(
+                        label: type.label,
+                        isSelected: _filterType == type,
+                        onTap: () => setState(() => _filterType = type),
+                      );
+                    }),
+                  ],
                 ),
-                SizedBox(width: context.w(10)),
-                Container(
-                  width: 1,
-                  height: context.h(190),
-                  color: AppColors.border,
+              ),
+              SizedBox(width: context.w(10)),
+              Container(
+                width: 1,
+                height: context.h(190),
+                color: AppColors.border,
+              ),
+              SizedBox(width: context.w(10)),
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Sort by', style: AppTextStyles.bodyLarge(context)),
+                    SizedBox(height: context.h(10)),
+                    ...MenuSortOrder.values.map((order) {
+                      return _option(
+                        label: order.label,
+                        isSelected: _sortOrder == order,
+                        onTap: () => setState(() => _sortOrder = order),
+                      );
+                    }),
+                  ],
                 ),
-                SizedBox(width: context.w(10)),
-                Expanded(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Sort by', style: AppTextStyles.bodyLarge(context)),
-                      SizedBox(height: context.h(10)),
-                      ...MenuSortOrder.values.map((order) {
-                        return _option(
-                          label: order.label,
-                          isSelected: _sortOrder == order,
-                          onTap: () => setState(() => _sortOrder = order),
-                        );
-                      }),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            SizedBox(height: context.h(8)),
-            CustomButton(
-              label: 'Done',
-              onPressed: _apply,
-              isLoading: _isApplying,
-            ),
-          ],
-        ),
+              ),
+            ],
+          ),
+          SizedBox(height: context.h(8)),
+          CustomButton(
+            label: 'Done',
+            onPressed: _apply,
+            isLoading: _isApplying,
+          ),
+        ],
       ),
     );
   }

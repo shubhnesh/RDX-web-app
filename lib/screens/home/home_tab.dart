@@ -93,30 +93,11 @@ class HomeTab extends ConsumerWidget {
               clipBehavior: Clip.antiAlias,
               child: Column(
                 children: [
-                  Padding(
-                    padding: EdgeInsets.only(
-                      top: context.h(10),
-                      bottom: context.h(8),
-                    ),
-                    child: Container(
-                      height: context.h(4),
-                      width: context.w(120),
-                      decoration: BoxDecoration(
-                        color: AppColors.textMuted,
-                        borderRadius: BorderRadius.circular(context.w(4)),
-                      ),
-                    ),
-                  ),
-                  Padding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: context.screenGutter,
-                    ),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        pick.label,
-                        style: AppTextStyles.h3(context),
-                      ),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      pick.label,
+                      style: AppTextStyles.h3(context),
                     ),
                   ),
                   SizedBox(height: context.h(5)),
@@ -955,9 +936,9 @@ class _QuickPickProducts extends ConsumerWidget {
             return ListView.builder(
               controller: scrollController,
               padding: EdgeInsets.fromLTRB(
-                context.screenGutter,
                 0,
-                context.screenGutter,
+                0,
+                0,
                 context.h(24),
               ),
               itemCount: rowCount,

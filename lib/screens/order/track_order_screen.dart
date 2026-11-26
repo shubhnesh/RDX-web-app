@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:go_router/go_router.dart';
 import 'package:rdx_app/core/router/app_router.dart';
-import 'package:rdx_app/widgets/custom_button.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/text_styles.dart';
 import '../../core/utils/responsive.dart';
@@ -421,10 +420,21 @@ class _TrackOrderScreenState extends ConsumerState<TrackOrderScreen>
                 ],
 
                 SizedBox(
-                  height: context.h(50),
-                  child: CustomButton(
-                    label: 'Contact Support',
+                  height: context.h(44),
+                  child: OutlinedButton(
                     onPressed: () => context.push(AppRoutes.contactSupport),
+                    style: OutlinedButton.styleFrom(
+                      side: const BorderSide(color: AppColors.border),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(context.h(24)),
+                      ),
+                    ),
+                    child: Text(
+                      'Contact Support',
+                      style: AppTextStyles.body(context).copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                   ),
                 ),
               ],

@@ -487,6 +487,182 @@ class CartLoadingShimmer extends StatelessWidget {
   }
 }
 
+class CheckoutLoadingShimmer extends StatelessWidget {
+  const CheckoutLoadingShimmer({super.key});
+
+  Widget _card(BuildContext context, Widget child) {
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.all(context.w(16)),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(context.w(15)),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: child,
+    );
+  }
+
+  Widget _line(BuildContext context, {double? width, double height = 14}) {
+    return ShimmerBox(width: width, height: context.h(height));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Shimmer(
+      child: ListView(
+        padding: context.defaultScreenPadding(),
+        children: [
+          _card(
+            context,
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _line(context, width: context.w(120), height: 20),
+                SizedBox(height: context.h(16)),
+                ...List.generate(
+                  2,
+                  (index) => Padding(
+                    padding: EdgeInsets.only(
+                      bottom: index == 1 ? 0 : context.h(10),
+                    ),
+                    child: Row(
+                      children: [
+                        ShimmerBox(
+                          width: context.h(72),
+                          height: context.h(72),
+                          radius: context.w(10),
+                        ),
+                        SizedBox(width: context.w(12)),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              _line(context, width: context.w(150)),
+                              SizedBox(height: context.h(8)),
+                              _line(context, width: context.w(90)),
+                            ],
+                          ),
+                        ),
+                        ShimmerBox(
+                          width: context.w(72),
+                          height: context.h(30),
+                          radius: 20,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          SizedBox(height: context.h(20)),
+          _card(
+            context,
+            Row(
+              children: [
+                ShimmerBox(
+                  width: context.h(64),
+                  height: context.h(64),
+                  radius: context.w(10),
+                ),
+                SizedBox(width: context.w(16)),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _line(context, width: context.w(130)),
+                      SizedBox(height: context.h(8)),
+                      _line(context, width: context.w(190), height: 11),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          SizedBox(height: context.h(20)),
+          _card(
+            context,
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _line(context, width: context.w(150), height: 20),
+                SizedBox(height: context.h(16)),
+                Row(
+                  children: [
+                    Expanded(child: _line(context, height: 44)),
+                    SizedBox(width: context.w(10)),
+                    ShimmerBox(
+                      width: context.w(80),
+                      height: context.h(44),
+                      radius: 24,
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          SizedBox(height: context.h(20)),
+          _card(
+            context,
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _line(context, width: context.w(140), height: 20),
+                SizedBox(height: context.h(16)),
+                Row(
+                  children: [
+                    ShimmerCircle(size: context.w(24)),
+                    SizedBox(width: context.w(10)),
+                    Expanded(child: _line(context, width: context.w(160))),
+                    ShimmerBox(
+                      width: context.w(42),
+                      height: context.h(24),
+                      radius: 16,
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          SizedBox(height: context.h(20)),
+          _card(
+            context,
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _line(context, width: context.w(120), height: 20),
+                SizedBox(height: context.h(16)),
+                ...List.generate(
+                  4,
+                  (index) => Padding(
+                    padding: EdgeInsets.only(
+                      bottom: index == 3 ? 0 : context.h(12),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        _line(context, width: context.w(104), height: 12),
+                        _line(context, width: context.w(62), height: 12),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          SizedBox(height: context.h(20)),
+          ShimmerBox(
+            width: double.infinity,
+            height: context.h(52),
+            radius: context.w(50),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class CouponsLoadingShimmer extends StatelessWidget {
   const CouponsLoadingShimmer({super.key});
 

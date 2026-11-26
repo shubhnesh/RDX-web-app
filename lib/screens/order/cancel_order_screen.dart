@@ -234,6 +234,8 @@ class _CancelOrderScreenState extends ConsumerState<CancelOrderScreen> {
           CustomButton(
             label: 'Confirm Cancellation',
             isLoading: _isCancelling,
+            disabledBackgroundColor: AppColors.surfaceElevated,
+            disabledTextColor: AppColors.textSecondary,
             onPressed: selectedReason == null || _isCancelling
                 ? null
                 : () async {

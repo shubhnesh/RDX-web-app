@@ -389,29 +389,6 @@ class _FloatingCartState extends ConsumerState<FloatingCart> {
                   Column(
                     children: [
                       // ------------------------------------------------------
-                      // DRAG HANDLE
-                      // ------------------------------------------------------
-
-                      Padding(
-                        padding: EdgeInsets.only(
-                          top: sheetContentContext.h(10),
-                          bottom: sheetContentContext.h(8),
-                        ),
-                        child: Container(
-                          height: sheetContentContext.h(4),
-                          width: sheetContentContext.w(120),
-                          decoration: BoxDecoration(
-                            color: AppColors.textMuted,
-                            borderRadius: BorderRadius.circular(
-                              sheetContentContext.w(4),
-                            ),
-                          ),
-                        ),
-                      ),
-
-                      SizedBox(height: sheetContentContext.h(8)),
-
-                      // ------------------------------------------------------
                       // OFFER HEADER
                       // ------------------------------------------------------
 
@@ -427,9 +404,7 @@ class _FloatingCartState extends ConsumerState<FloatingCart> {
                               progressAsync.valueOrNull ?? cached.progress;
                           if (serverProgress != null) {
                             return Padding(
-                              padding: EdgeInsets.symmetric(
-                                horizontal: context.screenGutter,
-                              ),
+                              padding: EdgeInsets.zero,
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
@@ -481,9 +456,7 @@ class _FloatingCartState extends ConsumerState<FloatingCart> {
 
                       Expanded(
                         child: Padding(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: sheetContentContext.screenGutter,
-                          ),
+                          padding: EdgeInsets.zero,
                           child: CartAddOnSheet(
                             embedded: true,
                             scrollController: scrollController,
@@ -597,30 +570,11 @@ class CartSheet extends ConsumerWidget {
     }
 
     return SafeArea(
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          context.screenGutter,
-          context.h(15),
-          context.screenGutter,
-          context.h(20),
-        ),
-        child: Column(
+      top: false,
+      child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Center(
-              child: Container(
-                height: context.h(4),
-                width: context.w(120),
-                decoration: BoxDecoration(
-                  color: AppColors.textMuted,
-                  borderRadius: BorderRadius.circular(
-                    context.w(4),
-                  ),
-                ),
-              ),
-            ),
-SizedBox(height: context.h(5)),
             if (cart.isEmpty)
               Padding(
                 padding: EdgeInsets.symmetric(
@@ -852,8 +806,8 @@ SizedBox(height: context.h(5)),
                                 },
                                 icon: Icon(
                                   Icons.delete_outline,
-                                  color: AppColors.warning,
-                                  size: context.w(20),
+                                  color: AppColors.textMuted,
+                                  size: context.w(28),
                                 ),
                               ),
                             ],
@@ -982,8 +936,7 @@ SizedBox(height: context.h(5)),
                 ),
               ),
             ],
-          ],
-        ),
+      ],
       ),
     );
   }

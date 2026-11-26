@@ -1,5 +1,4 @@
 import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_colors.dart';
@@ -65,125 +64,117 @@ class _CartAddOnSheetState extends ConsumerState<CartAddOnSheet> {
     final productsAsync = ref.watch(productsProvider);
 
     Widget content(ScrollController? scrollController) {
-      return Padding(
-        padding: EdgeInsets.fromLTRB(
-          widget.embedded ? 0 : context.screenGutter,
-          widget.embedded ? 0 : context.h(10),
-          widget.embedded ? 0 : context.screenGutter,
-          context.h(12),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // No close/cross button here.
-            // The modal bottom sheet is dismissed by:
-            // 1. tapping outside
-            // 2. pulling down
-            // 3. system back gesture/button
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // No close/cross button here.
+          // The modal bottom sheet is dismissed by:
+          // 1. tapping outside
+          // 2. pulling down
+          // 3. system back gesture/button
 
-            Expanded(
-              child: productsAsync.when(
-                loading: () => const MenuCatalogLoadingShimmer(),
-                error: (_, __) => Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        'Could not load menu items',
-                        style: AppTextStyles.body(context),
-                      ),
-                      TextButton(
-                        onPressed: () {
-                          ref.invalidate(productsProvider);
-                        },
-                        child: const Text('Retry'),
-                      ),
-                    ],
-                  ),
+          Expanded(
+            child: productsAsync.when(
+              loading: () => const MenuCatalogLoadingShimmer(),
+              error: (_, __) => Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Could not load menu items',
+                      style: AppTextStyles.body(context),
+                    ),
+                    TextButton(
+                      onPressed: () {
+                        ref.invalidate(productsProvider);
+                      },
+                      child: const Text('Retry'),
+                    ),
+                  ],
                 ),
-                data: (products) {
-                  final cartItemsById = {
-                    for (final item in cart) item.product.id: item,
-                  };
-                  final cartPositionById = {
-                    for (var i = 0; i < cart.length; i++) cart[i].product.id: i,
-                  };
-                  final availableProducts = products.where((product) {
-                    return product.isAvailable && !product.isConfiguredExtra;
-                  }).toList()
-                    ..sort((a, b) {
-                      final aCartItem = cartItemsById[a.id];
-                      final bCartItem = cartItemsById[b.id];
-                      if (aCartItem != null || bCartItem != null) {
-                        if (aCartItem == null) return 1;
-                        if (bCartItem == null) return -1;
+              ),
+              data: (products) {
+                final cartItemsById = {
+                  for (final item in cart) item.product.id: item,
+                };
+                final cartPositionById = {
+                  for (var i = 0; i < cart.length; i++) cart[i].product.id: i,
+                };
+                final availableProducts = products.where((product) {
+                  return product.isAvailable && !product.isConfiguredExtra;
+                }).toList()
+                  ..sort((a, b) {
+                    final aCartItem = cartItemsById[a.id];
+                    final bCartItem = cartItemsById[b.id];
+                    if (aCartItem != null || bCartItem != null) {
+                      if (aCartItem == null) return 1;
+                      if (bCartItem == null) return -1;
 
-                        final aSelectedAt = aCartItem.selectedAt;
-                        final bSelectedAt = bCartItem.selectedAt;
-                        if (aSelectedAt != null && bSelectedAt != null) {
-                          final selectionOrder =
-                              bSelectedAt.compareTo(aSelectedAt);
-                          if (selectionOrder != 0) return selectionOrder;
-                        } else if (aSelectedAt != null) {
-                          return -1;
-                        } else if (bSelectedAt != null) {
-                          return 1;
-                        }
-
-                        final cartOrder = cartPositionById[b.id]!
-                            .compareTo(cartPositionById[a.id]!);
-                        if (cartOrder != 0) return cartOrder;
+                      final aSelectedAt = aCartItem.selectedAt;
+                      final bSelectedAt = bCartItem.selectedAt;
+                      if (aSelectedAt != null && bSelectedAt != null) {
+                        final selectionOrder =
+                            bSelectedAt.compareTo(aSelectedAt);
+                        if (selectionOrder != 0) return selectionOrder;
+                      } else if (aSelectedAt != null) {
+                        return -1;
+                      } else if (bSelectedAt != null) {
+                        return 1;
                       }
 
-                      final order = a.sortOrder.compareTo(b.sortOrder);
+                      final cartOrder = cartPositionById[b.id]!
+                          .compareTo(cartPositionById[a.id]!);
+                      if (cartOrder != 0) return cartOrder;
+                    }
 
-                      return order != 0
-                          ? order
-                          : a.name.toLowerCase().compareTo(
-                                b.name.toLowerCase(),
-                              );
-                    });
+                    final order = a.sortOrder.compareTo(b.sortOrder);
 
-                  if (availableProducts.isEmpty) {
-                    return const EmptyStateMessage(
-                      message: 'No available items right now',
-                    );
-                  }
-
-                  return SingleChildScrollView(
-                    controller: scrollController,
-                    keyboardDismissBehavior:
-                        ScrollViewKeyboardDismissBehavior.onDrag,
-                    child: LayoutBuilder(
-                      builder: (context, constraints) {
-                        final spacing = context.w(10);
-                        final cardWidth = (constraints.maxWidth - spacing) / 2;
-
-                        return Wrap(
-                          alignment: WrapAlignment.start,
-                          crossAxisAlignment: WrapCrossAlignment.start,
-                          spacing: spacing,
-                          runSpacing: context.h(8),
-                          children: availableProducts.map((product) {
-                            return SizedBox(
-                              width: cardWidth,
-                              child: MenuItemCard(
-                                product: product,
-                                onAdd: () => unawaited(
-                                  _addProduct(context, product),
-                                ),
-                              ),
+                    return order != 0
+                        ? order
+                        : a.name.toLowerCase().compareTo(
+                              b.name.toLowerCase(),
                             );
-                          }).toList(),
-                        );
-                      },
-                    ),
+                  });
+
+                if (availableProducts.isEmpty) {
+                  return const EmptyStateMessage(
+                    message: 'No available items right now',
                   );
-                },
-              ),
+                }
+
+                return SingleChildScrollView(
+                  controller: scrollController,
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final spacing = context.w(10);
+                      final cardWidth = (constraints.maxWidth - spacing) / 2;
+
+                      return Wrap(
+                        alignment: WrapAlignment.start,
+                        crossAxisAlignment: WrapCrossAlignment.start,
+                        spacing: spacing,
+                        runSpacing: context.h(8),
+                        children: availableProducts.map((product) {
+                          return SizedBox(
+                            width: cardWidth,
+                            child: MenuItemCard(
+                              product: product,
+                              onAdd: () => unawaited(
+                                _addProduct(context, product),
+                              ),
+                            ),
+                          );
+                        }).toList(),
+                      );
+                    },
+                  ),
+                );
+              },
             ),
-          ],
-        ),
+          ),
+        ],
       );
     }
 

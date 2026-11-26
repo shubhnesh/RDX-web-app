@@ -1,6 +1,7 @@
 import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:hive_flutter/hive_flutter.dart';
@@ -18,6 +19,8 @@ Future<void> main() async {
   //   iOS     -> ios/Runner/GoogleService-Info.plist
   //   Web     -> the <script> config block in web/index.html
   await Firebase.initializeApp();
+  SystemChrome.setPreferredOrientations(
+      [DeviceOrientation.portraitUp]);
   await NotificationService.instance.initialize();
   if (!kIsWeb) {
     switch (defaultTargetPlatform) {
