@@ -5,7 +5,8 @@
  * orders. This callable is the single source of truth.
  *
  * Request:
- *   { period: "today" | "yesterday" | "last_7_days" }
+ *   { period: "today" | "yesterday" | "last_7_days" | "last_30_days" | "last_90_days" }
+ *   { period: "custom", start_date: "YYYY-MM-DD", end_date?: "YYYY-MM-DD" }
  *
  * Response matches Flutter DashboardStatsModel field names (snake_case).
  */
@@ -117,8 +118,8 @@ function normalizeSource(s) {
 
 // ── Period windows ────────────────────────────────────────────────────────
 
-function resolveWindows(period) {
-  const todayStart = startOfDayIST(new Date());
+function resolveWindows(period, now = new Date()) {
+  const todayStart = startOfDayIST(now);
   const tomorrow = addDays(todayStart, 1);
 
   if (period === "yesterday") {
@@ -135,16 +136,15 @@ function resolveWindows(period) {
   }
 
   if (period === "last_7_days") {
-    const from = addDays(todayStart, -6);
-    return {
-      label: "Last 7 days",
-      periodStart: from,
-      periodEnd: tomorrow,
-      previousStart: addDays(from, -7),
-      previousEnd: from,
-      trendStart: addDays(todayStart, -13),
-      trendEnd: tomorrow,
-    };
+    return resolveRollingWindows(todayStart, tomorrow, 7, "Last 7 days");
+  }
+
+  if (period === "last_30_days") {
+    return resolveRollingWindows(todayStart, tomorrow, 30, "Last 30 days");
+  }
+
+  if (period === "last_90_days") {
+    return resolveRollingWindows(todayStart, tomorrow, 90, "Last 90 days");
   }
 
   // today (default)
@@ -156,6 +156,99 @@ function resolveWindows(period) {
     previousEnd: todayStart,
     trendStart: addDays(todayStart, -13),
     trendEnd: tomorrow,
+  };
+}
+
+function resolveRollingWindows(todayStart, tomorrow, days, label) {
+  const from = addDays(todayStart, -(days - 1));
+  return {
+    label,
+    periodStart: from,
+    periodEnd: tomorrow,
+    previousStart: addDays(from, -days),
+    previousEnd: from,
+    trendStart: addDays(from, -days),
+    trendEnd: tomorrow,
+  };
+}
+
+function parseDateInIST(value, fieldName) {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    throw new functions.https.HttpsError(
+      "invalid-argument",
+      `${fieldName} must be a date in YYYY-MM-DD format.`
+    );
+  }
+
+  const [year, month, day] = value.split("-").map(Number);
+  const utcDate = new Date(Date.UTC(year, month - 1, day));
+  if (
+    utcDate.getUTCFullYear() !== year ||
+    utcDate.getUTCMonth() !== month - 1 ||
+    utcDate.getUTCDate() !== day
+  ) {
+    throw new functions.https.HttpsError(
+      "invalid-argument",
+      `${fieldName} is not a valid calendar date.`
+    );
+  }
+
+  return new Date(utcDate.getTime() - (5 * 60 + 30) * 60 * 1000);
+}
+
+function formatDateOnly(value) {
+  return new Intl.DateTimeFormat("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(`${value}T00:00:00.000Z`));
+}
+
+function resolveCustomWindows(startValue, endValue = startValue, now = new Date()) {
+  if (!startValue) {
+    throw new functions.https.HttpsError(
+      "invalid-argument",
+      "Choose a start date before an end date."
+    );
+  }
+
+  const start = parseDateInIST(startValue, "start_date");
+  const end = parseDateInIST(endValue, "end_date");
+  const todayStart = startOfDayIST(now);
+
+  if (start > todayStart) {
+    throw new functions.https.HttpsError(
+      "invalid-argument",
+      "start_date cannot be in the future."
+    );
+  }
+  if (end > todayStart) {
+    throw new functions.https.HttpsError(
+      "invalid-argument",
+      "end_date cannot be in the future."
+    );
+  }
+  if (end < start) {
+    throw new functions.https.HttpsError(
+      "invalid-argument",
+      "end_date cannot be before start_date."
+    );
+  }
+
+  const periodEnd = addDays(end, 1);
+  const days = Math.round((periodEnd.getTime() - start.getTime()) / 86400000);
+  const labelStart = formatDateOnly(startValue);
+  const labelEnd = formatDateOnly(endValue);
+
+  return {
+    label: startValue === endValue ? labelStart : `${labelStart} - ${labelEnd}`,
+    periodStart: start,
+    periodEnd,
+    previousStart: addDays(start, -days),
+    previousEnd: start,
+    trendStart: addDays(start, -days),
+    trendEnd: periodEnd,
   };
 }
 
@@ -604,14 +697,26 @@ exports.getDashboardStats = functions
       const { role } = requireRestaurantUser(context);
       logger.info("Dashboard authorization passed", { role });
 
-      period =
-        periodRaw === "yesterday"
+      const hasCustomDates =
+        periodRaw === "custom" ||
+        data?.start_date !== undefined ||
+        data?.end_date !== undefined;
+      period = hasCustomDates
+        ? "custom"
+        : periodRaw === "yesterday"
           ? "yesterday"
-          : periodRaw === "last_7_days" || periodRaw === "last 7 days"
+          : ["last_7_days", "last 7 days"].includes(periodRaw)
             ? "last_7_days"
-            : "today";
+            : ["last_30_days", "last 30 days"].includes(periodRaw)
+              ? "last_30_days"
+              : ["last_90_days", "last 90 days"].includes(periodRaw)
+                ? "last_90_days"
+                : "today";
 
-      const windows = resolveWindows(period);
+      const windows =
+        period === "custom"
+          ? resolveCustomWindows(data?.start_date, data?.end_date)
+          : resolveWindows(period);
 
       // Fetch once for full trend window; slice client-side ranges in memory.
       const [allTrendOrders, inventory, coupons, liveOps] = await Promise.all([
@@ -635,22 +740,38 @@ exports.getDashboardStats = functions
         windows.previousEnd
       );
 
-      // Last 7 days of trend for charts (ending yesterday or including today)
-      const sparkStart = addDays(startOfDayIST(new Date()), -6);
-      const spark = buildSparklines(allTrendOrders, sparkStart, 7);
+      const periodDays = Math.round(
+        (windows.periodEnd.getTime() - windows.periodStart.getTime()) /
+          86400000
+      );
+      const hasExtendedPeriod = ["last_30_days", "last_90_days"].includes(period);
+      const trendOrders =
+        period === "custom" || hasExtendedPeriod ? periodOrders : allTrendOrders;
+      const trendStart =
+        period === "custom" || hasExtendedPeriod
+          ? windows.periodStart
+          : addDays(startOfDayIST(new Date()), -6);
+      const trendDays =
+        period === "custom" || hasExtendedPeriod ? periodDays : 7;
+      const sparkStart =
+        period === "custom"
+          ? windows.periodStart
+          : addDays(startOfDayIST(new Date()), -6);
+      const sparkDays = period === "custom" ? periodDays : 7;
+      const spark = buildSparklines(trendOrders, sparkStart, sparkDays);
       const salesTrend = buildDailySeries(
-        allTrendOrders,
-        sparkStart,
-        7,
+        trendOrders,
+        trendStart,
+        trendDays,
         (o) => (o.isPaid ? o.total : 0)
       );
       const ordersTrend = buildDailySeries(
-        allTrendOrders,
-        sparkStart,
-        7,
+        trendOrders,
+        trendStart,
+        trendDays,
         () => 1
       );
-      const aovTrend = buildDailyAov(allTrendOrders, sparkStart, 7);
+      const aovTrend = buildDailyAov(trendOrders, trendStart, trendDays);
 
       const current = aggregatePeriod(periodOrders);
       const previous = aggregatePeriod(previousOrders);
@@ -749,6 +870,7 @@ exports.getDashboardStats = functions
 
       logger.info("Dashboard stats request completed", {
         period,
+        period_label: windows.label,
         duration_ms: Date.now() - startedAt,
         trend_order_count: allTrendOrders.length,
         period_order_count: periodOrders.length,
@@ -757,6 +879,7 @@ exports.getDashboardStats = functions
         active_coupon_count: coupons.active,
         active_order_count: liveOps.activeOrdersCount,
       });
+
       return response;
     } catch (error) {
       logger.error("Dashboard stats request failed", {
@@ -769,6 +892,9 @@ exports.getDashboardStats = functions
       throw error;
     }
   });
+
+exports.resolveCustomWindows = resolveCustomWindows;
+exports.resolveWindows = resolveWindows;
 
 // APP: CUSTOMER APP — exposes only ranked menu item names, not dashboard data.
 exports.getTopSellingProducts = functions

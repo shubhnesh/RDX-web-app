@@ -779,6 +779,12 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                               setState(() {
                                 _isPlacingOrder = true;
                               });
+                              if (kDebugMode) {
+                                debugPrint(
+                                  '[Checkout] Starting order submission '
+                                  '(payment method: ${paymentMethod.name}).',
+                                );
+                              }
 
                               try {
                                 final profile = ref
@@ -799,6 +805,11 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                                     )
                                     .toList();
 
+                                if (kDebugMode) {
+                                  debugPrint(
+                                    '[Checkout] Calling createUserOrder.',
+                                  );
+                                }
                                 final order = await ref
                                     .read(orderControllerProvider.notifier)
                                     .placeOrder(
@@ -819,9 +830,19 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                                       customerPhone: profile?.phone,
                                       rewardPointsToUse: rewardPointsToUse,
                                     );
+                                if (kDebugMode) {
+                                  debugPrint(
+                                    '[Checkout] Order creation succeeded.',
+                                  );
+                                }
 
                                 if (paymentMethod ==
                                     PaymentMethod.onlinePayment) {
+                                  if (kDebugMode) {
+                                    debugPrint(
+                                      '[Checkout] Starting Razorpay payment.',
+                                    );
+                                  }
                                   final paidOrder = await ref
                                       .read(razorpayPaymentServiceProvider)
                                       .payForOrder(
@@ -868,6 +889,12 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                                   }
                                 }
 
+                                if (kDebugMode) {
+                                  debugPrint(
+                                    '[Checkout] Order/payment flow completed.',
+                                  );
+                                }
+
                                 if (!context.mounted) return;
 
                                 setState(() {
@@ -875,7 +902,13 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                                 });
 
                                 context.go(AppRoutes.orderSuccess);
-                              } catch (e) {
+                              } catch (e, stackTrace) {
+                                if (kDebugMode) {
+                                  debugPrint(
+                                    '[Checkout] Order/payment flow failed: $e',
+                                  );
+                                  debugPrintStack(stackTrace: stackTrace);
+                                }
                                 if (!mounted) return;
 
                                 setState(() {

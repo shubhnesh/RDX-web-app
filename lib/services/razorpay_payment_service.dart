@@ -38,6 +38,30 @@ class RazorpayPaymentService {
   final FirebaseAuth _auth;
   bool _checkoutInProgress = false;
 
+  void _log(String message) {
+    if (kDebugMode) debugPrint('[RazorpayPayment] $message');
+  }
+
+  void _logFunctionsFailure(
+    String callableName,
+    FirebaseFunctionsException error,
+  ) {
+    _log(
+      '$callableName request failed '
+      '(code=${error.code}): ${error.message ?? 'no message'}',
+    );
+    final details = error.details;
+    if (details is Map && details['provider'] == 'razorpay') {
+      final status = details['status'];
+      final razorpayCode = details['code'];
+      _log(
+        'Razorpay API response: '
+        'HTTP ${status is int ? status : 'unknown'}, '
+        'code=${razorpayCode is String ? razorpayCode : 'unknown'}.',
+      );
+    }
+  }
+
   Future<OrderModel> payForOrder({
     required String orderId,
     String? customerName,
@@ -46,29 +70,35 @@ class RazorpayPaymentService {
     if (kIsWeb ||
         (defaultTargetPlatform != TargetPlatform.android &&
             defaultTargetPlatform != TargetPlatform.iOS)) {
+      _log('Checkout rejected on an unsupported platform.');
       throw UnsupportedError(
         'Razorpay checkout is available on Android and iOS. '
         'Choose Cash on Delivery instead.',
       );
     }
     if (_checkoutInProgress) {
+      _log('Checkout rejected because another payment is in progress.');
       throw StateError('A Razorpay checkout is already in progress.');
     }
 
     _checkoutInProgress = true;
     Razorpay? checkout;
     try {
+      _log('Requesting payment order from createRazorpayOrder.');
       final orderData = _asMap(
         await _callAuthenticated('createRazorpayOrder', {'order_id': orderId}),
         'createRazorpayOrder',
       );
 
       if (orderData['is_paid'] == true) {
-        return _requirePaidOnlineOrder(
+        _log('Server reports the order is already paid.');
+        final paidOrder = _requirePaidOnlineOrder(
           orderData['order'],
           orderId,
           'createRazorpayOrder order',
         );
+        _log('Existing payment status validated successfully.');
+        return paidOrder;
       }
 
       final keyId = orderData['key_id'];
@@ -81,14 +111,24 @@ class RazorpayPaymentService {
           amount is! num ||
           amount <= 0 ||
           orderData['currency'] != 'INR') {
+        _log(
+          'Payment order validation failed: '
+          'key ID present=${keyId is String && keyId.isNotEmpty}, '
+          'gateway order ID present='
+          '${razorpayOrderId is String && razorpayOrderId.isNotEmpty}, '
+          'valid amount=${amount is num && amount > 0}, '
+          'currency valid=${orderData['currency'] == 'INR'}.',
+        );
         throw StateError('Razorpay returned invalid checkout details.');
       }
+      _log('Payment order received and validated.');
 
       final completer = Completer<PaymentSuccessResponse>();
       checkout = Razorpay();
       checkout.on(
         Razorpay.EVENT_PAYMENT_SUCCESS,
         (PaymentSuccessResponse response) {
+          _log('Payment SDK reported success.');
           if (!completer.isCompleted) completer.complete(response);
         },
       );
@@ -96,13 +136,18 @@ class RazorpayPaymentService {
         Razorpay.EVENT_PAYMENT_ERROR,
         (PaymentFailureResponse response) {
           if (completer.isCompleted) return;
+          final message = response.message?.trim();
+          _log(
+            'Payment SDK reported failure (code=${response.code}): '
+            '${message == null || message.isEmpty ? 'no message' : message}',
+          );
           if (response.code == Razorpay.PAYMENT_CANCELLED) {
+            _log('Payment was cancelled by the user.');
             completer.completeError(
               const RazorpayPaymentCancelledException(),
             );
             return;
           }
-          final message = response.message?.trim();
           completer.completeError(
             StateError(
               message == null || message.isEmpty
@@ -113,6 +158,7 @@ class RazorpayPaymentService {
         },
       );
 
+      _log('Opening Razorpay checkout sheet.');
       checkout.open({
         'key': keyId,
         'amount': amount,
@@ -131,13 +177,20 @@ class RazorpayPaymentService {
       final payment = await completer.future;
       final paymentId = payment.paymentId;
       final signature = payment.signature;
+      _log('Validating payment response before server verification.');
       if (paymentId == null ||
           paymentId.isEmpty ||
           signature == null ||
           signature.isEmpty) {
+        _log(
+          'Payment response is incomplete: '
+          'payment ID present=${paymentId != null && paymentId.isNotEmpty}, '
+          'signature present=${signature != null && signature.isNotEmpty}.',
+        );
         throw StateError('Razorpay returned incomplete payment details.');
       }
 
+      _log('Verifying payment with verifyRazorpayPayment.');
       final verification = await _callAuthenticated(
         'verifyRazorpayPayment',
         {
@@ -147,12 +200,15 @@ class RazorpayPaymentService {
           'razorpay_signature': signature,
         },
       );
-      return _requirePaidOnlineOrder(
+      final paidOrder = _requirePaidOnlineOrder(
         verification,
         orderId,
         'verifyRazorpayPayment',
       );
+      _log('Server confirmed the payment successfully.');
+      return paidOrder;
     } finally {
+      _log('Cleaning up Razorpay checkout.');
       checkout?.clear();
       _checkoutInProgress = false;
     }
@@ -164,17 +220,30 @@ class RazorpayPaymentService {
   ) async {
     final user = await _refreshAuthToken();
     final callable = _functions.httpsCallable(callableName);
+    _log('$callableName request started.');
     try {
-      return (await callable.call(data)).data;
+      final response = await callable.call(data);
+      _log('$callableName request succeeded.');
+      return response.data;
     } on FirebaseFunctionsException catch (error) {
+      _logFunctionsFailure(callableName, error);
       if (error.code != 'unauthenticated') rethrow;
 
+      _log('Refreshing authentication and retrying $callableName.');
       await _refreshAuthToken(expectedUid: user.uid);
-      return (await callable.call(data)).data;
+      try {
+        final response = await callable.call(data);
+        _log('$callableName retry succeeded.');
+        return response.data;
+      } on FirebaseFunctionsException catch (retryError) {
+        _logFunctionsFailure('$callableName retry', retryError);
+        rethrow;
+      }
     }
   }
 
   Future<User> _refreshAuthToken({String? expectedUid}) async {
+    _log('Refreshing Firebase authentication token.');
     final user = _auth.currentUser;
     if (user == null) {
       throw StateError(
@@ -199,6 +268,7 @@ class RazorpayPaymentService {
         'Your sign-in session changed. Sign in again to complete payment.',
       );
     }
+    _log('Firebase authentication token refreshed.');
     return user;
   }
 
@@ -218,6 +288,11 @@ class RazorpayPaymentService {
     if (order.id != orderId ||
         !order.isPaid ||
         order.paymentMethod != PaymentMethod.online) {
+      _log(
+        '$operation response failed validation: '
+        'paid=${order.isPaid}, '
+        'online payment=${order.paymentMethod == PaymentMethod.online}.',
+      );
       throw StateError(
         'Razorpay could not confirm payment for this order. '
         'Check the order status before trying again.',

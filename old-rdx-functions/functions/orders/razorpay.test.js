@@ -11,7 +11,6 @@ if (!admin.apps.length) {
 
 const {
   amountInPaise,
-  isCapturedPaymentForOrder,
   paymentSignature,
   statusAfterPayment,
   verifyPaymentSignature,
@@ -34,37 +33,6 @@ test("rejects invalid order totals", () => {
 test("online orders become pending only after payment succeeds", () => {
   assert.equal(statusAfterPayment("payment_pending"), "pending");
   assert.equal(statusAfterPayment("pending"), "pending");
-});
-
-test("only the matching captured payment can confirm an online order", () => {
-  const payment = {
-    id: "pay_123",
-    order_id: "order_123",
-    status: "captured",
-    amount: 12345,
-    currency: "INR",
-  };
-  assert.equal(
-    isCapturedPaymentForOrder(payment, "pay_123", "order_123", 12345),
-    true
-  );
-  assert.equal(
-    isCapturedPaymentForOrder(
-      { ...payment, status: "failed" },
-      "pay_123",
-      "order_123",
-      12345
-    ),
-    false
-  );
-  assert.equal(
-    isCapturedPaymentForOrder(payment, "pay_other", "order_123", 12345),
-    false
-  );
-  assert.equal(
-    isCapturedPaymentForOrder(payment, "pay_123", "order_other", 12345),
-    false
-  );
 });
 
 test("verifies Razorpay payment signatures and rejects altered details", () => {

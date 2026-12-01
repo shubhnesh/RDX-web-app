@@ -10,6 +10,7 @@ const {
   buildOrderStatusNotificationCopy,
   isAdminInitiatedOrderStatusChange,
   isAdminInitiatedPaymentChange,
+  isLivePosPromotion,
 } = require("./notificationPolicy");
 const { ADMIN_TOPIC } = require("./notificationPolicy");
 const {
@@ -109,7 +110,9 @@ function registerPromotionCreatedEvent(collection, category, titleFor) {
     .firestore.document(`${collection}/{documentId}`)
     .onCreate(async (snapshot, context) => {
       const promotion = snapshot.data() || {};
-      if (!isPromotionActive(promotion)) return null;
+      if (!isPromotionActive(promotion) || isLivePosPromotion(promotion)) {
+        return null;
+      }
       const title = titleFor(promotion);
       return publishEvent(
         category,
@@ -152,9 +155,7 @@ exports.notifyAppOrderCreated = functions
     const order = snapshot.data() || {};
     if (
       String(order.order_source || "").toLowerCase() !== "app" ||
-      !String(order.customer_id || "").trim() ||
-      (String(order.payment_method || "").toLowerCase() === "online" &&
-        String(order.payment_status || "").toLowerCase() !== "paid")
+      !String(order.customer_id || "").trim()
     ) {
       return null;
     }
