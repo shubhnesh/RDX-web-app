@@ -133,7 +133,8 @@ void main() {
       );
     });
 
-    test('a single cart item does not meet a multi-item freebie threshold', () {
+    test('only qualifying item quantities count toward freebie eligibility',
+        () {
       const offer = OfferModel(
         id: 'freebie',
         title: 'Free side',
@@ -180,7 +181,7 @@ void main() {
           cart: twoDifferentItems,
           cartSubtotal: 70,
         ),
-        isTrue,
+        isFalse,
       );
       expect(
         OfferService.isFreebieEligible(
@@ -189,6 +190,13 @@ void main() {
           cartSubtotal: 40,
         ),
         isTrue,
+      );
+      expect(
+        OfferService.qualifyingItemQuantity(
+          offer: offer,
+          cart: twoDifferentItems,
+        ),
+        1,
       );
     });
 

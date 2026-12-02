@@ -1340,11 +1340,18 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         final hasValidRequirements =
             (offer.qualifyingItemId?.trim().isNotEmpty ?? false) &&
                 requiredQuantity > 0;
-        final cartItemQuantity = OfferService.cartItemQuantity(cart);
+        final qualifyingItemQuantity = OfferService.qualifyingItemQuantity(
+          offer: offer,
+          cart: cart,
+        );
         final missingQuantity =
-            !hasValidRequirements || cartItemQuantity >= requiredQuantity
+            !hasValidRequirements || qualifyingItemQuantity >= requiredQuantity
                 ? 0
-                : requiredQuantity - cartItemQuantity;
+                : requiredQuantity - qualifyingItemQuantity;
+        final qualifyingItemName = products
+            .where((product) => product.id == offer.qualifyingItemId?.trim())
+            .map((product) => product.name)
+            .firstOrNull;
         final minimumOrderValue =
             (offer.minOrderValue ?? 0) > 0 ? offer.minOrderValue! : 0.0;
         final missingOrderValue = cartSubtotal >= minimumOrderValue
@@ -1357,19 +1364,25 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         );
         final freeItemCount =
             offer.freeItemIds.isEmpty ? 1 : offer.freeItemIds.length;
+        final freeItemDescription = freeItemNames.isEmpty
+            ? 'your free ${freeItemCount == 1 ? 'item' : 'items'}'
+            : 'your free ${freeItemNames.join(', ')}';
         final missingRequirements = [
           if (!hasValidRequirements) 'check the freebie requirements',
           if (missingQuantity > 0)
             'add $missingQuantity more qualifying '
-                '${missingQuantity == 1 ? 'item' : 'items'}',
+                '${missingQuantity == 1 ? 'item' : 'items'}'
+                '${qualifyingItemName == null ? '' : ' ($qualifyingItemName)'}',
           if (missingOrderValue > 0)
-            'add ₹${missingOrderValue.toStringAsFixed(0)} more to your order',
+            '₹${missingOrderValue.toStringAsFixed(0)} more to reach the '
+                'minimum order value',
         ];
         final eligibilityMessage = isEligible
             ? "You're eligible! You'll get $freeItemCount free "
                 '${freeItemCount == 1 ? 'item' : 'items'}'
                 '${freeItemNames.isEmpty ? '.' : ': ${freeItemNames.join(', ')}.'}'
-            : '${missingRequirements.join(' and ')} to unlock this freebie.';
+            : 'To unlock $freeItemDescription, '
+                '${missingRequirements.join(' and ')}.';
 
         return Padding(
           padding: EdgeInsets.only(bottom: context.h(10)),
