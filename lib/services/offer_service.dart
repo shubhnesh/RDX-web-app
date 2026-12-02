@@ -173,6 +173,24 @@ class OfferService {
     return cart.fold(0, (total, item) => total + item.quantity);
   }
 
+  static bool isFreebieEligible({
+    required OfferModel offer,
+    required List<CartItemModel> cart,
+    required double cartSubtotal,
+  }) {
+    final qualifyingItemId = offer.qualifyingItemId?.trim();
+    final requiredQuantity = offer.qualifyingItemQuantity;
+    if (qualifyingItemId == null ||
+        qualifyingItemId.isEmpty ||
+        requiredQuantity < 1) {
+      return false;
+    }
+
+    final minimumOrderValue = offer.minOrderValue ?? 0;
+    return cartItemQuantity(cart) >= requiredQuantity &&
+        cartSubtotal >= minimumOrderValue;
+  }
+
   static OfferModel? nextOfferForCart(
     Iterable<OfferModel> offers,
     List<CartItemModel> cart, {

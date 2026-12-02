@@ -1350,9 +1350,11 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         final missingOrderValue = cartSubtotal >= minimumOrderValue
             ? 0.0
             : minimumOrderValue - cartSubtotal;
-        final isEligible = hasValidRequirements &&
-            missingQuantity == 0 &&
-            missingOrderValue == 0;
+        final isEligible = OfferService.isFreebieEligible(
+          offer: offer,
+          cart: cart,
+          cartSubtotal: cartSubtotal,
+        );
         final freeItemCount =
             offer.freeItemIds.isEmpty ? 1 : offer.freeItemIds.length;
         final missingRequirements = [

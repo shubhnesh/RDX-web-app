@@ -5,6 +5,19 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'coupon_model.dart';
 export 'coupon_model.dart';
 
+int _parseQualifyingItemQuantity(dynamic value) {
+  if (value == null) return 1;
+
+  final quantity = num.tryParse(value.toString().trim());
+  if (quantity == null ||
+      !quantity.isFinite ||
+      quantity < 1 ||
+      quantity != quantity.roundToDouble()) {
+    return 0;
+  }
+  return quantity.toInt();
+}
+
 enum OfferStatus { active, expired, inactive }
 
 class OfferModel {
@@ -253,12 +266,9 @@ class OfferModel {
           data['isFreebie'] == true,
       qualifyingItemId: data['qualifying_item_id']?.toString() ??
           data['qualifyingItemId']?.toString(),
-      qualifyingItemQuantity: (data['qualifying_item_quantity'] ??
-              data['qualifyingItemQuantity']) is num
-          ? ((data['qualifying_item_quantity'] ??
-                  data['qualifyingItemQuantity']) as num)
-              .toInt()
-          : 1,
+      qualifyingItemQuantity: _parseQualifyingItemQuantity(
+        data['qualifying_item_quantity'] ?? data['qualifyingItemQuantity'],
+      ),
       freeItemIds: data['free_item_ids'] is List
           ? (data['free_item_ids'] as List)
               .whereType<String>()

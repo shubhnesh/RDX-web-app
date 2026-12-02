@@ -134,7 +134,17 @@ void main() {
     });
 
     test('a single cart item does not meet a multi-item freebie threshold', () {
-      final cart = [
+      const offer = OfferModel(
+        id: 'freebie',
+        title: 'Free side',
+        discountType: DiscountType.flat,
+        discountValue: 0,
+        qualifyingItemId: 'samosa',
+        qualifyingItemQuantity: 2,
+        isFreebie: true,
+        freeItemIds: ['dessert'],
+      );
+      final oneItem = [
         CartItemModel(
           product: ProductModel(
             id: 'samosa',
@@ -144,8 +154,58 @@ void main() {
           ),
         ),
       ];
+      final twoDifferentItems = [
+        ...oneItem,
+        CartItemModel(
+          product: ProductModel(
+            id: 'veg-momo',
+            name: 'Veg momo',
+            description: '',
+            price: 50,
+          ),
+        ),
+      ];
 
-      expect(OfferService.cartItemQuantity(cart), 1);
+      expect(
+        OfferService.isFreebieEligible(
+          offer: offer,
+          cart: oneItem,
+          cartSubtotal: 20,
+        ),
+        isFalse,
+      );
+      expect(
+        OfferService.isFreebieEligible(
+          offer: offer,
+          cart: twoDifferentItems,
+          cartSubtotal: 70,
+        ),
+        isTrue,
+      );
+      expect(
+        OfferService.isFreebieEligible(
+          offer: offer,
+          cart: [oneItem.first.copyWith(quantity: 2)],
+          cartSubtotal: 40,
+        ),
+        isTrue,
+      );
+    });
+
+    test('parses a stored freebie quantity string instead of defaulting to 1',
+        () {
+      final offer = OfferModel.fromJson({
+        'id': 'freebie',
+        'title': 'Buy 2 Get 1',
+        'offer_type': 'freebie',
+        'discount_type': 'flat',
+        'discount_value': 0,
+        'qualifying_item_id': 'samosa',
+        'qualifying_item_quantity': '2',
+        'free_item_ids': ['dessert'],
+      });
+
+      expect(offer.qualifyingItemQuantity, 2);
     });
 
     test(
