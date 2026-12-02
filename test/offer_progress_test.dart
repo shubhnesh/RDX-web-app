@@ -105,17 +105,7 @@ void main() {
       );
     });
 
-    test('counts only qualifying products and includes their quantities', () {
-      const offer = OfferModel(
-        id: 'freebie',
-        title: 'Free side',
-        discountType: DiscountType.flat,
-        discountValue: 0,
-        qualifyingItemId: 'meal',
-        qualifyingItemQuantity: 3,
-        isFreebie: true,
-        freeItemIds: ['side'],
-      );
+    test('freebie eligibility counts quantities across all cart items', () {
       final cart = [
         CartItemModel(
           product: ProductModel(
@@ -138,9 +128,24 @@ void main() {
       ];
 
       expect(
-        OfferService.qualifyingItemCount(offer: offer, cart: cart),
-        2,
+        OfferService.cartItemQuantity(cart),
+        6,
       );
+    });
+
+    test('a single cart item does not meet a multi-item freebie threshold', () {
+      final cart = [
+        CartItemModel(
+          product: ProductModel(
+            id: 'samosa',
+            name: 'Samosa',
+            description: '',
+            price: 20,
+          ),
+        ),
+      ];
+
+      expect(OfferService.cartItemQuantity(cart), 1);
     });
 
     test(

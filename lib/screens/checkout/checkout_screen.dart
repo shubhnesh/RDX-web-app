@@ -1336,24 +1336,27 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
             })
             .whereType<String>()
             .toList();
-        final requiredQuantity =
-            offer.qualifyingItemQuantity > 0 ? offer.qualifyingItemQuantity : 1;
-        final qualifyingQuantity = OfferService.qualifyingItemCount(
-          offer: offer,
-          cart: cart,
-        );
-        final missingQuantity = qualifyingQuantity >= requiredQuantity
-            ? 0
-            : requiredQuantity - qualifyingQuantity;
+        final requiredQuantity = offer.qualifyingItemQuantity;
+        final hasValidRequirements =
+            (offer.qualifyingItemId?.trim().isNotEmpty ?? false) &&
+                requiredQuantity > 0;
+        final cartItemQuantity = OfferService.cartItemQuantity(cart);
+        final missingQuantity =
+            !hasValidRequirements || cartItemQuantity >= requiredQuantity
+                ? 0
+                : requiredQuantity - cartItemQuantity;
         final minimumOrderValue =
             (offer.minOrderValue ?? 0) > 0 ? offer.minOrderValue! : 0.0;
         final missingOrderValue = cartSubtotal >= minimumOrderValue
             ? 0.0
             : minimumOrderValue - cartSubtotal;
-        final isEligible = missingQuantity == 0 && missingOrderValue == 0;
+        final isEligible = hasValidRequirements &&
+            missingQuantity == 0 &&
+            missingOrderValue == 0;
         final freeItemCount =
             offer.freeItemIds.isEmpty ? 1 : offer.freeItemIds.length;
         final missingRequirements = [
+          if (!hasValidRequirements) 'check the freebie requirements',
           if (missingQuantity > 0)
             'add $missingQuantity more qualifying '
                 '${missingQuantity == 1 ? 'item' : 'items'}',
