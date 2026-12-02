@@ -133,7 +133,7 @@ void main() {
       );
     });
 
-    test('only qualifying item quantities count toward freebie eligibility',
+    test('freebie eligibility counts quantities across different cart items',
         () {
       const offer = OfferModel(
         id: 'freebie',
@@ -181,7 +181,7 @@ void main() {
           cart: twoDifferentItems,
           cartSubtotal: 70,
         ),
-        isFalse,
+        isTrue,
       );
       expect(
         OfferService.isFreebieEligible(
@@ -191,12 +191,24 @@ void main() {
         ),
         isTrue,
       );
+
+      const higherThresholdOffer = OfferModel(
+        id: 'freebie-3',
+        title: 'Free side',
+        discountType: DiscountType.flat,
+        discountValue: 0,
+        qualifyingItemId: 'samosa',
+        qualifyingItemQuantity: 3,
+        isFreebie: true,
+        freeItemIds: ['dessert'],
+      );
       expect(
-        OfferService.qualifyingItemQuantity(
-          offer: offer,
+        OfferService.isFreebieEligible(
+          offer: higherThresholdOffer,
           cart: twoDifferentItems,
+          cartSubtotal: 70,
         ),
-        1,
+        isFalse,
       );
     });
 
