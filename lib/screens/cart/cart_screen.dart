@@ -380,8 +380,6 @@ class _CartAddOnSection extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Divider(height: 1, color: AppColors.border),
-          SizedBox(height: context.h(20)),
           if (isCheckingProgress)
             _offerProgressStatus(context, isLoading: true)
           else if (hasProgressError)
@@ -409,6 +407,8 @@ class _CartAddOnSection extends ConsumerWidget {
             ),
           if (serverProgress != null || isCheckingProgress || hasProgressError)
             SizedBox(height: context.h(18)),
+          const Divider(height: 1, color: AppColors.border),
+          SizedBox(height: context.h(20)),
           if (recommendedProducts.isNotEmpty) ...[
             Text(
               'Recommended for you',
