@@ -14,7 +14,6 @@ import '../../providers/category_provider.dart';
 import '../../providers/cart_provider.dart';
 import '../../providers/offer_provider.dart';
 import '../../providers/product_provider.dart';
-import '../../services/offer_service.dart';
 import 'widgets/cart_add_on_sheet.dart';
 import 'widgets/cart_offer_progress_banner.dart';
 import 'served_with_products.dart';
@@ -313,13 +312,6 @@ class _CartAddOnSection extends ConsumerWidget {
     final hasProgressError =
         serverProgressAsync.hasError && !cachedProgress.isFresh;
     final offer = ref.watch(cartProgressOfferProvider);
-    final eligibleSubtotal = offer == null
-        ? 0.0
-        : OfferService.determineEligibleSubtotal(
-            offer: offer,
-            cart: cart,
-          );
-    final remaining = offer?.remainingForCart(eligibleSubtotal) ?? 0.0;
     final cartProductIds = cart.map((item) => item.product.id).toSet();
     final dipProducts = products
         .where(
@@ -337,7 +329,7 @@ class _CartAddOnSection extends ConsumerWidget {
             ? sortOrder
             : a.name.toLowerCase().compareTo(b.name.toLowerCase());
       });
-    final addOns = products.where((product) {
+    final recommendedProducts = products.where((product) {
       if (!product.isAvailable ||
           product.isDip ||
           product.isConfiguredExtra ||
@@ -346,40 +338,36 @@ class _CartAddOnSection extends ConsumerWidget {
           cartProductIds.contains(product.id)) {
         return false;
       }
-      if (offer == null) return true;
-
-      final withProduct = [
-        ...cart,
-        CartItemModel(product: product),
-      ];
-      return OfferService.determineEligibleSubtotal(
-            offer: offer,
-            cart: withProduct,
-          ) >
-          eligibleSubtotal;
+      return true;
     }).toList()
       ..sort((a, b) {
-        if (offer == null || remaining <= 0) {
-          final sortOrder = a.sortOrder.compareTo(b.sortOrder);
-          return sortOrder != 0
-              ? sortOrder
-              : a.name.toLowerCase().compareTo(b.name.toLowerCase());
-        }
-        return (a.displayPrice - remaining)
-            .abs()
-            .compareTo((b.displayPrice - remaining).abs());
+        final aIsPopular = a.tags.any((tag) {
+          final normalizedTag = tag.trim().toLowerCase();
+          return normalizedTag == 'bestseller' || normalizedTag == 'popular';
+        });
+        final bIsPopular = b.tags.any((tag) {
+          final normalizedTag = tag.trim().toLowerCase();
+          return normalizedTag == 'bestseller' || normalizedTag == 'popular';
+        });
+        if (aIsPopular != bIsPopular) return aIsPopular ? -1 : 1;
+
+        final sortOrder = a.sortOrder.compareTo(b.sortOrder);
+        return sortOrder != 0
+            ? sortOrder
+            : a.name.toLowerCase().compareTo(b.name.toLowerCase());
       });
 
     debugPrint(
       '[CartScreen] add-ons: products=${products.length}, '
-      'dips=${dipProducts.length}, available=${addOns.length}, '
+      'dips=${dipProducts.length}, '
+      'recommended=${recommendedProducts.length}, '
       'offer=${offer?.id ?? 'none'}, '
       'checking=$isCheckingProgress, error=$hasProgressError',
     );
 
     if (extraMatches.isEmpty &&
         dipProducts.isEmpty &&
-        addOns.isEmpty &&
+        recommendedProducts.isEmpty &&
         offer == null &&
         !isCheckingProgress &&
         !hasProgressError &&
@@ -394,6 +382,52 @@ class _CartAddOnSection extends ConsumerWidget {
         children: [
           const Divider(height: 1, color: AppColors.border),
           SizedBox(height: context.h(20)),
+          if (recommendedProducts.isNotEmpty) ...[
+            Text(
+              'Recommended for you',
+              style: AppTextStyles.bodyLargeSemi(context),
+            ),
+            SizedBox(height: context.h(12)),
+            SizedBox(
+              height: context.h(278),
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: recommendedProducts.take(8).length,
+                separatorBuilder: (_, __) => SizedBox(width: context.w(10)),
+                itemBuilder: (context, index) => _AddOnCard(
+                  product: recommendedProducts[index],
+                  onAdd: () => unawaited(
+                    _runCartMutation(
+                      context,
+                      'add recommended ${recommendedProducts[index].id}',
+                      () => ref
+                          .read(cartControllerProvider.notifier)
+                          .addProduct(recommendedProducts[index]),
+                    ),
+                  ),
+                  onAddSized: (size, quantity) => unawaited(
+                    _runCartMutation(
+                      context,
+                      'add recommended ${recommendedProducts[index].id} '
+                      'size=${size.name} quantity=$quantity',
+                      () =>
+                          ref.read(cartControllerProvider.notifier).addProduct(
+                                recommendedProducts[index],
+                                quantity: quantity,
+                                selectedSize: size.name,
+                              ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            if (serverProgress != null ||
+                isCheckingProgress ||
+                hasProgressError ||
+                dipProducts.isNotEmpty ||
+                extraMatches.isNotEmpty)
+              SizedBox(height: context.h(20)),
+          ],
           if (isCheckingProgress)
             _offerProgressStatus(context, isLoading: true)
           else if (hasProgressError)
@@ -464,8 +498,7 @@ class _CartAddOnSection extends ConsumerWidget {
                 },
               ),
             ),
-            if (extraMatches.isNotEmpty || addOns.isNotEmpty)
-              SizedBox(height: context.h(20)),
+            if (extraMatches.isNotEmpty) SizedBox(height: context.h(20)),
           ],
           if (extraMatches.isNotEmpty) ...[
             Text(
@@ -513,47 +546,6 @@ class _CartAddOnSection extends ConsumerWidget {
                     ),
                   );
                 },
-              ),
-            ),
-            if (addOns.isNotEmpty) SizedBox(height: context.h(20)),
-          ],
-          if (addOns.isNotEmpty) ...[
-            Text(
-              'Add more to your cart',
-              style: AppTextStyles.bodyLargeSemi(context),
-            ),
-            SizedBox(height: context.h(12)),
-            SizedBox(
-              height: context.h(278),
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: addOns.take(8).length,
-                separatorBuilder: (_, __) => SizedBox(width: context.w(10)),
-                itemBuilder: (context, index) => _AddOnCard(
-                  product: addOns[index],
-                  onAdd: () => unawaited(
-                    _runCartMutation(
-                      context,
-                      'add ${addOns[index].id}',
-                      () => ref
-                          .read(cartControllerProvider.notifier)
-                          .addProduct(addOns[index]),
-                    ),
-                  ),
-                  onAddSized: (size, quantity) => unawaited(
-                    _runCartMutation(
-                      context,
-                      'add ${addOns[index].id} size=${size.name} '
-                      'quantity=$quantity',
-                      () =>
-                          ref.read(cartControllerProvider.notifier).addProduct(
-                                addOns[index],
-                                quantity: quantity,
-                                selectedSize: size.name,
-                              ),
-                    ),
-                  ),
-                ),
               ),
             ),
           ],
