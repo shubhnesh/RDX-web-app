@@ -382,6 +382,33 @@ class _CartAddOnSection extends ConsumerWidget {
         children: [
           const Divider(height: 1, color: AppColors.border),
           SizedBox(height: context.h(20)),
+          if (isCheckingProgress)
+            _offerProgressStatus(context, isLoading: true)
+          else if (hasProgressError)
+            _offerProgressStatus(
+              context,
+              isLoading: false,
+              onRetry: () async {
+                await ref
+                    .read(cartOfferProgressServiceProvider)
+                    .invalidateProgress(cart);
+                if (context.mounted) {
+                  ref.invalidate(serverCartOfferProgressProvider);
+                }
+              },
+            )
+          else if (serverProgress case final progress?)
+            CartOfferProgressBanner(
+              serverProgress: progress,
+              isCompact: true,
+              disableTapWhenUnlocked: true,
+              onTap: () {
+                debugPrint('[CartScreen] Open offer add-on sheet.');
+                showCartAddOnSheet(context, ref);
+              },
+            ),
+          if (serverProgress != null || isCheckingProgress || hasProgressError)
+            SizedBox(height: context.h(18)),
           if (recommendedProducts.isNotEmpty) ...[
             Text(
               'Recommended for you',
@@ -421,40 +448,9 @@ class _CartAddOnSection extends ConsumerWidget {
                 ),
               ),
             ),
-            if (serverProgress != null ||
-                isCheckingProgress ||
-                hasProgressError ||
-                dipProducts.isNotEmpty ||
-                extraMatches.isNotEmpty)
+            if (dipProducts.isNotEmpty || extraMatches.isNotEmpty)
               SizedBox(height: context.h(20)),
           ],
-          if (isCheckingProgress)
-            _offerProgressStatus(context, isLoading: true)
-          else if (hasProgressError)
-            _offerProgressStatus(
-              context,
-              isLoading: false,
-              onRetry: () async {
-                await ref
-                    .read(cartOfferProgressServiceProvider)
-                    .invalidateProgress(cart);
-                if (context.mounted) {
-                  ref.invalidate(serverCartOfferProgressProvider);
-                }
-              },
-            )
-          else if (serverProgress case final progress?)
-            CartOfferProgressBanner(
-              serverProgress: progress,
-              isCompact: true,
-              disableTapWhenUnlocked: true,
-              onTap: () {
-                debugPrint('[CartScreen] Open offer add-on sheet.');
-                showCartAddOnSheet(context, ref);
-              },
-            ),
-          if (serverProgress != null || isCheckingProgress || hasProgressError)
-            SizedBox(height: context.h(18)),
           if (dipProducts.isNotEmpty) ...[
             Text(
               'Dips',
