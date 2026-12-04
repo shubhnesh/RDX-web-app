@@ -53,4 +53,29 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets('does not expose backend permission errors to the user',
+      (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          customerNotificationsProvider.overrideWith(
+            (ref) => Stream<List<CustomerNotification>>.error(
+              Exception('cloud_firestore/permission-denied'),
+            ),
+          ),
+        ],
+        child: const MaterialApp(home: NotificationsScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Could not load notifications'), findsOneWidget);
+    expect(
+      find.text('We could not load notifications right now. Please try again.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('permission-denied'), findsNothing);
+    expect(find.text('Try again'), findsOneWidget);
+  });
 }

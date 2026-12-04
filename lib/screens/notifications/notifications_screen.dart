@@ -43,8 +43,7 @@ class NotificationsScreen extends ConsumerWidget {
         loading: () => const Center(
           child: CircularProgressIndicator(color: AppColors.primaryRed),
         ),
-        error: (error, stackTrace) => _LoadError(
-          error: error,
+        error: (_, __) => _LoadError(
           onRetry: () => ref.invalidate(customerNotificationsProvider),
         ),
         data: (notifications) => notifications.isEmpty
@@ -169,9 +168,8 @@ class _EmptyNotifications extends StatelessWidget {
 }
 
 class _LoadError extends StatelessWidget {
-  const _LoadError({required this.error, required this.onRetry});
+  const _LoadError({required this.onRetry});
 
-  final Object error;
   final VoidCallback onRetry;
 
   @override
@@ -195,7 +193,7 @@ class _LoadError extends StatelessWidget {
             ),
             SizedBox(height: context.h(8)),
             Text(
-              error.toString(),
+              'We could not load notifications right now. Please try again.',
               style: AppTextStyles.bodySmall(context),
               textAlign: TextAlign.center,
             ),
