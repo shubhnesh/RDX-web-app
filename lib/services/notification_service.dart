@@ -5,6 +5,8 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
+import '../core/router/app_router.dart';
+
 const _customerTopic = 'all_customers';
 const _notificationChannel = AndroidNotificationChannel(
   'rdx_notifications',
@@ -15,6 +17,10 @@ const _notificationChannel = AndroidNotificationChannel(
 
 final FlutterLocalNotificationsPlugin _localNotifications =
     FlutterLocalNotificationsPlugin();
+
+void _openNotificationsScreen() {
+  appRouter.go(AppRoutes.notifications);
+}
 
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
@@ -32,8 +38,7 @@ Future<void> _initializeLocalNotifications() async {
       iOS: DarwinInitializationSettings(),
     ),
     onDidReceiveNotificationResponse: (response) {
-      debugPrint(
-          '[Notifications] Opened local notification: ${response.payload}');
+      _openNotificationsScreen();
     },
   );
   await _localNotifications
@@ -85,6 +90,11 @@ class NotificationService {
 
     try {
       await _initializeLocalNotifications();
+      final launchDetails =
+          await _localNotifications.getNotificationAppLaunchDetails();
+      if (launchDetails?.didNotificationLaunchApp ?? false) {
+        _openNotificationsScreen();
+      }
     } catch (error, stackTrace) {
       debugPrint(
           '[Notifications] Could not initialize local notifications: $error');
@@ -189,5 +199,6 @@ class NotificationService {
       '[Notifications] Opened notification: '
       '${message.data['notification_id'] ?? message.messageId ?? 'unknown'}',
     );
+    _openNotificationsScreen();
   }
 }

@@ -180,6 +180,10 @@ service cloud.firestore {
               resource.data.source == 'admin' &&
               resource.data.audience == 'allApp' &&
               resource.data.category == 'broadcast' &&
+              resource.data.delivery_status == 'sent') ||
+          (isSignedIn() &&
+              resource.data.source == 'automatic' &&
+              resource.data.audience == 'allApp' &&
               resource.data.delivery_status == 'sent');
       allow write: if isAdmin();
     }
