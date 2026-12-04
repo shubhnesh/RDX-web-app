@@ -8,6 +8,7 @@ import '../../core/utils/responsive.dart';
 import '../../core/router/app_router.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/profile_provider.dart';
+import '../main/main_bottom_nav.dart';
 import '../../widgets/app_back_button.dart';
 import '../../widgets/confirmation_dialog.dart';
 import '../../widgets/custom_button.dart';
@@ -33,7 +34,7 @@ class SettingScreen extends ConsumerWidget {
         leading: Padding(
           padding: EdgeInsets.only(left: gutter),
           child: AppBackButton(
-            onTap: () => context.pop(),
+            onTap: () => context.go(AppRoutes.home),
           ),
         ),
         title: Text('Settings', style: AppTextStyles.h3(context)),
@@ -55,7 +56,7 @@ class SettingScreen extends ConsumerWidget {
           : ListView(
               padding: context.defaultScreenPadding(
                 top: context.h(12),
-                bottom: context.h(24),
+                bottom: MainBottomNav.contentClearance(context),
               ),
               children: [
                 // Profile header card

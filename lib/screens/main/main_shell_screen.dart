@@ -155,7 +155,6 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen>
     final currentPath =
         _routerDelegate?.currentConfiguration.uri.path ?? widget.currentPath;
     final supportsFloatingCart = AppRoutes.supportsFloatingCart(currentPath);
-    final isSettingsScreen = currentPath == AppRoutes.profile;
     final isBottomSheetOpen = ref.watch(activeBottomSheetCountProvider) > 0;
     final showCart = supportsFloatingCart &&
         !isBottomSheetOpen &&
@@ -165,21 +164,17 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen>
       backgroundColor: AppColors.background,
       extendBody: true,
       body: widget.navigationShell,
-      bottomNavigationBar: isSettingsScreen
-          ? null
-          : Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (showCart) const FloatingCart(),
-                MainBottomNav(
-                  selectedIndex: widget.navigationShell.currentIndex == 4
-                      ? -1
-                      : widget.navigationShell.currentIndex,
-                  onTap: (index) => _onTabSelected(context, index),
-                ),
-              ],
-            ),
+      bottomNavigationBar: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (showCart) const FloatingCart(),
+          MainBottomNav(
+            selectedIndex: widget.navigationShell.currentIndex,
+            onTap: (index) => _onTabSelected(context, index),
+          ),
+        ],
+      ),
     );
   }
 }

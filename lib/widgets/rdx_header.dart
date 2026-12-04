@@ -10,20 +10,16 @@ import '../models/reward_models.dart';
 class RdxHeader extends StatelessWidget {
   final AddressModel? address;
   final AsyncValue<RewardWallet> rewardWallet;
-  final String? fullName;
   final VoidCallback onAddressTap;
   final VoidCallback onRewardsTap;
-  final VoidCallback onAccountTap;
   final bool transparent;
 
   const RdxHeader({
     super.key,
     required this.address,
     required this.rewardWallet,
-    this.fullName,
     required this.onAddressTap,
     required this.onRewardsTap,
-    required this.onAccountTap,
     this.transparent = false,
   });
 
@@ -32,47 +28,6 @@ class RdxHeader extends StatelessWidget {
     return trimmedName == null || trimmedName.isEmpty
         ? null
         : String.fromCharCode(trimmedName.runes.first).toUpperCase();
-  }
-
-  static Widget accountButton({
-    required BuildContext context,
-    required VoidCallback onPressed,
-    String? fullName,
-  }) {
-    final initial = accountInitial(fullName);
-
-    return IconButton(
-      onPressed: onPressed,
-      tooltip: 'Open account',
-      padding: EdgeInsets.zero,
-      constraints: BoxConstraints(
-        minWidth: context.w(56),
-        minHeight: context.h(56),
-      ),
-      icon: SizedBox(
-        height: context.h(56),
-        width: context.w(56),
-        child: DecoratedBox(
-          decoration: const BoxDecoration(
-            shape: BoxShape.circle,
-            color: AppColors.surfaceLight,
-          ),
-          child: Center(
-            child: initial == null
-                ? Icon(
-                    Icons.person,
-                    color: AppColors.textPrimary,
-                    size: context.h(28),
-                  )
-                : Text(
-                    initial,
-                    style: AppTextStyles.bodyLargeSemi(context)
-                        .copyWith(color: AppColors.textPrimary),
-                  ),
-          ),
-        ),
-      ),
-    );
   }
 
   Widget _addressButton(BuildContext context) {
@@ -142,70 +97,70 @@ class RdxHeader extends StatelessWidget {
     );
   }
 
-Widget _rewardPointsButton(BuildContext context) {
-  final statusLabel = rewardWallet.when(
-    data: (wallet) => '${wallet.balance} reward points',
-    loading: () => 'Loading reward points',
-    error: (_, __) => 'Reward points unavailable. Open rewards to retry.',
-  );
+  Widget _rewardPointsButton(BuildContext context) {
+    final statusLabel = rewardWallet.when(
+      data: (wallet) => '${wallet.balance} reward points',
+      loading: () => 'Loading reward points',
+      error: (_, __) => 'Reward points unavailable. Open rewards to retry.',
+    );
 
-  return Semantics(
-    button: true,
-    label: statusLabel,
-    child: Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onRewardsTap,
-        borderRadius: BorderRadius.circular(context.w(15)),
-        child: SizedBox(
-          width: context.w(100),
-          height: context.h(32),
-          child: Container(
-            key: const ValueKey('reward-points-pill'),
-            padding: EdgeInsets.symmetric(
-              horizontal: context.w(2),
-            ),
-            decoration: BoxDecoration(
-              color: AppColors.border,
-              borderRadius: BorderRadius.circular(context.w(20)),
-              border: Border.all(color: AppColors.border),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(
-                  Icons.stars_rounded,
-                  color: AppColors.primaryRed,
-                  size: context.w(20),
-                ),
-                SizedBox(width: context.w(4)),
-                rewardWallet.when(
-                  data: (wallet) => Text(
-                    wallet.balance.toString(),
-                    style: AppTextStyles.bodySmallSemi(context).copyWith(
+    return Semantics(
+      button: true,
+      label: statusLabel,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onRewardsTap,
+          borderRadius: BorderRadius.circular(context.w(15)),
+          child: SizedBox(
+            width: context.w(100),
+            height: context.h(32),
+            child: Container(
+              key: const ValueKey('reward-points-pill'),
+              padding: EdgeInsets.symmetric(
+                horizontal: context.w(2),
+              ),
+              decoration: BoxDecoration(
+                color: AppColors.border,
+                borderRadius: BorderRadius.circular(context.w(20)),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    Icons.stars_rounded,
+                    color: AppColors.primaryRed,
+                    size: context.w(20),
+                  ),
+                  SizedBox(width: context.w(4)),
+                  rewardWallet.when(
+                    data: (wallet) => Text(
+                      wallet.balance.toString(),
+                      style: AppTextStyles.bodySmallSemi(context).copyWith(
+                        color: AppColors.textPrimary,
+                        height: 1.1,
+                      ),
+                    ),
+                    loading: () => SizedBox(
+                      width: context.w(12),
+                      height: context.w(12),
+                      child: const CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                    error: (_, __) => Icon(
+                      Icons.refresh_rounded,
                       color: AppColors.textPrimary,
-                      height: 1.1,
+                      size: context.w(14),
                     ),
                   ),
-                  loading: () => SizedBox(
-                    width: context.w(12),
-                    height: context.w(12),
-                    child: const CircularProgressIndicator(strokeWidth: 2),
-                  ),
-                  error: (_, __) => Icon(
-                    Icons.refresh_rounded,
-                    color: AppColors.textPrimary,
-                    size: context.w(14),
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
       ),
-    ),
-  );
-}
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -223,12 +178,6 @@ Widget _rewardPointsButton(BuildContext context) {
           _addressButton(context),
           SizedBox(width: context.w(8)),
           _rewardPointsButton(context),
-          SizedBox(width: context.w(8)),
-          accountButton(
-            context: context,
-            onPressed: onAccountTap,
-            fullName: fullName,
-          ),
         ],
       ),
     );

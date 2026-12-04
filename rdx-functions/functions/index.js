@@ -60,6 +60,7 @@ exports.getCartOfferProgress = getCartOfferProgress;
 exports.manageUserAddress = manageUserAddress;
 exports.filterMenuItems = filterMenuItems;
 exports.createStaffOrder = createStaffOrder;
+exports.createStaffRazorpayDraft = createStaffOrder;
 exports.validateCoupon = validateCoupon;
 exports.getRewardWallet = getRewardWallet;
 exports.processOrderRewards = processOrderRewards;
@@ -86,6 +87,12 @@ exports.getTopSellingProducts = getTopSellingProducts;
 exports.settleOrder = settleOrder;
 exports.createRazorpayOrder = razorpayPayments.createRazorpayOrder;
 exports.verifyRazorpayPayment = razorpayPayments.verifyRazorpayPayment;
+exports.createStaffRazorpayOrderForExisting =
+  razorpayPayments.createStaffRazorpayOrderForExisting;
+exports.verifyStaffRazorpayPaymentForExisting =
+  razorpayPayments.verifyStaffRazorpayPaymentForExisting;
+exports.verifyStaffRazorpayPayment =
+  razorpayPayments.verifyStaffRazorpayPayment;
 exports.razorpayWebhook = razorpayPayments.razorpayWebhook;
 exports.updateStaffOrder = updateStaffOrder;
 exports.updateOrderStatus = updateOrderStatus;

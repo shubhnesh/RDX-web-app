@@ -1,16 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rdx_app/core/theme/app_colors.dart';
 import 'package:rdx_app/models/address_model.dart';
 import 'package:rdx_app/models/reward_models.dart';
 import 'package:rdx_app/widgets/rdx_header.dart';
 
 void main() {
-  testWidgets('shows shared address, rewards, and account controls',
+  testWidgets('shows shared address and rewards without account shortcut',
       (tester) async {
     var addressTapped = false;
     var rewardsTapped = false;
-    var accountTapped = false;
 
     await tester.pumpWidget(
       MaterialApp(
@@ -33,10 +33,8 @@ void main() {
                 pointsToRupee: 1,
               ),
             ),
-            fullName: 'Alex',
             onAddressTap: () => addressTapped = true,
             onRewardsTap: () => rewardsTapped = true,
-            onAccountTap: () => accountTapped = true,
           ),
         ),
       ),
@@ -51,26 +49,20 @@ void main() {
     final pointsPill = tester.widget<Container>(pointsButton);
     final pointsIconRect = tester.getRect(find.byIcon(Icons.stars_rounded));
     final pointsTextRect = tester.getRect(find.text('42'));
-    final profileButtonRect = tester.getRect(find.byTooltip('Open account'));
     expect(pointsButtonRect.width, greaterThan(60));
     expect(pointsButtonRect.height, lessThan(30));
     expect(
       (pointsPill.decoration as BoxDecoration).color,
-      Colors.transparent,
-    );
-    expect(
-      profileButtonRect.height,
-      greaterThan(pointsButtonRect.height * 1.5),
+      AppColors.border,
     );
     expect(pointsIconRect.center.dx, lessThan(pointsButtonRect.center.dx));
-    expect(pointsTextRect.center.dx, closeTo(pointsButtonRect.center.dx, 0.5));
+    expect(pointsIconRect.center.dx, lessThan(pointsTextRect.center.dx));
+    expect(find.byTooltip('Open account'), findsNothing);
 
     await tester.tap(find.text('Deliver to Home'));
     await tester.tap(find.text('42'));
-    await tester.tap(find.byTooltip('Open account'));
 
     expect(addressTapped, isTrue);
     expect(rewardsTapped, isTrue);
-    expect(accountTapped, isTrue);
   });
 }

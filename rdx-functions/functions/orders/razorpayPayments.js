@@ -5,6 +5,8 @@ const admin = require("firebase-admin");
 const functions = require("firebase-functions/v1");
 const { defineSecret } = require("firebase-functions/params");
 const { HttpsError } = functions.https;
+const { requireRestaurantUser } = require("../auth/roles");
+const { generateOrderId } = require("./orderId");
 
 const razorpayKeyId = defineSecret("RAZORPAY_KEY_ID");
 const razorpayKeySecret = defineSecret("RAZORPAY_KEY_SECRET");
@@ -148,6 +150,186 @@ async function razorpayRequest(path, { keyId, keySecret, method = "GET", body })
     );
   }
   return result;
+}
+
+async function createStaffGatewayOrder({ paymentDraftId, total }) {
+  const amount = amountToPaise(total);
+  if (amount < 100) {
+    throw new HttpsError(
+      "failed-precondition",
+      "The order total is below the minimum Razorpay payment amount."
+    );
+  }
+
+  const { keyId, keySecret } = getCredentials();
+  const receipt = crypto
+    .createHash("sha256")
+    .update(paymentDraftId)
+    .digest("hex")
+    .slice(0, 40);
+  const gatewayOrder = await razorpayRequest("orders", {
+    keyId,
+    keySecret,
+    method: "POST",
+    body: {
+      amount,
+      currency: "INR",
+      receipt,
+      notes: { staff_payment_draft_id: paymentDraftId },
+    },
+  });
+  if (
+    typeof gatewayOrder.id !== "string" ||
+    gatewayOrder.amount !== amount ||
+    gatewayOrder.currency !== "INR"
+  ) {
+    throw new HttpsError(
+      "unavailable",
+      "Razorpay returned an invalid payment order."
+    );
+  }
+  return {
+    key_id: keyId,
+    razorpay_order_id: gatewayOrder.id,
+    amount,
+    currency: "INR",
+  };
+}
+
+async function createExistingStaffGatewayOrder({ orderId, total }) {
+  const amount = amountToPaise(total);
+  if (amount < 100) {
+    throw new HttpsError(
+      "failed-precondition",
+      "The order total is below the minimum Razorpay payment amount."
+    );
+  }
+
+  const { keyId, keySecret } = getCredentials();
+  const receipt = crypto
+    .createHash("sha256")
+    .update(orderId)
+    .digest("hex")
+    .slice(0, 40);
+  const gatewayOrder = await razorpayRequest("orders", {
+    keyId,
+    keySecret,
+    method: "POST",
+    body: {
+      amount,
+      currency: "INR",
+      receipt,
+      notes: { firebase_order_id: orderId, payment_source: "admin" },
+    },
+  });
+  if (
+    typeof gatewayOrder.id !== "string" ||
+    gatewayOrder.amount !== amount ||
+    gatewayOrder.currency !== "INR"
+  ) {
+    throw new HttpsError(
+      "unavailable",
+      "Razorpay returned an invalid payment order."
+    );
+  }
+  return {
+    key_id: keyId,
+    razorpay_order_id: gatewayOrder.id,
+    amount,
+    currency: "INR",
+  };
+}
+
+async function completeStaffPaymentDraft({
+  draftRef,
+  uid,
+  razorpayOrderId,
+  razorpayPaymentId,
+}) {
+  const initialDraft = await draftRef.get();
+  if (
+    !initialDraft.exists ||
+    (uid && initialDraft.get("created_by") !== uid)
+  ) {
+    throw new HttpsError("not-found", "Payment draft not found.");
+  }
+  const promotionRefs = (initialDraft.get("promotion_refs") || [])
+    .filter(
+      ({ collection, id }) =>
+        ["coupons", "offers"].includes(collection) &&
+        typeof id === "string" &&
+        id.length > 0 &&
+        !id.includes("/")
+    )
+    .map(({ collection, id }) => db.collection(collection).doc(id));
+  const orderId = generateOrderId();
+  const orderRef = db.collection("orders").doc(orderId);
+
+  const completedOrderId = await db.runTransaction(async (transaction) => {
+    const latest = await transaction.get(draftRef);
+    if (
+      !latest.exists ||
+      (uid && latest.get("created_by") !== uid)
+    ) {
+      throw new HttpsError("not-found", "Payment draft not found.");
+    }
+    if (latest.get("status") === "paid") {
+      if (latest.get("razorpay_payment_id") !== razorpayPaymentId) {
+        throw new HttpsError(
+          "failed-precondition",
+          "A different payment has already been applied to this draft."
+        );
+      }
+      return latest.get("order_id");
+    }
+    if (
+      latest.get("status") !== "pending" ||
+      latest.get("razorpay_order_id") !== razorpayOrderId ||
+      !latest.get("order_data")
+    ) {
+      throw new HttpsError(
+        "failed-precondition",
+        "This payment draft is no longer payable."
+      );
+    }
+
+    const promotions = await Promise.all(
+      promotionRefs.map((ref) => transaction.get(ref))
+    );
+    const now = admin.firestore.FieldValue.serverTimestamp();
+    const orderData = {
+      ...latest.get("order_data"),
+      payment_method: "online",
+      payment_status: "paid",
+      payment_provider: "razorpay",
+      razorpay_order_id: razorpayOrderId,
+      razorpay_payment_id: razorpayPaymentId,
+      paid_at: now,
+      created_at: now,
+      updated_at: now,
+    };
+    transaction.create(orderRef, orderData);
+    promotions.forEach((snapshot, index) => {
+      if (!snapshot.exists) return;
+      const usageCount =
+        Number(snapshot.get("usage_count") ?? snapshot.get("usageCount") ?? 0) ||
+        0;
+      transaction.update(promotionRefs[index], {
+        usage_count: usageCount + 1,
+        updated_at: now,
+      });
+    });
+    transaction.update(draftRef, {
+      status: "paid",
+      order_id: orderId,
+      razorpay_payment_id: razorpayPaymentId,
+      paid_at: now,
+      updated_at: now,
+    });
+    return orderId;
+  });
+
+  return completedOrderId;
 }
 
 function toOrderResponse(orderId, order) {
@@ -463,6 +645,369 @@ exports.verifyRazorpayPayment = onRazorpayCall(async (request) => {
     });
 });
 
+exports.createStaffRazorpayOrderForExisting = functions
+  .region("us-central1")
+  .runWith({
+    timeoutSeconds: 30,
+    secrets: [razorpayKeyId, razorpayKeySecret],
+  })
+  .https.onCall(async (data, context) => {
+    requireRestaurantUser(context);
+    const orderId = validateOrderId(data && data.order_id);
+    const orderRef = db.collection("orders").doc(orderId);
+    const snapshot = await orderRef.get();
+    if (!snapshot.exists) {
+      throw new HttpsError("not-found", "Order not found.");
+    }
+
+    const order = snapshot.data() || {};
+    if (String(order.status || "").toLowerCase() === "cancelled") {
+      throw new HttpsError("failed-precondition", "This order was cancelled.");
+    }
+    if (String(order.payment_status || "").toLowerCase() === "paid") {
+      return {
+        is_paid: true,
+        order: toOrderResponse(orderId, order),
+      };
+    }
+
+    const amount = amountToPaise(order.total);
+    if (amount === 0) {
+      await db.runTransaction(async (transaction) => {
+        const latest = await transaction.get(orderRef);
+        if (
+          !latest.exists ||
+          latest.get("payment_status") === "paid" ||
+          String(latest.get("status") || "").toLowerCase() === "cancelled" ||
+          amountToPaise(latest.get("total")) !== 0
+        ) {
+          throw new HttpsError(
+            "failed-precondition",
+            "This order can no longer be paid."
+          );
+        }
+        transaction.update(orderRef, {
+          payment_status: "paid",
+          payment_method: "online",
+          payment_provider: "zero_total",
+          paid_at: admin.firestore.FieldValue.serverTimestamp(),
+          updated_at: admin.firestore.FieldValue.serverTimestamp(),
+        });
+      });
+      const paidOrder = await orderRef.get();
+      return {
+        is_paid: true,
+        order: toOrderResponse(orderId, paidOrder.data() || {}),
+      };
+    }
+    if (amount < 100) {
+      throw new HttpsError(
+        "failed-precondition",
+        "The order total is below the minimum Razorpay payment amount."
+      );
+    }
+
+    const hasCurrentGatewayOrder =
+      typeof order.razorpay_order_id === "string" &&
+      order.razorpay_order_id.length > 0 &&
+      order.razorpay_order_amount === amount;
+    const gatewayOrder = hasCurrentGatewayOrder
+      ? {
+          key_id: getCredentials().keyId,
+          razorpay_order_id: order.razorpay_order_id,
+          amount,
+          currency: "INR",
+        }
+      : await createExistingStaffGatewayOrder({ orderId, total: order.total });
+
+    const savedOrderId = await db.runTransaction(async (transaction) => {
+      const latest = await transaction.get(orderRef);
+      if (
+        !latest.exists ||
+        latest.get("payment_status") === "paid" ||
+        String(latest.get("status") || "").toLowerCase() === "cancelled" ||
+        amountToPaise(latest.get("total")) !== amount
+      ) {
+        throw new HttpsError(
+          "failed-precondition",
+          "This order can no longer be paid."
+        );
+      }
+
+      if (
+        latest.get("razorpay_order_id") &&
+        latest.get("razorpay_order_amount") === amount
+      ) {
+        return latest.get("razorpay_order_id");
+      }
+      transaction.update(orderRef, {
+        payment_method: "online",
+        payment_provider: "razorpay",
+        razorpay_order_id: gatewayOrder.razorpay_order_id,
+        razorpay_order_amount: amount,
+        updated_at: admin.firestore.FieldValue.serverTimestamp(),
+      });
+      return gatewayOrder.razorpay_order_id;
+    });
+
+    return {
+      is_paid: false,
+      key_id: gatewayOrder.key_id,
+      razorpay_order_id: savedOrderId,
+      amount,
+      currency: "INR",
+    };
+  });
+
+exports.verifyStaffRazorpayPaymentForExisting = functions
+  .region("us-central1")
+  .runWith({
+    timeoutSeconds: 30,
+    secrets: [razorpayKeyId, razorpayKeySecret],
+  })
+  .https.onCall(async (data, context) => {
+    requireRestaurantUser(context);
+    const orderId = validateOrderId(data && data.order_id);
+    const razorpayOrderId =
+      typeof data?.razorpay_order_id === "string"
+        ? data.razorpay_order_id.trim()
+        : "";
+    const razorpayPaymentId =
+      typeof data?.razorpay_payment_id === "string"
+        ? data.razorpay_payment_id.trim()
+        : "";
+    const signature =
+      typeof data?.razorpay_signature === "string"
+        ? data.razorpay_signature.trim()
+        : "";
+    if (
+      !/^order_[A-Za-z0-9]+$/.test(razorpayOrderId) ||
+      !/^pay_[A-Za-z0-9]+$/.test(razorpayPaymentId)
+    ) {
+      throw new HttpsError("invalid-argument", "Invalid Razorpay payment data.");
+    }
+
+    const orderRef = db.collection("orders").doc(orderId);
+    const orderSnapshot = await orderRef.get();
+    if (!orderSnapshot.exists) {
+      throw new HttpsError("not-found", "Order not found.");
+    }
+    const order = orderSnapshot.data() || {};
+    if (String(order.status || "").toLowerCase() === "cancelled") {
+      throw new HttpsError("failed-precondition", "This order was cancelled.");
+    }
+    if (
+      String(order.payment_method || "").toLowerCase() !== "online" ||
+      order.razorpay_order_id !== razorpayOrderId
+    ) {
+      throw new HttpsError(
+        "permission-denied",
+        "The payment does not belong to this order."
+      );
+    }
+    const { keyId, keySecret } = getCredentials();
+    if (
+      !hasValidPaymentSignature(
+        razorpayOrderId,
+        razorpayPaymentId,
+        signature,
+        keySecret
+      )
+    ) {
+      throw new HttpsError(
+        "permission-denied",
+        "Razorpay could not verify this payment."
+      );
+    }
+
+    const expectedAmount = amountToPaise(order.total);
+    let payment = await razorpayRequest(
+      `payments/${encodeURIComponent(razorpayPaymentId)}`,
+      { keyId, keySecret }
+    );
+    if (
+      payment.order_id !== razorpayOrderId ||
+      payment.amount !== expectedAmount ||
+      payment.currency !== "INR"
+    ) {
+      throw new HttpsError(
+        "failed-precondition",
+        "The Razorpay payment does not match this order."
+      );
+    }
+    if (payment.status === "authorized") {
+      payment = await razorpayRequest(
+        `payments/${encodeURIComponent(razorpayPaymentId)}/capture`,
+        {
+          keyId,
+          keySecret,
+          method: "POST",
+          body: { amount: expectedAmount, currency: "INR" },
+        }
+      );
+    }
+    if (
+      payment.status !== "captured" ||
+      payment.order_id !== razorpayOrderId ||
+      payment.amount !== expectedAmount ||
+      payment.currency !== "INR"
+    ) {
+      throw new HttpsError(
+        "failed-precondition",
+        "Razorpay has not captured the full payment for this order."
+      );
+    }
+
+    return markOrderPaid({
+      orderRef,
+      orderId,
+      razorpayOrderId,
+      razorpayPaymentId,
+      expectedAmount,
+    });
+  });
+
+exports.verifyStaffRazorpayPayment = functions
+  .region("us-central1")
+  .runWith({
+    timeoutSeconds: 30,
+    secrets: [razorpayKeyId, razorpayKeySecret],
+  })
+  .https.onCall(async (data, context) => {
+    const { uid } = requireRestaurantUser(context);
+    const paymentDraftId = validateOrderId(
+      data && data.payment_draft_id
+    );
+    const razorpayOrderId =
+      typeof data?.razorpay_order_id === "string"
+        ? data.razorpay_order_id.trim()
+        : "";
+    const razorpayPaymentId =
+      typeof data?.razorpay_payment_id === "string"
+        ? data.razorpay_payment_id.trim()
+        : "";
+    const signature =
+      typeof data?.razorpay_signature === "string"
+        ? data.razorpay_signature.trim()
+        : "";
+
+    if (
+      !/^order_[A-Za-z0-9]+$/.test(razorpayOrderId) ||
+      !/^pay_[A-Za-z0-9]+$/.test(razorpayPaymentId)
+    ) {
+      throw new HttpsError("invalid-argument", "Invalid Razorpay payment data.");
+    }
+
+    const draftRef = db.collection("staff_payment_drafts").doc(paymentDraftId);
+    const draftSnapshot = await draftRef.get();
+    if (!draftSnapshot.exists || draftSnapshot.get("created_by") !== uid) {
+      throw new HttpsError("not-found", "Payment draft not found.");
+    }
+    const draft = draftSnapshot.data() || {};
+    if (
+      draft.razorpay_order_id !== razorpayOrderId ||
+      !draft.order_data
+    ) {
+      throw new HttpsError(
+        "failed-precondition",
+        "This payment draft is no longer payable."
+      );
+    }
+
+    const expectedAmount = amountToPaise(draft.order_data.total);
+    const { keyId, keySecret } = getCredentials();
+    if (
+      !hasValidPaymentSignature(
+        razorpayOrderId,
+        razorpayPaymentId,
+        signature,
+        keySecret
+      )
+    ) {
+      throw new HttpsError(
+        "permission-denied",
+        "Razorpay could not verify this payment."
+      );
+    }
+
+    if (draft.status === "paid") {
+      if (
+        draft.razorpay_payment_id !== razorpayPaymentId ||
+        typeof draft.order_id !== "string"
+      ) {
+        throw new HttpsError(
+          "failed-precondition",
+          "A different payment has already been applied to this draft."
+        );
+      }
+      const paidOrder = await db.collection("orders").doc(draft.order_id).get();
+      if (
+        !paidOrder.exists ||
+        paidOrder.get("payment_status") !== "paid" ||
+        paidOrder.get("razorpay_payment_id") !== razorpayPaymentId
+      ) {
+        throw new HttpsError(
+          "failed-precondition",
+          "The paid order could not be confirmed."
+        );
+      }
+      return toOrderResponse(draft.order_id, paidOrder.data() || {});
+    }
+    if (draft.status !== "pending") {
+      throw new HttpsError(
+        "failed-precondition",
+        "This payment draft is no longer payable."
+      );
+    }
+
+    let payment = await razorpayRequest(
+      `payments/${encodeURIComponent(razorpayPaymentId)}`,
+      { keyId, keySecret }
+    );
+    if (
+      payment.order_id !== razorpayOrderId ||
+      payment.amount !== expectedAmount ||
+      payment.currency !== "INR"
+    ) {
+      throw new HttpsError(
+        "failed-precondition",
+        "The Razorpay payment does not match this order."
+      );
+    }
+    if (payment.status === "authorized") {
+      payment = await razorpayRequest(
+        `payments/${encodeURIComponent(razorpayPaymentId)}/capture`,
+        {
+          keyId,
+          keySecret,
+          method: "POST",
+          body: { amount: expectedAmount, currency: "INR" },
+        }
+      );
+    }
+    if (
+      payment.status !== "captured" ||
+      payment.order_id !== razorpayOrderId ||
+      payment.amount !== expectedAmount ||
+      payment.currency !== "INR"
+    ) {
+      throw new HttpsError(
+        "failed-precondition",
+        "Razorpay has not captured the full payment for this order."
+      );
+    }
+
+    const completedOrderId = await completeStaffPaymentDraft({
+      draftRef,
+      uid,
+      razorpayOrderId,
+      razorpayPaymentId,
+    });
+
+    const paidOrder = await db.collection("orders").doc(completedOrderId).get();
+    return toOrderResponse(completedOrderId, paidOrder.data() || {});
+  });
+
 exports.razorpayWebhook = functions
   .region("us-central1")
   .runWith({
@@ -513,6 +1058,41 @@ exports.razorpayWebhook = functions
       .limit(1)
       .get();
     if (matches.empty) {
+      const drafts = await db
+        .collection("staff_payment_drafts")
+        .where("razorpay_order_id", "==", payment.order_id)
+        .limit(1)
+        .get();
+      if (drafts.empty) {
+        response.status(200).json({ received: true });
+        return;
+      }
+
+      const draftSnapshot = drafts.docs[0];
+      const draft = draftSnapshot.data() || {};
+      if (
+        payment.currency !== "INR" ||
+        !draft.order_data ||
+        payment.amount !== amountToPaise(draft.order_data.total)
+      ) {
+        response.status(200).json({ received: true });
+        return;
+      }
+
+      try {
+        await completeStaffPaymentDraft({
+          draftRef: draftSnapshot.ref,
+          uid: null,
+          razorpayOrderId: payment.order_id,
+          razorpayPaymentId: payment.id,
+        });
+      } catch (error) {
+        if (error instanceof HttpsError) {
+          response.status(200).json({ received: true });
+          return;
+        }
+        throw error;
+      }
       response.status(200).json({ received: true });
       return;
     }
@@ -549,4 +1129,6 @@ exports._private = {
   amountToPaise,
   hasValidPaymentSignature,
   hasValidWebhookSignature,
+  createStaffGatewayOrder,
 };
+exports.secrets = [razorpayKeyId, razorpayKeySecret];

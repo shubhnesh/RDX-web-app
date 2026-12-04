@@ -129,6 +129,10 @@ class MainBottomNav extends StatelessWidget {
       'icon': Icons.shopping_cart_outlined,
       'label': 'Cart',
     },
+    {
+      'icon': Icons.person_outline_rounded,
+      'label': 'Profile',
+    },
   ];
 
   @override
@@ -156,7 +160,7 @@ class MainBottomNav extends StatelessWidget {
                 0,
                 context.h(3),
               ),
-              color: Colors.black.withOpacity(0.15),
+              color: Colors.black.withValues(alpha: 0.15),
             ),
           ],
         ),
@@ -195,8 +199,10 @@ class MainBottomNav extends StatelessWidget {
                           Text(
                             _items[index]['label'] as String,
                             style: isSelected
-                              ? AppTextStyles.bodySmallSemi(context).copyWith(color: color)
-                              : AppTextStyles.bodySmall(context).copyWith(color: color),
+                                ? AppTextStyles.bodySmallSemi(context)
+                                    .copyWith(color: color)
+                                : AppTextStyles.bodySmall(context)
+                                    .copyWith(color: color),
                           ),
                         ],
                       ),

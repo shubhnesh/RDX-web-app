@@ -18,7 +18,6 @@ import '../../providers/category_provider.dart';
 import '../../providers/cart_provider.dart';
 import '../../providers/coupon_provider.dart';
 import '../../providers/offer_provider.dart';
-import '../../providers/profile_provider.dart';
 import '../../providers/product_provider.dart';
 import '../../providers/reward_provider.dart';
 import '../../providers/home_visibility_provider.dart';
@@ -241,10 +240,8 @@ class HomeTab extends ConsumerWidget {
     final categoriesAsync = ref.watch(categoriesProvider);
     final couponsAsync = ref.watch(couponsProvider);
     final offersAsync = ref.watch(offersProvider);
-    final profileAsync = ref.watch(profileControllerProvider);
     final addressesAsync = ref.watch(addressControllerProvider);
     final rewardWalletAsync = ref.watch(rewardWalletProvider(0));
-    final profile = profileAsync.valueOrNull;
     final selectedQuickPick = ref.watch(menuProvider);
     final hasCartOffer = ref.watch(cartProgressOfferProvider) != null;
 
@@ -255,7 +252,6 @@ class HomeTab extends ConsumerWidget {
             (categoriesAsync.isLoading && !categoriesAsync.hasValue) ||
             (couponsAsync.isLoading && !couponsAsync.hasValue) ||
             (offersAsync.isLoading && !offersAsync.hasValue) ||
-            (profileAsync.isLoading && !profileAsync.hasValue) ||
             (addressesAsync.isLoading && !addressesAsync.hasValue) ||
             (rewardWalletAsync.isLoading && !rewardWalletAsync.hasValue);
     if (isLoadingInitialData) return const HomeScreenShimmer();
@@ -280,7 +276,6 @@ class HomeTab extends ConsumerWidget {
                 shrinkOffset: shrinkOffset,
                 videoHeight: videoHeight,
                 collapsedExtent: headerHeight + overlap,
-                fullName: profile?.fullName,
               ),
             ),
           ),
@@ -404,7 +399,6 @@ class HomeTab extends ConsumerWidget {
     required double shrinkOffset,
     required double videoHeight,
     required double collapsedExtent,
-    String? fullName,
   }) {
     final collapseRange = math.max(videoHeight - collapsedExtent, 1);
     final collapseProgress =
@@ -459,10 +453,8 @@ class HomeTab extends ConsumerWidget {
                 child: RdxHeader(
                   address: selectedAddress,
                   rewardWallet: rewardWallet,
-                  fullName: fullName,
                   onAddressTap: () => _openAddressSelector(context, ref),
                   onRewardsTap: () => context.push(AppRoutes.rewards),
-                  onAccountTap: () => context.push(AppRoutes.profile),
                   transparent: true,
                 ),
               ),
@@ -906,10 +898,8 @@ class _QuickPickProducts extends ConsumerWidget {
               if (!product.isAvailable || product.isConfiguredExtra) {
                 return false;
               }
-              final productSubId =
-                  product.subCategoryId.trim().toLowerCase();
-              final productSubName =
-                  product.subCategory.trim().toLowerCase();
+              final productSubId = product.subCategoryId.trim().toLowerCase();
+              final productSubName = product.subCategory.trim().toLowerCase();
               if (subCategoryId.isNotEmpty && productSubId == subCategoryId) {
                 return true;
               }

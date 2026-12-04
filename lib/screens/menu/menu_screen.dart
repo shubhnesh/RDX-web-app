@@ -11,7 +11,6 @@ import '../../providers/address_provider.dart';
 import '../../providers/cart_provider.dart';
 import '../../providers/filter_provider.dart';
 import '../../providers/offer_provider.dart';
-import '../../providers/profile_provider.dart';
 import '../../providers/product_provider.dart';
 import '../../providers/reward_provider.dart';
 import '../../widgets/filter_chip.dart';
@@ -201,7 +200,6 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
       _ => ref.watch(filterValueOptionsProvider),
     };
     final productsAsync = ref.watch(menuProductsProvider);
-    final profile = ref.watch(profileControllerProvider).valueOrNull;
     final addresses = ref.watch(addressControllerProvider).valueOrNull ??
         const <AddressModel>[];
     final defaultAddress =
@@ -226,10 +224,8 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
                 child: RdxHeader(
                   address: selectedAddress,
                   rewardWallet: rewardWallet,
-                  fullName: profile?.fullName,
                   onAddressTap: () => _openAddressSelector(context),
                   onRewardsTap: () => context.push(AppRoutes.rewards),
-                  onAccountTap: () => context.push(AppRoutes.profile),
                 ),
               ),
             ),
@@ -564,8 +560,7 @@ class _FilterTypeSheetState extends ConsumerState<_FilterTypeSheet> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Filter by',
-                        style: AppTextStyles.bodyLarge(context)),
+                    Text('Filter by', style: AppTextStyles.bodyLarge(context)),
                     SizedBox(height: context.h(10)),
                     ...MenuFilterType.values.map((type) {
                       return _option(

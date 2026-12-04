@@ -13,6 +13,7 @@ const {
   amountToPaise,
   hasValidPaymentSignature,
   hasValidWebhookSignature,
+  createStaffGatewayOrder,
 } = require("./razorpayPayments")._private;
 
 test("Razorpay amounts are converted from INR to paise", () => {
@@ -25,6 +26,16 @@ test("Razorpay amount conversion rejects invalid order totals", () => {
   assert.throws(() => amountToPaise(Number.NaN), {
     code: "failed-precondition",
   });
+});
+
+test("staff Razorpay checkout rejects totals below the gateway minimum", async () => {
+  await assert.rejects(
+    createStaffGatewayOrder({
+      paymentDraftId: "draft123",
+      total: 0.99,
+    }),
+    (error) => error.code === "failed-precondition"
+  );
 });
 
 test("Razorpay callback signatures are checked with the order and payment IDs", () => {
