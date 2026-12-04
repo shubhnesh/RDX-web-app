@@ -226,6 +226,8 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
                   rewardWallet: rewardWallet,
                   onAddressTap: () => _openAddressSelector(context),
                   onRewardsTap: () => context.push(AppRoutes.rewards),
+                  onNotificationsTap: () =>
+                      context.push(AppRoutes.notifications),
                 ),
               ),
             ),

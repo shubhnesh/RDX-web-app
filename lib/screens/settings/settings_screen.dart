@@ -40,7 +40,7 @@ class SettingScreen extends ConsumerWidget {
         title: Text('Settings', style: AppTextStyles.h3(context)),
         actions: [
           IconButton(
-            onPressed: () {},
+            onPressed: () => context.push(AppRoutes.notifications),
             tooltip: 'Notifications',
             icon: Icon(
               Icons.notifications_none,

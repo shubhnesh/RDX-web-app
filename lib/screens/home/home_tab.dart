@@ -455,6 +455,8 @@ class HomeTab extends ConsumerWidget {
                   rewardWallet: rewardWallet,
                   onAddressTap: () => _openAddressSelector(context, ref),
                   onRewardsTap: () => context.push(AppRoutes.rewards),
+                  onNotificationsTap: () =>
+                      context.push(AppRoutes.notifications),
                   transparent: true,
                 ),
               ),

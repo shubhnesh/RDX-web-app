@@ -12,6 +12,7 @@ import 'package:rdx_app/screens/settings/referral_screen.dart';
 import 'package:rdx_app/screens/settings/rewards_screen.dart';
 import 'package:rdx_app/screens/settings/saved_addresses_screen.dart';
 import 'package:rdx_app/screens/settings/settings_screen.dart';
+import 'package:rdx_app/screens/notifications/notifications_screen.dart';
 import '../../models/address_model.dart';
 import '../../models/offer_model.dart';
 import '../../models/order_model.dart';
@@ -88,6 +89,7 @@ class AppRoutes {
   static const languageSettings = '/language-settings';
   static const String legal = '/legal';
   static const String legalDetail = '/legal/detail';
+  static const notifications = '/notifications';
 
   // Support
   static const contactSupport = '/contact-support';
@@ -296,6 +298,11 @@ final GoRouter appRouter = GoRouter(
           ],
         ),
       ],
+    ),
+
+    GoRoute(
+      path: AppRoutes.notifications,
+      builder: (context, state) => const NotificationsScreen(),
     ),
 
     // Coupons are intentionally outside the bottom-navigation shell.

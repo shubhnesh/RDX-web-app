@@ -1,0 +1,56 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:rdx_app/models/customer_notification_model.dart';
+import 'package:rdx_app/providers/notification_provider.dart';
+import 'package:rdx_app/screens/notifications/notifications_screen.dart';
+
+void main() {
+  testWidgets('shows broadcast notifications from the inbox provider',
+      (tester) async {
+    final notification = CustomerNotification(
+      id: 'notice-1',
+      title: 'Weekend offer',
+      message: 'Enjoy a special offer on your next order.',
+      createdAt: DateTime(2026, 12, 4, 13, 30),
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          customerNotificationsProvider.overrideWith(
+            (ref) => Stream.value([notification]),
+          ),
+        ],
+        child: const MaterialApp(home: NotificationsScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Notifications'), findsOneWidget);
+    expect(find.text('Weekend offer'), findsOneWidget);
+    expect(
+        find.text('Enjoy a special offer on your next order.'), findsOneWidget);
+  });
+
+  testWidgets('shows a useful empty state when there are no messages',
+      (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          customerNotificationsProvider.overrideWith(
+            (ref) => Stream<List<CustomerNotification>>.value(const []),
+          ),
+        ],
+        child: const MaterialApp(home: NotificationsScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text("You're all caught up"), findsOneWidget);
+    expect(
+      find.text('New updates and messages will show up here.'),
+      findsOneWidget,
+    );
+  });
+}

@@ -11,6 +11,7 @@ void main() {
       (tester) async {
     var addressTapped = false;
     var rewardsTapped = false;
+    var notificationsTapped = false;
 
     await tester.pumpWidget(
       MaterialApp(
@@ -35,6 +36,7 @@ void main() {
             ),
             onAddressTap: () => addressTapped = true,
             onRewardsTap: () => rewardsTapped = true,
+            onNotificationsTap: () => notificationsTapped = true,
           ),
         ),
       ),
@@ -58,11 +60,14 @@ void main() {
     expect(pointsIconRect.center.dx, lessThan(pointsButtonRect.center.dx));
     expect(pointsIconRect.center.dx, lessThan(pointsTextRect.center.dx));
     expect(find.byTooltip('Open account'), findsNothing);
+    expect(find.byTooltip('Notifications'), findsOneWidget);
 
     await tester.tap(find.text('Deliver to Home'));
     await tester.tap(find.text('42'));
+    await tester.tap(find.byTooltip('Notifications'));
 
     expect(addressTapped, isTrue);
     expect(rewardsTapped, isTrue);
+    expect(notificationsTapped, isTrue);
   });
 }

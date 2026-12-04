@@ -175,7 +175,13 @@ service cloud.firestore {
       allow write: if false;
     }
     match /notifications/{notificationId} {
-      allow read, write: if isAdmin();
+      allow read: if isAdmin() ||
+          (isSignedIn() &&
+              resource.data.source == 'admin' &&
+              resource.data.audience == 'allApp' &&
+              resource.data.category == 'broadcast' &&
+              resource.data.delivery_status == 'sent');
+      allow write: if isAdmin();
     }
     match /support_requests/{requestId} {
       allow read: if isAdmin();

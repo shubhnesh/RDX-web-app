@@ -12,6 +12,7 @@ class RdxHeader extends StatelessWidget {
   final AsyncValue<RewardWallet> rewardWallet;
   final VoidCallback onAddressTap;
   final VoidCallback onRewardsTap;
+  final VoidCallback onNotificationsTap;
   final bool transparent;
 
   const RdxHeader({
@@ -20,6 +21,7 @@ class RdxHeader extends StatelessWidget {
     required this.rewardWallet,
     required this.onAddressTap,
     required this.onRewardsTap,
+    required this.onNotificationsTap,
     this.transparent = false,
   });
 
@@ -162,6 +164,23 @@ class RdxHeader extends StatelessWidget {
     );
   }
 
+  Widget _notificationsButton(BuildContext context) {
+    return IconButton(
+      onPressed: onNotificationsTap,
+      tooltip: 'Notifications',
+      padding: EdgeInsets.zero,
+      constraints: BoxConstraints(
+        minWidth: context.w(40),
+        minHeight: context.h(40),
+      ),
+      icon: Icon(
+        Icons.notifications_none_rounded,
+        color: AppColors.textPrimary,
+        size: context.h(24),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -178,6 +197,8 @@ class RdxHeader extends StatelessWidget {
           _addressButton(context),
           SizedBox(width: context.w(8)),
           _rewardPointsButton(context),
+          SizedBox(width: context.w(4)),
+          _notificationsButton(context),
         ],
       ),
     );
