@@ -174,19 +174,23 @@ service cloud.firestore {
           resource.data.user_id == request.auth.uid;
       allow write: if false;
     }
-    match /notifications/{notificationId} {
+    
+        match /notifications/{notificationId} {
+      // Customer inbox queries filter exactly on these fields, so the rules
+      // engine can prove the query only returns documents that pass the check.
       allow read: if isAdmin() ||
           (isSignedIn() &&
-              resource.data.source == 'admin' &&
               resource.data.audience == 'allApp' &&
-              resource.data.category == 'broadcast' &&
-              resource.data.delivery_status == 'sent') ||
-          (isSignedIn() &&
-              resource.data.source == 'automatic' &&
-              resource.data.audience == 'allApp' &&
-              resource.data.delivery_status == 'sent');
+              resource.data.delivery_status == 'sent' &&
+              (
+                resource.data.source == 'automatic' ||
+                (resource.data.source == 'admin' &&
+                    resource.data.category == 'broadcast')
+              ));
       allow write: if isAdmin();
     }
+
+
     match /support_requests/{requestId} {
       allow read: if isAdmin();
       allow write: if false;
