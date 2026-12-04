@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -6,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import '../core/router/app_router.dart';
+import '../models/customer_notification_model.dart';
 
 const _customerTopic = 'all_customers';
 const _notificationChannel = AndroidNotificationChannel(
@@ -18,8 +21,32 @@ const _notificationChannel = AndroidNotificationChannel(
 final FlutterLocalNotificationsPlugin _localNotifications =
     FlutterLocalNotificationsPlugin();
 
-void _openNotificationsScreen() {
-  appRouter.go(AppRoutes.notifications);
+void _openNotificationsScreen([CustomerNotification? notification]) {
+  appRouter.go(AppRoutes.notifications, extra: notification);
+}
+
+CustomerNotification? _notificationFromPayload(String? payload) {
+  if (payload == null || payload.isEmpty) return null;
+
+  try {
+    final decoded = jsonDecode(payload);
+    if (decoded is! Map<String, dynamic>) return null;
+
+    final id = decoded['id'];
+    final title = decoded['title'];
+    final message = decoded['message'];
+    if (id is! String || title is! String || message is! String) return null;
+
+    final timestamp = decoded['createdAt'];
+    return CustomerNotification(
+      id: id,
+      title: title,
+      message: message,
+      createdAt: timestamp is String ? DateTime.tryParse(timestamp) : null,
+    );
+  } on FormatException {
+    return null;
+  }
 }
 
 @pragma('vm:entry-point')
@@ -38,7 +65,9 @@ Future<void> _initializeLocalNotifications() async {
       iOS: DarwinInitializationSettings(),
     ),
     onDidReceiveNotificationResponse: (response) {
-      _openNotificationsScreen();
+      _openNotificationsScreen(
+        _notificationFromPayload(response.payload),
+      );
     },
   );
   await _localNotifications
@@ -68,7 +97,14 @@ Future<void> _showLocalNotification(RemoteMessage message) async {
       ),
       iOS: const DarwinNotificationDetails(),
     ),
-    payload: message.data['category'] as String?,
+    payload: jsonEncode({
+      'id': message.data['notification_id'] ??
+          message.messageId ??
+          DateTime.now().millisecondsSinceEpoch.toString(),
+      'title': title ?? 'RDX',
+      'message': body ?? '',
+      'createdAt': (message.sentTime ?? DateTime.now()).toIso8601String(),
+    }),
   );
 }
 
@@ -93,7 +129,11 @@ class NotificationService {
       final launchDetails =
           await _localNotifications.getNotificationAppLaunchDetails();
       if (launchDetails?.didNotificationLaunchApp ?? false) {
-        _openNotificationsScreen();
+        _openNotificationsScreen(
+          _notificationFromPayload(
+            launchDetails?.notificationResponse?.payload,
+          ),
+        );
       }
     } catch (error, stackTrace) {
       debugPrint(
@@ -199,6 +239,27 @@ class NotificationService {
       '[Notifications] Opened notification: '
       '${message.data['notification_id'] ?? message.messageId ?? 'unknown'}',
     );
-    _openNotificationsScreen();
+    final title = message.notification?.title ??
+        (message.data['title'] is String
+            ? message.data['title'] as String
+            : null);
+    final body = message.notification?.body ??
+        (message.data['body'] is String
+            ? message.data['body'] as String
+            : null) ??
+        (message.data['message'] is String
+            ? message.data['message'] as String
+            : null);
+    final notification = title == null && body == null
+        ? null
+        : CustomerNotification(
+            id: message.data['notification_id'] as String? ??
+                message.messageId ??
+                DateTime.now().millisecondsSinceEpoch.toString(),
+            title: title ?? 'RDX',
+            message: body ?? '',
+            createdAt: message.sentTime ?? DateTime.now(),
+          );
+    _openNotificationsScreen(notification);
   }
 }

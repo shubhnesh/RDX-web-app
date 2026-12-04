@@ -14,6 +14,7 @@ import 'package:rdx_app/screens/settings/saved_addresses_screen.dart';
 import 'package:rdx_app/screens/settings/settings_screen.dart';
 import 'package:rdx_app/screens/notifications/notifications_screen.dart';
 import '../../models/address_model.dart';
+import '../../models/customer_notification_model.dart';
 import '../../models/offer_model.dart';
 import '../../models/order_model.dart';
 import '../../models/product_model.dart';
@@ -302,7 +303,11 @@ final GoRouter appRouter = GoRouter(
 
     GoRoute(
       path: AppRoutes.notifications,
-      builder: (context, state) => const NotificationsScreen(),
+      builder: (context, state) => NotificationsScreen(
+        initialNotification: state.extra is CustomerNotification
+            ? state.extra as CustomerNotification
+            : null,
+      ),
     ),
 
     // Coupons are intentionally outside the bottom-navigation shell.

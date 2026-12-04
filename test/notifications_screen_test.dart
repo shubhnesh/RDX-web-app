@@ -78,4 +78,34 @@ void main() {
     expect(find.textContaining('permission-denied'), findsNothing);
     expect(find.text('Try again'), findsOneWidget);
   });
+
+  testWidgets('shows a tapped notification if inbox loading fails',
+      (tester) async {
+    final notification = CustomerNotification(
+      id: 'notice-tapped',
+      title: 'Order update',
+      message: 'Your order is being prepared.',
+      createdAt: DateTime(2026, 12, 4, 13, 30),
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          customerNotificationsProvider.overrideWith(
+            (ref) => Stream<List<CustomerNotification>>.error(
+              Exception('cloud_firestore/permission-denied'),
+            ),
+          ),
+        ],
+        child: MaterialApp(
+          home: NotificationsScreen(initialNotification: notification),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Order update'), findsOneWidget);
+    expect(find.text('Your order is being prepared.'), findsOneWidget);
+    expect(find.text('Could not load notifications'), findsNothing);
+  });
 }

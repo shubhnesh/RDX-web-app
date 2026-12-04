@@ -12,7 +12,12 @@ import '../../providers/notification_provider.dart';
 import '../../widgets/app_back_button.dart';
 
 class NotificationsScreen extends ConsumerWidget {
-  const NotificationsScreen({super.key});
+  const NotificationsScreen({
+    super.key,
+    this.initialNotification,
+  });
+
+  final CustomerNotification? initialNotification;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -40,25 +45,48 @@ class NotificationsScreen extends ConsumerWidget {
         title: Text('Notifications', style: AppTextStyles.h3(context)),
       ),
       body: notificationsAsync.when(
-        loading: () => const Center(
-          child: CircularProgressIndicator(color: AppColors.primaryRed),
-        ),
-        error: (_, __) => _LoadError(
-          onRetry: () => ref.invalidate(customerNotificationsProvider),
-        ),
-        data: (notifications) => notifications.isEmpty
-            ? const _EmptyNotifications()
-            : ListView.separated(
-                padding: context.defaultScreenPadding(
-                  top: context.h(12),
-                  bottom: context.h(24),
-                ),
-                itemCount: notifications.length,
-                separatorBuilder: (_, __) => SizedBox(height: context.h(10)),
-                itemBuilder: (context, index) =>
-                    _NotificationCard(notification: notifications[index]),
-              ),
+        loading: () => initialNotification == null
+            ? const Center(
+                child: CircularProgressIndicator(color: AppColors.primaryRed),
+              )
+            : _NotificationContent(notifications: [initialNotification!]),
+        error: (_, __) => initialNotification == null
+            ? _LoadError(
+                onRetry: () => ref.invalidate(customerNotificationsProvider),
+              )
+            : _NotificationContent(notifications: [initialNotification!]),
+        data: (notifications) {
+          final visibleNotifications = [...notifications];
+          final initial = initialNotification;
+          if (initial != null &&
+              !visibleNotifications.any((item) => item.id == initial.id)) {
+            visibleNotifications.insert(0, initial);
+          }
+          return _NotificationContent(notifications: visibleNotifications);
+        },
       ),
+    );
+  }
+}
+
+class _NotificationContent extends StatelessWidget {
+  const _NotificationContent({required this.notifications});
+
+  final List<CustomerNotification> notifications;
+
+  @override
+  Widget build(BuildContext context) {
+    if (notifications.isEmpty) return const _EmptyNotifications();
+
+    return ListView.separated(
+      padding: context.defaultScreenPadding(
+        top: context.h(12),
+        bottom: context.h(24),
+      ),
+      itemCount: notifications.length,
+      separatorBuilder: (_, __) => SizedBox(height: context.h(10)),
+      itemBuilder: (context, index) =>
+          _NotificationCard(notification: notifications[index]),
     );
   }
 }
