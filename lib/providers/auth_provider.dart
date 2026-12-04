@@ -1,5 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../core/errors/error_handler.dart';
 import '../services/auth_service.dart';
 
 final authServiceProvider = Provider<AuthService>((ref) => AuthService());
@@ -65,18 +66,26 @@ class OtpController extends StateNotifier<OtpState> {
         },
         onError: (e) {
           if (requestGeneration != _requestGeneration) return;
-          state = state.copyWith(isLoading: false, error: _friendlyError(e));
+          state = state.copyWith(
+            isLoading: false,
+            error: _friendlyError(e, operation: 'send OTP'),
+          );
         },
         onAutoVerified: (_) {
           if (requestGeneration != _requestGeneration) return;
           state = state.copyWith(isLoading: false);
         },
       );
-    } catch (e) {
+    } catch (e, stackTrace) {
       if (requestGeneration != _requestGeneration) return;
       state = state.copyWith(
         isLoading: false,
-        error: state.error ?? e.toString(),
+        error: state.error ??
+            _friendlyError(
+              e,
+              stackTrace: stackTrace,
+              operation: 'send OTP',
+            ),
       );
     }
   }
@@ -96,14 +105,15 @@ class OtpController extends StateNotifier<OtpState> {
       );
       state = state.copyWith(isLoading: false, error: null);
       return true;
-    } on FirebaseAuthException catch (e) {
-      // Surface the REAL reason instead of a generic message — this is
-      // what was hiding why verification was failing.
-      state = state.copyWith(isLoading: false, error: _friendlyError(e));
-      return false;
-    } catch (e) {
-      state =
-          state.copyWith(isLoading: false, error: 'Something went wrong: $e');
+    } catch (e, stackTrace) {
+      state = state.copyWith(
+        isLoading: false,
+        error: _friendlyError(
+          e,
+          stackTrace: stackTrace,
+          operation: 'verify OTP',
+        ),
+      );
       return false;
     }
   }
@@ -114,34 +124,30 @@ class OtpController extends StateNotifier<OtpState> {
       final result = await _authService.signInWithGoogle();
       state = state.copyWith(isLoading: false);
       return result != null;
-    } on FirebaseAuthException catch (e) {
-      state = state.copyWith(isLoading: false, error: _friendlyError(e));
-      return false;
-    } catch (e) {
-      state = state.copyWith(isLoading: false, error: 'Google sign-in failed');
+    } catch (e, stackTrace) {
+      state = state.copyWith(
+        isLoading: false,
+        error: _friendlyError(
+          e,
+          stackTrace: stackTrace,
+          operation: 'Google sign-in',
+        ),
+      );
       return false;
     }
   }
 
-  String _friendlyError(FirebaseAuthException e) {
-    switch (e.code) {
-      case 'invalid-verification-code':
-        return 'That code is incorrect. Please check and try again.';
-      case 'session-expired':
-        return 'This code has expired. Tap Resend OTP to get a new one.';
-      case 'invalid-phone-number':
-        return 'That phone number looks invalid.';
-      case 'too-many-requests':
-        return 'Too many attempts. Please try again later.';
-      case 'quota-exceeded':
-        return 'SMS quota exceeded for this project. Try again later.';
-      case 'app-not-authorized':
-      case 'missing-client-identifier':
-        return 'This app is not authorized for phone auth. Check SHA-1/SHA-256 '
-            'fingerprints in the Firebase console.';
-      default:
-        return e.message ?? 'Verification failed (${e.code}).';
-    }
+  String _friendlyError(
+    Object error, {
+    StackTrace? stackTrace,
+    required String operation,
+  }) {
+    return ErrorHandler.handle(
+      error,
+      stackTrace: stackTrace,
+      context: 'Authentication',
+      operation: operation,
+    ).message;
   }
 }
 

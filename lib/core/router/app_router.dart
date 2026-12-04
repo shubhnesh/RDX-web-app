@@ -13,6 +13,7 @@ import 'package:rdx_app/screens/settings/rewards_screen.dart';
 import 'package:rdx_app/screens/settings/saved_addresses_screen.dart';
 import 'package:rdx_app/screens/settings/settings_screen.dart';
 import 'package:rdx_app/screens/notifications/notifications_screen.dart';
+import '../widgets/full_screen_error_view.dart';
 import '../../models/address_model.dart';
 import '../../models/customer_notification_model.dart';
 import '../../models/offer_model.dart';
@@ -111,6 +112,12 @@ final rootNavigatorKey = GlobalKey<NavigatorState>();
 final GoRouter appRouter = GoRouter(
   navigatorKey: rootNavigatorKey,
   initialLocation: AppRoutes.splash,
+  errorBuilder: (context, state) => FullScreenErrorView(
+    message: 'We could not open this page',
+    supportText: 'Please return to the start of the app and try again.',
+    retryLabel: 'Go to start',
+    onRetry: () => GoRouter.of(context).go(AppRoutes.splash),
+  ),
   routes: [
     // -----------------------------------------------------------------------
     // STARTUP / AUTH

@@ -224,6 +224,7 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
+import '../core/errors/error_handler.dart';
 import '../models/customer_notification_model.dart';
 
 class NotificationInboxService {
@@ -266,12 +267,13 @@ class NotificationInboxService {
           if (!controller.isClosed) controller.add(list);
         },
         onError: (Object error, StackTrace stackTrace) {
-          // Prefer an empty list over a hard error so the screen stays usable.
-          // The user can still tap "Try again" which invalidates the provider
-          // and restarts this stream.
-          if (!controller.isClosed) {
-            controller.add(const []);
-          }
+          ErrorHandler.handle(
+            error,
+            stackTrace: stackTrace,
+            context: 'Notification inbox',
+            operation: 'listen to notification queries',
+          );
+          if (!controller.isClosed) controller.addError(error, stackTrace);
         },
       );
     }
@@ -282,9 +284,18 @@ class NotificationInboxService {
         startListeningToData();
 
         // Restart whenever auth state changes (sign-in, restore, sign-out).
-        authSubscription = _auth.authStateChanges().listen((_) {
-          startListeningToData();
-        });
+        authSubscription = _auth.authStateChanges().listen(
+          (_) => startListeningToData(),
+          onError: (Object error, StackTrace stackTrace) {
+            ErrorHandler.handle(
+              error,
+              stackTrace: stackTrace,
+              context: 'Notification inbox',
+              operation: 'listen to authentication state',
+            );
+            if (!controller.isClosed) controller.addError(error, stackTrace);
+          },
+        );
       },
       onCancel: () async {
         await authSubscription?.cancel();
@@ -322,6 +333,8 @@ class NotificationInboxService {
 
     QuerySnapshot<Map<String, dynamic>>? adminSnapshot;
     QuerySnapshot<Map<String, dynamic>>? automaticSnapshot;
+    Object? adminError;
+    Object? automaticError;
 
     void emit() {
       if (controller.isClosed) return;
@@ -335,9 +348,15 @@ class NotificationInboxService {
       for (final doc in docs) {
         try {
           list.add(CustomerNotification.fromFirestore(doc));
-        } catch (_) {
+        } catch (error, stackTrace) {
           // Skip any document that cannot be parsed so one bad row cannot
           // break the entire inbox.
+          ErrorHandler.handle(
+            error,
+            stackTrace: stackTrace,
+            context: 'Notification inbox',
+            operation: 'parse notification document',
+          );
         }
       }
 
@@ -357,21 +376,44 @@ class NotificationInboxService {
         adminSub = adminBroadcasts.listen(
           (snapshot) {
             adminSnapshot = snapshot;
+            adminError = null;
             emit();
           },
-          onError: (_) {
-            // One query failed – still emit whatever the other query has.
-            emit();
+          onError: (Object error, StackTrace stackTrace) {
+            adminError = error;
+            ErrorHandler.handle(
+              error,
+              stackTrace: stackTrace,
+              context: 'Notification inbox',
+              operation: 'load admin broadcasts',
+            );
+            if (automaticSnapshot != null) {
+              emit();
+            } else if (automaticError != null && !controller.isClosed) {
+              controller.addError(error, stackTrace);
+            }
           },
         );
 
         automaticSub = automaticMessages.listen(
           (snapshot) {
             automaticSnapshot = snapshot;
+            automaticError = null;
             emit();
           },
-          onError: (_) {
-            emit();
+          onError: (Object error, StackTrace stackTrace) {
+            automaticError = error;
+            ErrorHandler.handle(
+              error,
+              stackTrace: stackTrace,
+              context: 'Notification inbox',
+              operation: 'load automatic notifications',
+            );
+            if (adminSnapshot != null) {
+              emit();
+            } else if (adminError != null && !controller.isClosed) {
+              controller.addError(error, stackTrace);
+            }
           },
         );
       },

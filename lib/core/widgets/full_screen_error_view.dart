@@ -14,10 +14,14 @@ class FullScreenErrorView extends StatelessWidget {
     super.key,
     this.message = 'Something went wrong',
     this.supportText = 'Please try again later.',
+    this.onRetry,
+    this.retryLabel = 'Try again',
   });
 
   final String message;
   final String? supportText;
+  final VoidCallback? onRetry;
+  final String retryLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -46,6 +50,13 @@ class FullScreenErrorView extends StatelessWidget {
                       style: AppTextStyles.body(context).copyWith(
                         color: AppColors.textSecondary,
                       ),
+                    ),
+                  ],
+                  if (onRetry != null) ...[
+                    SizedBox(height: context.h(20)),
+                    FilledButton(
+                      onPressed: onRetry,
+                      child: Text(retryLabel),
                     ),
                   ],
                 ],
