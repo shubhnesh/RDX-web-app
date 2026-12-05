@@ -5,11 +5,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/router/app_router.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/utils/error_utils.dart';
+import '../../providers/address_provider.dart';
 import '../../providers/cart_provider.dart';
 import '../../providers/bottom_sheet_provider.dart';
 import '../../providers/bootstrap_provider.dart';
+import '../../providers/category_provider.dart';
+import '../../providers/coupon_provider.dart';
 import '../../providers/filter_provider.dart';
+import '../../providers/offer_provider.dart';
 import '../../providers/product_provider.dart';
+import '../../providers/reward_provider.dart';
 import '../../providers/home_visibility_provider.dart';
 import 'main_bottom_nav.dart';
 import '../cart/widgets/floating_cart.dart';
@@ -128,6 +134,60 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen>
     );
   }
 
+  bool _hasActiveScreenError(String? path) {
+    if (path == AppRoutes.home) {
+      return firstScreenError([
+            ref.watch(productsProvider),
+            ref.watch(popularProductsProvider),
+            ref.watch(topSellingProductsProvider),
+            ref.watch(categoriesProvider),
+            ref.watch(couponsProvider),
+            ref.watch(offersProvider),
+            ref.watch(addressControllerProvider),
+            ref.watch(rewardWalletProvider(0)),
+            ref.watch(serverCartOfferProgressProvider),
+          ]) !=
+          null;
+    }
+
+    if (path != AppRoutes.menu) return false;
+
+    final products = ref.watch(productsProvider);
+    final preparations = ref.watch(preparationsProvider);
+    final filterType = ref.watch(selectedFilterTypeProvider);
+    final filterResult = ref.watch(menuFilterResultProvider);
+    final menuProducts = ref.watch(menuProductsProvider);
+    final addresses = ref.watch(addressControllerProvider);
+    final rewards = ref.watch(rewardWalletProvider(0));
+    final serverProgress = ref.watch(serverCartOfferProgressProvider);
+    final productPreparationOptions = products.asData?.value
+            .map((product) => product.preparation.trim())
+            .where((preparation) => preparation.isNotEmpty)
+            .toSet() ??
+        const <String>{};
+
+    final filterValueOptions = switch (filterType) {
+      MenuFilterType.tag => products,
+      MenuFilterType.preparation => preparations.hasError &&
+              productPreparationOptions.isEmpty &&
+              !products.isLoading
+          ? preparations
+          : null,
+      _ => ref.watch(filterValueOptionsProvider),
+    };
+
+    return firstScreenError([
+          products,
+          menuProducts,
+          addresses,
+          rewards,
+          serverProgress,
+          if (filterValueOptions != null) filterValueOptions,
+          if (filterResult != null) filterResult,
+        ]) !=
+        null;
+  }
+
   void _onTabSelected(BuildContext context, int index) {
     final wasSelected = index == widget.navigationShell.currentIndex;
     ref.read(homeScreenVisibleProvider.notifier).state = index == 0;
@@ -156,8 +216,10 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen>
         _routerDelegate?.currentConfiguration.uri.path ?? widget.currentPath;
     final supportsFloatingCart = AppRoutes.supportsFloatingCart(currentPath);
     final isBottomSheetOpen = ref.watch(activeBottomSheetCountProvider) > 0;
+    final hasActiveScreenError = _hasActiveScreenError(currentPath);
     final showCart = supportsFloatingCart &&
         !isBottomSheetOpen &&
+        !hasActiveScreenError &&
         ref.watch(cartControllerProvider).isNotEmpty;
 
     return Scaffold(

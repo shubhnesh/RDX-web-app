@@ -50,6 +50,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
 
   bool _isPlacingOrder = false;
   bool _useRewards = false;
+  String? _submissionError;
 
   @override
   void dispose() {
@@ -808,6 +809,37 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                     SizedBox(height: context.h(30)),
 
                     // -------------------- PLACE ORDER BUTTON --------------------
+                    if (_submissionError != null) ...[
+                      Container(
+                        width: double.infinity,
+                        margin: EdgeInsets.only(bottom: context.h(16)),
+                        padding: EdgeInsets.all(context.w(14)),
+                        decoration: BoxDecoration(
+                          color: AppColors.surfaceElevated,
+                          borderRadius: BorderRadius.circular(context.w(12)),
+                          border: Border.all(color: AppColors.primaryRed),
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(
+                              Icons.error_outline_rounded,
+                              color: AppColors.primaryRed,
+                              size: context.w(20),
+                            ),
+                            SizedBox(width: context.w(10)),
+                            Expanded(
+                              child: Text(
+                                _submissionError!,
+                                style: AppTextStyles.body(context).copyWith(
+                                  color: AppColors.textPrimary,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                     CustomButton(
                       label: 'Place Order',
                       isLoading: _isPlacingOrder,
@@ -827,6 +859,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
 
                               setState(() {
                                 _isPlacingOrder = true;
+                                _submissionError = null;
                               });
                               if (kDebugMode) {
                                 debugPrint(
@@ -925,17 +958,6 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                                     'Order placed, but the updated cart could not '
                                     'be refreshed: $error',
                                   );
-                                  if (context.mounted) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
-                                        content: Text(
-                                          'Order placed, but your cart could not be '
-                                          'refreshed. Please check it before '
-                                          'ordering again.',
-                                        ),
-                                      ),
-                                    );
-                                  }
                                 }
 
                                 if (kDebugMode) {
@@ -968,14 +990,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
 
                                 setState(() {
                                   _isPlacingOrder = false;
+                                  _submissionError = exception.message;
                                 });
-
-                                if (!context.mounted) return;
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(exception.message),
-                                  ),
-                                );
                               }
                             },
                     ),
@@ -1003,6 +1019,11 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       extra: true,
     );
     if (!mounted || address == null) return;
+    if (_submissionError != null) {
+      setState(() {
+        _submissionError = null;
+      });
+    }
     ref.read(selectedAddressProvider.notifier).state = address;
   }
 
@@ -1537,15 +1558,15 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     required PaymentMethod? paymentMethod,
   }) {
     if (address == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Add a delivery address to continue.')),
-      );
+      setState(() {
+        _submissionError = 'Add a delivery address to continue.';
+      });
       return false;
     }
     if (paymentMethod == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Select a payment method to continue.')),
-      );
+      setState(() {
+        _submissionError = 'Select a payment method to continue.';
+      });
       return false;
     }
     return true;
@@ -1578,6 +1599,11 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
 
     return GestureDetector(
       onTap: () {
+        if (_submissionError != null) {
+          setState(() {
+            _submissionError = null;
+          });
+        }
         ref.read(selectedPaymentProvider.notifier).state = method;
       },
       child: Container(
