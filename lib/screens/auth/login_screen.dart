@@ -2,9 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../core/errors/app_exception.dart';
+import '../../core/errors/error_handler.dart';
+import '../../core/errors/error_type.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/text_styles.dart';
 import '../../core/utils/responsive.dart';
+import '../../core/utils/error_utils.dart';
 import '../../core/router/app_router.dart';
 import '../../providers/auth_provider.dart';
 import '../../widgets/custom_button.dart';
@@ -21,6 +25,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _phoneFocus = FocusNode();
   bool _isRequestingOtp = false;
   bool _showError = false;
+  String? _requestError;
+  AppException? _screenException;
 
   @override
   void initState() {
@@ -46,11 +52,36 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     }
     FocusScope.of(context).unfocus();
     final fullPhone = '+91${_phoneController.text}';
-    setState(() => _isRequestingOtp = true);
+    setState(() {
+      _isRequestingOtp = true;
+      _requestError = null;
+      _screenException = null;
+    });
     try {
       await ref.read(otpControllerProvider.notifier).sendOtp(fullPhone);
       if (!mounted) return;
+      final exception = ref.read(otpControllerProvider).exception;
+      if (exception != null) {
+        setState(() {
+          if (exception.type == ErrorType.validation) {
+            _requestError = exception.message;
+          } else {
+            _screenException = exception;
+          }
+        });
+        return;
+      }
       context.push(AppRoutes.otp, extra: fullPhone);
+    } catch (error, stackTrace) {
+      if (!mounted) return;
+      setState(() {
+        _screenException = ErrorHandler.handle(
+          error,
+          stackTrace: stackTrace,
+          context: 'Authentication',
+          operation: 'request OTP',
+        );
+      });
     } finally {
       if (mounted) setState(() => _isRequestingOtp = false);
     }
@@ -59,6 +90,20 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final otpState = ref.watch(otpControllerProvider);
+    final screenException = _screenException;
+    if (screenException != null) {
+      return Scaffold(
+        backgroundColor: AppColors.background,
+        body: SafeArea(
+          child: screenErrorView(
+            screenException,
+            onRetry: _continueWithPhone,
+            onBack: context.canPop() ? () => context.pop() : null,
+          ),
+        ),
+      );
+    }
+
     final busy = otpState.isLoading || _isRequestingOtp;
     final isValid = _validatePhoneRequirements();
     final canContinue = isValid && !busy;
@@ -200,7 +245,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                             textInputAction:
                                                 TextInputAction.done,
                                             autofillHints: const [
-                                              AutofillHints.telephoneNumberNational
+                                              AutofillHints
+                                                  .telephoneNumberNational
                                             ],
                                             cursorColor: AppColors.primaryRed,
                                             maxLength: 10,
@@ -211,6 +257,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                                   10),
                                             ],
                                             onChanged: (_) => setState(() {
+                                              _requestError = null;
                                               if (_validatePhoneRequirements()) {
                                                 _showError = false;
                                               }
@@ -257,13 +304,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 AnimatedSize(
                                   duration: const Duration(milliseconds: 200),
                                   alignment: Alignment.topLeft,
-                                  child: _showError && !isValid
+                                  child: (_showError && !isValid) ||
+                                          _requestError != null
                                       ? Padding(
                                           padding: EdgeInsets.only(
                                               top: context.h(8),
                                               left: context.w(6)),
                                           child: Text(
-                                            'Enter a valid 10-digit mobile number',
+                                            _requestError ??
+                                                'Enter a valid 10-digit mobile number',
                                             style:
                                                 AppTextStyles.overline(context)
                                                     .copyWith(
@@ -345,7 +394,8 @@ class _FadeSlide extends StatelessWidget {
       curve: Interval(start, 1, curve: Curves.easeOutCubic),
       builder: (context, t, child) => Opacity(
         opacity: t,
-        child: Transform.translate(offset: Offset(0, 24 * (1 - t)), child: child),
+        child:
+            Transform.translate(offset: Offset(0, 24 * (1 - t)), child: child),
       ),
       child: child,
     );

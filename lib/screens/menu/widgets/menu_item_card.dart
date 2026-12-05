@@ -196,6 +196,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../../core/errors/error_handler.dart';
 import '../../../models/menu_item_model.dart';
 import '../../../providers/cart_provider.dart';
 import '../../cart/widgets/cart_quantity_control.dart';
@@ -269,13 +270,17 @@ class MenuItemCard extends ConsumerWidget {
                         await ref
                             .read(cartControllerProvider.notifier)
                             .decrementQuantity(lastAddedLine.lineKey);
-                      } catch (error) {
+                      } catch (error, stackTrace) {
                         if (context.mounted) {
+                          final exception = ErrorHandler.handle(
+                            error,
+                            stackTrace: stackTrace,
+                            context: 'Menu',
+                            operation: 'update cart quantity',
+                          );
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
-                              content: Text(
-                                'Could not save your cart change: $error',
-                              ),
+                              content: Text(exception.message),
                             ),
                           );
                         }
@@ -298,11 +303,16 @@ class MenuItemCard extends ConsumerWidget {
             quantity: quantity,
             selectedSize: size.name,
           );
-    } catch (error) {
+    } catch (error, stackTrace) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not save your cart change: $error')),
+      final exception = ErrorHandler.handle(
+        error,
+        stackTrace: stackTrace,
+        context: 'Menu',
+        operation: 'add sized item to cart',
       );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(exception.message)));
     }
   }
 }

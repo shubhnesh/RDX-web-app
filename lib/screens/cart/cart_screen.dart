@@ -5,8 +5,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:rdx_app/screens/cart/widgets/food_item_card.dart';
 import '../../core/router/app_router.dart';
+import '../../core/errors/error_handler.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/text_styles.dart';
+import '../../core/utils/error_utils.dart';
 import '../../core/utils/responsive.dart';
 import '../../models/cart_item_model.dart';
 import '../../models/product_model.dart';
@@ -35,10 +37,34 @@ class CartScreen extends ConsumerWidget {
     final isCartHydrated = ref.watch(cartHydratedProvider);
     final total = ref.watch(cartTotalProvider);
     final itemCount = ref.watch(cartCountProvider);
+    final productsAsync = ref.watch(productsProvider);
+    final categoriesAsync = ref.watch(categoriesProvider);
+    final serverProgressAsync = ref.watch(serverCartOfferProgressProvider);
     debugPrint(
       '[CartScreen] build: hydrated=$isCartHydrated, '
       'lines=${cart.length}, items=$itemCount, total=$total',
     );
+
+    if (cart.isNotEmpty) {
+      final screenError = screenErrorForValues(
+        values: <AsyncValue<dynamic>>[
+          productsAsync,
+          categoriesAsync,
+          serverProgressAsync,
+        ],
+        onRetry: () {
+          ref.invalidate(productsProvider);
+          ref.invalidate(categoriesProvider);
+          ref.invalidate(serverCartOfferProgressProvider);
+        },
+      );
+      if (screenError != null) {
+        return Scaffold(
+          backgroundColor: AppColors.background,
+          body: screenError,
+        );
+      }
+    }
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -225,18 +251,24 @@ class CartScreen extends ConsumerWidget {
                                             debugPrint(
                                               '[CartScreen] Cart cleared.',
                                             );
-                                          } catch (error) {
+                                          } catch (error, stackTrace) {
                                             debugPrint(
                                               '[CartScreen] Failed to clear '
                                               'cart: $error',
                                             );
                                             if (context.mounted) {
+                                              final exception =
+                                                  ErrorHandler.handle(
+                                                error,
+                                                stackTrace: stackTrace,
+                                                context: 'Cart',
+                                                operation: 'clear cart',
+                                              );
                                               ScaffoldMessenger.of(context)
                                                   .showSnackBar(
                                                 SnackBar(
-                                                  content: Text(
-                                                    'Could not save your cart change: $error',
-                                                  ),
+                                                  content:
+                                                      Text(exception.message),
                                                 ),
                                               );
                                             }
@@ -617,8 +649,14 @@ Future<void> _runCartMutation(
     debugPrint('[CartScreen] Cart mutation failed ($label): $error');
     debugPrintStack(stackTrace: stackTrace);
     if (!context.mounted) return;
+    final exception = ErrorHandler.handle(
+      error,
+      stackTrace: stackTrace,
+      context: 'Cart',
+      operation: label,
+    );
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Could not save your cart change: $error')),
+      SnackBar(content: Text(exception.message)),
     );
   }
 }
@@ -638,9 +676,10 @@ class _AddOnCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     // Uses the cart-list card sizing: half the content width, natural height.
     // Description space is reserved so every add-on card has the same height.
-    final cardWidth =
-        (MediaQuery.of(context).size.width - 2 * context.screenGutter - context.w(10)) /
-            2;
+    final cardWidth = (MediaQuery.of(context).size.width -
+            2 * context.screenGutter -
+            context.w(10)) /
+        2;
     return Align(
       alignment: Alignment.topCenter,
       child: SizedBox(

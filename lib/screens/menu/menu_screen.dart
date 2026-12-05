@@ -1,14 +1,19 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/router/app_router.dart';
+import '../../core/errors/error_handler.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/text_styles.dart';
+import '../../core/utils/error_utils.dart';
 import '../../core/utils/responsive.dart';
 import '../../models/address_model.dart';
 import '../../models/menu_item_model.dart';
 import '../../providers/address_provider.dart';
 import '../../providers/cart_provider.dart';
+import '../../providers/category_provider.dart';
 import '../../providers/filter_provider.dart';
 import '../../providers/offer_provider.dart';
 import '../../providers/product_provider.dart';
@@ -42,10 +47,15 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
   Future<void> _addToCart(MenuItemModel product) async {
     try {
       await ref.read(cartControllerProvider.notifier).addProduct(product);
-    } catch (error) {
+    } catch (error, stackTrace) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not save your cart change: $error')),
+        SnackBar(
+          content: Text(
+            'Could not save your cart change: '
+            '${ErrorHandler.handle(error, stackTrace: stackTrace, context: 'Menu', operation: 'add item to cart').message}',
+          ),
+        ),
       );
     }
   }
@@ -96,7 +106,6 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
   }) async {
     final requestSequence = ++_filterRequestSequence;
     final resultController = ref.read(menuFilterResultProvider.notifier);
-    final previousResult = resultController.state;
     resultController.state = const AsyncLoading<List<String>>();
 
     try {
@@ -113,12 +122,15 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
       ref.read(menuProvider.notifier).state = null;
       resultController.state = AsyncData(itemIds);
       return true;
-    } catch (error) {
+    } catch (error, stackTrace) {
       if (!mounted || requestSequence != _filterRequestSequence) return false;
-      resultController.state = previousResult;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not apply menu filters: $error')),
+      final exception = ErrorHandler.handle(
+        error,
+        stackTrace: stackTrace,
+        context: 'Menu',
+        operation: 'apply menu filters',
       );
+      resultController.state = AsyncError<List<String>>(exception, stackTrace);
       return false;
     }
   }
@@ -200,15 +212,55 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
       _ => ref.watch(filterValueOptionsProvider),
     };
     final productsAsync = ref.watch(menuProductsProvider);
-    final addresses = ref.watch(addressControllerProvider).valueOrNull ??
-        const <AddressModel>[];
+    final addressesAsync = ref.watch(addressControllerProvider);
+    final addresses = addressesAsync.valueOrNull ?? const <AddressModel>[];
     final defaultAddress =
         addresses.where((address) => address.isDefault).firstOrNull;
     final selectedAddress = ref.watch(selectedAddressProvider) ??
         defaultAddress ??
         (addresses.isEmpty ? null : addresses.first);
     final rewardWallet = ref.watch(rewardWalletProvider(0));
+    final serverProgressAsync = ref.watch(serverCartOfferProgressProvider);
+    final filterResult = ref.watch(menuFilterResultProvider);
     final hasNoProducts = productsAsync.asData?.value.isEmpty ?? false;
+    final screenError = screenErrorForValues(
+      values: <AsyncValue<dynamic>>[
+        allProductsAsync,
+        filterValueOptionsAsync,
+        productsAsync,
+        addressesAsync,
+        rewardWallet,
+        serverProgressAsync,
+        if (filterResult != null) filterResult,
+      ],
+      onRetry: () {
+        ref.invalidate(productsProvider);
+        ref.invalidate(categoriesProvider);
+        ref.invalidate(tagsProvider);
+        ref.invalidate(preparationsProvider);
+        ref.invalidate(regionalitiesProvider);
+        ref.invalidate(filterValueOptionsProvider);
+        ref.invalidate(addressControllerProvider);
+        ref.invalidate(rewardWalletProvider(0));
+        ref.invalidate(serverCartOfferProgressProvider);
+        if (filterResult?.hasError == true) {
+          unawaited(
+            _applyMenuFilters(
+              filterType: filterType,
+              filterValue: filterValue,
+              sortOrder: sortOrder,
+            ),
+          );
+        }
+      },
+    );
+    if (screenError != null) {
+      return Scaffold(
+        backgroundColor: AppColors.background,
+        body: screenError,
+      );
+    }
+
     return SafeArea(
       bottom: false,
       child: CustomScrollView(
@@ -488,10 +540,9 @@ class _FilterTypeSheetState extends ConsumerState<_FilterTypeSheet> {
 
   Future<void> _apply() async {
     setState(() => _isApplying = true);
-    final applied = await widget.onApply(_filterType, _sortOrder);
+    await widget.onApply(_filterType, _sortOrder);
     if (!mounted) return;
-    if (applied) Navigator.of(context).pop();
-    setState(() => _isApplying = false);
+    Navigator.of(context).pop();
   }
 
   Widget _option({

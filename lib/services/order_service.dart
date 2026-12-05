@@ -71,31 +71,25 @@ class OrderService {
       };
     }).toList();
 
-    try {
-      final result = await _functions.httpsCallable('createStaffOrder').call({
-        'items': cleanItems,
-        'order_type': orderType,
-        'table_number': tableNumber,
-        'customer_name':
-            customerName.trim().isEmpty ? 'Walk-in' : customerName.trim(),
-        'customer_phone': customerPhone.trim(),
-        'delivery_address': deliveryAddress?.trim() ?? '',
-        'coupon_code': couponCode?.trim(),
-        'payment_method': paymentMethod?.toLowerCase().trim(),
-        'notes': notes?.trim(),
-        'apply_long_distance_fee': applyLongDistanceFee,
-      });
+    final result = await _functions.httpsCallable('createStaffOrder').call({
+      'items': cleanItems,
+      'order_type': orderType,
+      'table_number': tableNumber,
+      'customer_name':
+          customerName.trim().isEmpty ? 'Walk-in' : customerName.trim(),
+      'customer_phone': customerPhone.trim(),
+      'delivery_address': deliveryAddress?.trim() ?? '',
+      'coupon_code': couponCode?.trim(),
+      'payment_method': paymentMethod?.toLowerCase().trim(),
+      'notes': notes?.trim(),
+      'apply_long_distance_fee': applyLongDistanceFee,
+    });
 
-      final data = result.data;
-      if (data is! Map) {
-        throw StateError('createStaffOrder returned invalid response');
-      }
-      return OrderModel.fromJson(Map<String, dynamic>.from(data));
-    } on FirebaseFunctionsException catch (e) {
-      throw Exception(e.message ?? 'Failed to create staff order');
-    } catch (e) {
-      throw Exception('Failed to create staff order: $e');
+    final data = result.data;
+    if (data is! Map) {
+      throw StateError('createStaffOrder returned invalid response');
     }
+    return OrderModel.fromJson(Map<String, dynamic>.from(data));
   }
 
   /// Marks an order as paid (cash / upi / card) via Cloud Function.
@@ -118,25 +112,19 @@ class OrderService {
       throw Exception('Payment method must be cash, upi or card');
     }
 
-    try {
-      final result = await _functions.httpsCallable('settleOrder').call({
-        'order_id': orderId.trim(),
-        'payment_method': method,
-        if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
-        'apply_late_night_fee': applyLateNightFee,
-        'apply_long_distance_fee': applyLongDistanceFee,
-      });
+    final result = await _functions.httpsCallable('settleOrder').call({
+      'order_id': orderId.trim(),
+      'payment_method': method,
+      if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
+      'apply_late_night_fee': applyLateNightFee,
+      'apply_long_distance_fee': applyLongDistanceFee,
+    });
 
-      final data = result.data;
-      if (data is! Map) {
-        throw StateError('settleOrder returned invalid response');
-      }
-      return OrderModel.fromJson(Map<String, dynamic>.from(data));
-    } on FirebaseFunctionsException catch (e) {
-      throw Exception(e.message ?? 'Failed to settle order');
-    } catch (e) {
-      throw Exception('Failed to settle order: $e');
+    final data = result.data;
+    if (data is! Map) {
+      throw StateError('settleOrder returned invalid response');
     }
+    return OrderModel.fromJson(Map<String, dynamic>.from(data));
   }
 
   /// Starts checkout through the secure createUserOrder callable.
@@ -160,29 +148,23 @@ class OrderService {
       throw Exception('Order must contain at least one item.');
     }
 
-    try {
-      final result = await _functions.httpsCallable('createUserOrder').call({
-        'items': items,
-        'coupon_code': couponCode?.trim(),
-        'offer_id': offerId?.trim(),
-        'delivery_address': deliveryAddress.trim(),
-        'delivery_sub_address': deliverySubAddress.trim(),
-        'payment_method': paymentMethod.trim().toLowerCase(),
-        'customer_name': customerName?.trim(),
-        'customer_phone': customerPhone?.trim(),
-        'reward_points_to_use': rewardPointsToUse,
-        'idempotency_key': idempotencyKey,
-      });
-      final data = result.data;
-      if (data is! Map) {
-        throw StateError('createUserOrder returned invalid response');
-      }
-      return OrderModel.fromJson(Map<String, dynamic>.from(data));
-    } on FirebaseFunctionsException catch (e) {
-      throw Exception(e.message ?? 'Failed to place order');
-    } catch (e) {
-      throw Exception('Failed to place order: $e');
+    final result = await _functions.httpsCallable('createUserOrder').call({
+      'items': items,
+      'coupon_code': couponCode?.trim(),
+      'offer_id': offerId?.trim(),
+      'delivery_address': deliveryAddress.trim(),
+      'delivery_sub_address': deliverySubAddress.trim(),
+      'payment_method': paymentMethod.trim().toLowerCase(),
+      'customer_name': customerName?.trim(),
+      'customer_phone': customerPhone?.trim(),
+      'reward_points_to_use': rewardPointsToUse,
+      'idempotency_key': idempotencyKey,
+    });
+    final data = result.data;
+    if (data is! Map) {
+      throw StateError('createUserOrder returned invalid response');
     }
+    return OrderModel.fromJson(Map<String, dynamic>.from(data));
   }
 
   // ===========================================================================
@@ -384,7 +366,7 @@ class OrderService {
         'updateOrderStatus failed unexpectedly '
         '(order: ${orderId.trim()}, ${e.runtimeType}): $e',
       );
-      throw Exception('Failed to update order status: $e');
+      rethrow;
     }
   }
 

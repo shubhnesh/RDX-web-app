@@ -4,6 +4,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 
 import '../core/cache/cache_keys.dart';
 import '../core/cache/cache_service.dart';
+import '../core/errors/error_mapper.dart';
+import '../core/errors/error_type.dart';
 import '../models/coupon_model.dart';
 
 /// Secure coupon service for the user app.
@@ -232,22 +234,24 @@ class CouponService {
         applicableSubCategoryId: map['applicable_sub_category_id']?.toString(),
         applicableItemId: map['applicable_item_id']?.toString(),
       );
-    } on FirebaseFunctionsException catch (e) {
-      return SecureCouponValidation(
-        valid: false,
-        message: e.code == 'unauthenticated'
-            ? 'Your sign-in session could not be verified. Please sign in again.'
-            : e.message ?? 'Could not verify code. Try again.',
+    } on FirebaseFunctionsException catch (error, stackTrace) {
+      final mapped = ErrorMapper.map(error, stackTrace);
+      if (mapped.type == ErrorType.validation) {
+        return SecureCouponValidation(
+          valid: false,
+          message: mapped.message,
+        );
+      }
+      Error.throwWithStackTrace(mapped, stackTrace);
+    } on FirebaseAuthException catch (error, stackTrace) {
+      Error.throwWithStackTrace(
+        ErrorMapper.map(error, stackTrace),
+        stackTrace,
       );
-    } on FirebaseAuthException {
-      return const SecureCouponValidation(
-        valid: false,
-        message: 'Your sign-in session expired. Please sign in again.',
-      );
-    } catch (_) {
-      return const SecureCouponValidation(
-        valid: false,
-        message: 'Could not verify code. Try again.',
+    } catch (error, stackTrace) {
+      Error.throwWithStackTrace(
+        ErrorMapper.map(error, stackTrace),
+        stackTrace,
       );
     }
   }

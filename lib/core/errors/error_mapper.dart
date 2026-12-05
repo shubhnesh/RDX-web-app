@@ -31,7 +31,8 @@ class ErrorMapper {
 
     if (error is SocketException) {
       return NetworkException(
-        message: 'Something went wrong',
+        message:
+            'Unable to connect. Check your internet connection and try again.',
         technicalMessage: error.message,
         cause: error,
         stackTrace: stackTrace,
@@ -41,7 +42,7 @@ class ErrorMapper {
 
     if (error is async.TimeoutException) {
       return TimeoutException(
-        message: 'Something went wrong',
+        message: 'The request timed out. Check your connection and try again.',
         technicalMessage: error.message,
         cause: error,
         stackTrace: stackTrace,
@@ -60,7 +61,8 @@ class ErrorMapper {
 
     if (error is HttpException) {
       return NetworkException(
-        message: 'Something went wrong',
+        message:
+            'Unable to reach the service. Check your connection and try again.',
         technicalMessage: error.message,
         cause: error,
         stackTrace: stackTrace,
@@ -80,45 +82,87 @@ class ErrorMapper {
     StackTrace? stackTrace,
   ) {
     // Keep messages product-safe; do not leak codes or internal details.
-    final String userMessage;
     switch (e.code) {
       case 'invalid-verification-code':
-        userMessage = 'That code is incorrect. Please check and try again.';
-        break;
+        return ValidationException(
+          message: 'That code is incorrect. Please check and try again.',
+          technicalMessage: '${e.code}: ${e.message}',
+          cause: e,
+          stackTrace: stackTrace,
+          code: e.code,
+        );
       case 'session-expired':
-        userMessage =
-            'This code has expired. Tap Resend OTP to get a new one.';
-        break;
+        return ValidationException(
+          message: 'This code has expired. Tap Resend OTP to get a new one.',
+          technicalMessage: '${e.code}: ${e.message}',
+          cause: e,
+          stackTrace: stackTrace,
+          code: e.code,
+        );
       case 'invalid-phone-number':
-        userMessage = 'That phone number looks invalid.';
-        break;
+        return ValidationException(
+          message: 'That phone number looks invalid.',
+          technicalMessage: '${e.code}: ${e.message}',
+          cause: e,
+          stackTrace: stackTrace,
+          code: e.code,
+        );
       case 'too-many-requests':
-        userMessage = 'Too many attempts. Please try again later.';
-        break;
+        return RateLimitException(
+          message: 'Too many attempts. Please try again later.',
+          technicalMessage: '${e.code}: ${e.message}',
+          cause: e,
+          stackTrace: stackTrace,
+          code: e.code,
+        );
+      case 'network-request-failed':
+        return NetworkException(
+          message:
+              'No internet connection. Check your connection and try again.',
+          technicalMessage: '${e.code}: ${e.message}',
+          cause: e,
+          stackTrace: stackTrace,
+          code: e.code,
+        );
       case 'quota-exceeded':
-        userMessage = 'Something went wrong';
-        break;
+        return RateLimitException(
+          message: 'The verification service is temporarily unavailable.',
+          technicalMessage: '${e.code}: ${e.message}',
+          cause: e,
+          stackTrace: stackTrace,
+          code: e.code,
+        );
       case 'app-not-authorized':
       case 'missing-client-identifier':
-        userMessage = 'Something went wrong';
-        break;
-      case 'network-request-failed':
-        userMessage = 'Something went wrong';
-        break;
+        return AuthException(
+          message: 'Unable to verify this app. Please try again later.',
+          technicalMessage: '${e.code}: ${e.message}',
+          cause: e,
+          stackTrace: stackTrace,
+          code: e.code,
+        );
       case 'user-disabled':
-        userMessage = 'Something went wrong';
-        break;
+        return AuthException(
+          message: 'This account cannot be used to sign in.',
+          technicalMessage: '${e.code}: ${e.message}',
+          cause: e,
+          stackTrace: stackTrace,
+          code: e.code,
+        );
       case 'user-not-found':
       case 'wrong-password':
       case 'invalid-credential':
-        userMessage = 'Something went wrong';
-        break;
-      default:
-        userMessage = 'Something went wrong';
+        return AuthException(
+          message: 'The sign-in details could not be verified.',
+          technicalMessage: '${e.code}: ${e.message}',
+          cause: e,
+          stackTrace: stackTrace,
+          code: e.code,
+        );
     }
 
     return AuthException(
-      message: userMessage,
+      message: 'Something went wrong. Please try again.',
       technicalMessage: '${e.code}: ${e.message}',
       cause: e,
       stackTrace: stackTrace,
@@ -134,7 +178,7 @@ class ErrorMapper {
     switch (e.code) {
       case 'permission-denied':
         return PermissionException(
-          message: 'Something went wrong',
+          message: 'You do not have permission to access this information.',
           technicalMessage: e.message,
           cause: e,
           stackTrace: stackTrace,
@@ -142,16 +186,41 @@ class ErrorMapper {
         );
       case 'not-found':
         return NotFoundException(
-          message: 'Something went wrong',
+          message: 'The requested information could not be found.',
           technicalMessage: e.message,
           cause: e,
           stackTrace: stackTrace,
           code: e.code,
         );
       case 'unavailable':
-      case 'deadline-exceeded':
         return NetworkException(
-          message: 'Something went wrong',
+          message:
+              'Unable to reach the service. Check your connection and try again.',
+          technicalMessage: e.message,
+          cause: e,
+          stackTrace: stackTrace,
+          code: e.code,
+        );
+      case 'deadline-exceeded':
+        return TimeoutException(
+          message:
+              'The request timed out. Check your connection and try again.',
+          technicalMessage: e.message,
+          cause: e,
+          stackTrace: stackTrace,
+          code: e.code,
+        );
+      case 'invalid-argument':
+        return ValidationException(
+          message: 'Please check the information and try again.',
+          technicalMessage: e.message,
+          cause: e,
+          stackTrace: stackTrace,
+          code: e.code,
+        );
+      case 'failed-precondition':
+        return ValidationException(
+          message: 'This action is not available right now.',
           technicalMessage: e.message,
           cause: e,
           stackTrace: stackTrace,
@@ -159,7 +228,7 @@ class ErrorMapper {
         );
       case 'resource-exhausted':
         return RateLimitException(
-          message: 'Something went wrong',
+          message: 'Too many requests. Please wait a moment and try again.',
           technicalMessage: e.message,
           cause: e,
           stackTrace: stackTrace,
@@ -167,7 +236,7 @@ class ErrorMapper {
         );
       case 'already-exists':
         return ConflictException(
-          message: 'Something went wrong',
+          message: 'This information already exists.',
           technicalMessage: e.message,
           cause: e,
           stackTrace: stackTrace,
@@ -175,15 +244,15 @@ class ErrorMapper {
         );
       case 'unauthenticated':
         return AuthException(
-          message: 'Something went wrong',
+          message: 'Your session has expired. Please sign in and try again.',
           technicalMessage: e.message,
           cause: e,
           stackTrace: stackTrace,
           code: e.code,
         );
       case 'cancelled':
-        return NetworkException(
-          message: 'Something went wrong',
+        return UnknownException(
+          message: 'This request was cancelled. Please try again.',
           technicalMessage: e.message,
           cause: e,
           stackTrace: stackTrace,

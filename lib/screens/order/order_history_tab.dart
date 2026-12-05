@@ -5,6 +5,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:rdx_app/widgets/custom_button.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/text_styles.dart';
+import '../../core/utils/error_utils.dart';
 import '../../core/utils/responsive.dart';
 import '../../core/router/app_router.dart';
 import '../../models/order_history_item_model.dart';
@@ -31,6 +32,16 @@ class OrderHistoryTab extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ordersAsync = ref.watch(orderHistoryProvider);
+    final screenError = screenErrorForValues(
+      values: <AsyncValue<dynamic>>[ordersAsync],
+      onRetry: () => ref.invalidate(userOrdersProvider),
+    );
+    if (screenError != null) {
+      return Scaffold(
+        backgroundColor: AppColors.background,
+        body: screenError,
+      );
+    }
 
     return SafeArea(
       bottom: false,

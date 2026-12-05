@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
+import '../../core/errors/error_handler.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/text_styles.dart';
+import '../../core/utils/error_utils.dart';
 import '../../core/utils/responsive.dart';
 import '../../core/router/app_router.dart';
 import '../../providers/auth_provider.dart';
@@ -21,6 +23,17 @@ class SettingScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final profileAsync = ref.watch(profileControllerProvider);
+    if (profileAsync.isScreenError) {
+      return Scaffold(
+        backgroundColor: AppColors.background,
+        body: screenErrorView(
+          profileAsync.error!,
+          stackTrace: profileAsync.stackTrace,
+          onRetry: () => ref.read(profileControllerProvider.notifier).load(),
+          onBack: () => context.go(AppRoutes.home),
+        ),
+      );
+    }
     final profile = profileAsync.valueOrNull;
     final initial = RdxHeader.accountInitial(profile?.fullName);
     final gutter = context.screenGutter;
@@ -217,11 +230,17 @@ class SettingScreen extends ConsumerWidget {
                     try {
                       await ref.read(authServiceProvider).signOut();
                       if (context.mounted) context.go(AppRoutes.login);
-                    } catch (error) {
+                    } catch (error, stackTrace) {
                       if (!context.mounted) return;
+                      final exception = ErrorHandler.handle(
+                        error,
+                        stackTrace: stackTrace,
+                        context: 'Settings',
+                        operation: 'sign out',
+                      );
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
-                          content: Text('Could not sign out: $error'),
+                          content: Text(exception.message),
                         ),
                       );
                     }

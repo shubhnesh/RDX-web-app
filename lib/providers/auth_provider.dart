@@ -1,5 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../core/errors/app_exception.dart';
 import '../core/errors/error_handler.dart';
 import '../services/auth_service.dart';
 
@@ -15,28 +16,30 @@ final authStateProvider = StreamProvider<User?>((ref) {
 class OtpState {
   final String? verificationId;
   final bool isLoading;
-  final String? error;
+  final AppException? exception;
   final String phoneNumber;
 
   const OtpState({
     this.verificationId,
     this.isLoading = false,
-    this.error,
+    this.exception,
     this.phoneNumber = '',
   });
+
+  String? get error => exception?.message;
 
   OtpState copyWith({
     String? verificationId,
     bool? isLoading,
-    // Use a sentinel so callers can explicitly clear the error (pass null)
-    // without it being silently overwritten on every unrelated update.
-    Object? error = _unset,
+    Object? exception = _unset,
     String? phoneNumber,
   }) {
     return OtpState(
       verificationId: verificationId ?? this.verificationId,
       isLoading: isLoading ?? this.isLoading,
-      error: identical(error, _unset) ? this.error : error as String?,
+      exception: identical(exception, _unset)
+          ? this.exception
+          : exception as AppException?,
       phoneNumber: phoneNumber ?? this.phoneNumber,
     );
   }
@@ -62,13 +65,16 @@ class OtpController extends StateNotifier<OtpState> {
         onCodeSent: (verificationId) {
           if (requestGeneration != _requestGeneration) return;
           state = state.copyWith(
-              isLoading: false, verificationId: verificationId, error: null);
+            isLoading: false,
+            verificationId: verificationId,
+            exception: null,
+          );
         },
         onError: (e) {
           if (requestGeneration != _requestGeneration) return;
           state = state.copyWith(
             isLoading: false,
-            error: _friendlyError(e, operation: 'send OTP'),
+            exception: _mapError(e, operation: 'send OTP'),
           );
         },
         onAutoVerified: (_) {
@@ -80,8 +86,8 @@ class OtpController extends StateNotifier<OtpState> {
       if (requestGeneration != _requestGeneration) return;
       state = state.copyWith(
         isLoading: false,
-        error: state.error ??
-            _friendlyError(
+        exception: state.exception ??
+            _mapError(
               e,
               stackTrace: stackTrace,
               operation: 'send OTP',
@@ -93,22 +99,25 @@ class OtpController extends StateNotifier<OtpState> {
   Future<bool> verifyOtp(String smsCode) async {
     if (state.verificationId == null) {
       state = state.copyWith(
-        error: 'Verification session expired. Tap Resend OTP and try again.',
+        exception: const ValidationException(
+          message:
+              'Verification session expired. Tap Resend OTP and try again.',
+        ),
       );
       return false;
     }
-    state = state.copyWith(isLoading: true, error: null);
+    state = state.copyWith(isLoading: true, exception: null);
     try {
       await _authService.verifyOtp(
         verificationId: state.verificationId!,
         smsCode: smsCode,
       );
-      state = state.copyWith(isLoading: false, error: null);
+      state = state.copyWith(isLoading: false, exception: null);
       return true;
     } catch (e, stackTrace) {
       state = state.copyWith(
         isLoading: false,
-        error: _friendlyError(
+        exception: _mapError(
           e,
           stackTrace: stackTrace,
           operation: 'verify OTP',
@@ -119,7 +128,7 @@ class OtpController extends StateNotifier<OtpState> {
   }
 
   Future<bool> signInWithGoogle() async {
-    state = state.copyWith(isLoading: true, error: null);
+    state = state.copyWith(isLoading: true, exception: null);
     try {
       final result = await _authService.signInWithGoogle();
       state = state.copyWith(isLoading: false);
@@ -127,7 +136,7 @@ class OtpController extends StateNotifier<OtpState> {
     } catch (e, stackTrace) {
       state = state.copyWith(
         isLoading: false,
-        error: _friendlyError(
+        exception: _mapError(
           e,
           stackTrace: stackTrace,
           operation: 'Google sign-in',
@@ -137,7 +146,7 @@ class OtpController extends StateNotifier<OtpState> {
     }
   }
 
-  String _friendlyError(
+  AppException _mapError(
     Object error, {
     StackTrace? stackTrace,
     required String operation,
@@ -147,7 +156,7 @@ class OtpController extends StateNotifier<OtpState> {
       stackTrace: stackTrace,
       context: 'Authentication',
       operation: operation,
-    ).message;
+    );
   }
 }
 

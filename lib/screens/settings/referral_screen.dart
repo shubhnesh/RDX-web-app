@@ -10,6 +10,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../core/router/app_router.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/text_styles.dart';
+import '../../core/utils/error_utils.dart';
 import '../../core/utils/responsive.dart';
 import '../../models/referral_models.dart';
 import '../../providers/auth_provider.dart';
@@ -63,6 +64,38 @@ class _ReferralScreenState extends ConsumerState<ReferralScreen> {
   Widget build(BuildContext context) {
     final auth = ref.watch(authStateProvider);
     final state = ref.watch(referralControllerProvider);
+
+    if (auth.isScreenError) {
+      return Scaffold(
+        backgroundColor: AppColors.background,
+        body: screenErrorView(
+          auth.error!,
+          stackTrace: auth.stackTrace,
+          onRetry: () => ref.invalidate(authStateProvider),
+          onBack:
+              widget.isFirstLogin ? null : () => context.go(AppRoutes.profile),
+        ),
+      );
+    }
+
+    if (auth.valueOrNull != null && state.error != null) {
+      return Scaffold(
+        backgroundColor: AppColors.background,
+        body: screenErrorView(
+          state.error!,
+          onRetry: () {
+            final controller = ref.read(referralControllerProvider.notifier);
+            if (ref.read(referralControllerProvider).overview == null) {
+              unawaited(controller.load(forceRefresh: true));
+            } else {
+              unawaited(controller.loadMore());
+            }
+          },
+          onBack:
+              widget.isFirstLogin ? null : () => context.go(AppRoutes.profile),
+        ),
+      );
+    }
 
     return PopScope(
       canPop: !widget.isFirstLogin,

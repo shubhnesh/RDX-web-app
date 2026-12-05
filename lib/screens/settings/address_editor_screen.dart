@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/errors/error_handler.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/text_styles.dart';
 import '../../core/utils/responsive.dart';
@@ -110,12 +111,17 @@ class _AddressEditorScreenState extends ConsumerState<AddressEditorScreen> {
       if (!mounted) return;
       ref.read(selectedAddressProvider.notifier).state = savedAddress;
       if (mounted) context.pop(savedAddress);
-    } catch (_) {
+    } catch (error, stackTrace) {
       if (!mounted) return;
       setState(() => _isSaving = false);
+      final exception = ErrorHandler.handle(
+        error,
+        stackTrace: stackTrace,
+        context: 'Saved addresses',
+        operation: _isEditing ? 'update address' : 'add address',
+      );
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text('Could not save address. Please try again.')),
+        SnackBar(content: Text(exception.message)),
       );
     }
   }
@@ -153,7 +159,8 @@ class _AddressEditorScreenState extends ConsumerState<AddressEditorScreen> {
             SizedBox(height: context.h(8)),
             Text(
               'Save this location for faster checkout next time.',
-              style: AppTextStyles.body(context).copyWith(color: AppColors.textMuted),
+              style: AppTextStyles.body(context)
+                  .copyWith(color: AppColors.textMuted),
             ),
             SizedBox(height: context.h(28)),
             Text(
@@ -259,13 +266,17 @@ class _AddressEditorScreenState extends ConsumerState<AddressEditorScreen> {
         ref.read(selectedAddressProvider.notifier).state = null;
       }
       context.pop();
-    } catch (_) {
+    } catch (error, stackTrace) {
       if (!mounted) return;
       setState(() => _isDeleting = false);
+      final exception = ErrorHandler.handle(
+        error,
+        stackTrace: stackTrace,
+        context: 'Saved addresses',
+        operation: 'delete address',
+      );
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Could not delete address. Please try again.'),
-        ),
+        SnackBar(content: Text(exception.message)),
       );
     }
   }
@@ -297,7 +308,8 @@ class _AddressEditorScreenState extends ConsumerState<AddressEditorScreen> {
           decoration: InputDecoration(
             hintText: hint,
             counterText: maxLength == null ? null : '',
-            hintStyle: AppTextStyles.bodyLarge(context).copyWith(color: AppColors.textMuted),
+            hintStyle: AppTextStyles.bodyLarge(context)
+                .copyWith(color: AppColors.textMuted),
             filled: true,
             fillColor: AppColors.surfaceLight,
             contentPadding: EdgeInsets.symmetric(

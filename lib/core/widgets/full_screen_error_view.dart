@@ -6,9 +6,8 @@ import '../utils/responsive.dart';
 
 /// Mandatory full-screen error presentation.
 ///
-/// Hides all sibling content of the current route/screen and shows only a
-/// centred, user-friendly message. No buttons, no technical details, no
-/// retry UI.
+/// Hides all sibling content of the current route/screen and shows a
+/// centred, user-friendly message with optional retry and navigation actions.
 class FullScreenErrorView extends StatelessWidget {
   const FullScreenErrorView({
     super.key,
@@ -16,12 +15,16 @@ class FullScreenErrorView extends StatelessWidget {
     this.supportText = 'Please try again later.',
     this.onRetry,
     this.retryLabel = 'Try again',
+    this.onBack,
+    this.backLabel = 'Go back',
   });
 
   final String message;
   final String? supportText;
   final VoidCallback? onRetry;
   final String retryLabel;
+  final VoidCallback? onBack;
+  final String backLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -57,6 +60,13 @@ class FullScreenErrorView extends StatelessWidget {
                     FilledButton(
                       onPressed: onRetry,
                       child: Text(retryLabel),
+                    ),
+                  ],
+                  if (onBack != null) ...[
+                    SizedBox(height: context.h(8)),
+                    TextButton(
+                      onPressed: onBack,
+                      child: Text(backLabel),
                     ),
                   ],
                 ],

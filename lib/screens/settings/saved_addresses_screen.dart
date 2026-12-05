@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../core/errors/error_handler.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/text_styles.dart';
+import '../../core/utils/error_utils.dart';
 import '../../core/utils/responsive.dart';
 import '../../core/router/app_router.dart';
 import '../../models/address_model.dart';
@@ -36,6 +38,18 @@ class _SavedAddressesScreenState extends ConsumerState<SavedAddressesScreen> {
   @override
   Widget build(BuildContext context) {
     final addressesAsync = ref.watch(addressControllerProvider);
+    if (addressesAsync.isScreenError) {
+      return Scaffold(
+        backgroundColor: AppColors.background,
+        body: screenErrorView(
+          addressesAsync.error!,
+          stackTrace: addressesAsync.stackTrace,
+          onRetry: () => ref.read(addressControllerProvider.notifier).load(),
+          onBack: () =>
+              context.canPop() ? context.pop() : context.go(AppRoutes.profile),
+        ),
+      );
+    }
     final addresses = addressesAsync.valueOrNull ?? [];
     final hasReachedAddressLimit = addresses.length >= maxSavedAddresses;
     final selectedAddress = ref.watch(selectedAddressProvider);
@@ -118,8 +132,12 @@ class _SavedAddressesScreenState extends ConsumerState<SavedAddressesScreen> {
                                           hasReachedAddressLimit
                                               ? '$maxSavedAddresses addresses filled'
                                               : 'Add New Address',
-                                          style:
-                                              AppTextStyles.bodyLargeSemi(context).copyWith(color: hasReachedAddressLimit ? AppColors.textMuted : null),
+                                          style: AppTextStyles.bodyLargeSemi(
+                                                  context)
+                                              .copyWith(
+                                                  color: hasReachedAddressLimit
+                                                      ? AppColors.textMuted
+                                                      : null),
                                         ),
                                         SizedBox(height: context.h(2)),
                                         Text(
@@ -127,7 +145,10 @@ class _SavedAddressesScreenState extends ConsumerState<SavedAddressesScreen> {
                                               ? 'You can save up to $maxSavedAddresses addresses'
                                               : 'Pin a new delivery location',
                                           style:
-                                              AppTextStyles.bodySmall(context).copyWith(color: AppColors.textMuted),
+                                              AppTextStyles.bodySmall(context)
+                                                  .copyWith(
+                                                      color:
+                                                          AppColors.textMuted),
                                         ),
                                       ],
                                     ),
@@ -147,7 +168,8 @@ class _SavedAddressesScreenState extends ConsumerState<SavedAddressesScreen> {
                             widget.selectionMode
                                 ? 'CHOOSE DELIVERY ADDRESS'
                                 : 'PINNED LOCATIONS',
-                            style: AppTextStyles.bodySmallSemi(context).copyWith(letterSpacing: 0.8),
+                            style: AppTextStyles.bodySmallSemi(context)
+                                .copyWith(letterSpacing: 0.8),
                           ),
                           SizedBox(height: context.h(12)),
                           ...addresses.map(
@@ -218,7 +240,8 @@ class _SavedAddressesScreenState extends ConsumerState<SavedAddressesScreen> {
                                               child: isSelected
                                                   ? Icon(
                                                       Icons.check,
-                                                      color: AppColors.textPrimary,
+                                                      color:
+                                                          AppColors.textPrimary,
                                                       size: context.w(16),
                                                     )
                                                   : null,
@@ -256,7 +279,7 @@ class _SavedAddressesScreenState extends ConsumerState<SavedAddressesScreen> {
                                                                 .primaryRed
                                                             : AppColors
                                                                 .textSecondary,
-),
+                                                  ),
                                                   maxLines: label.isEmpty &&
                                                           tag.isEmpty
                                                       ? null
@@ -272,7 +295,11 @@ class _SavedAddressesScreenState extends ConsumerState<SavedAddressesScreen> {
                                                 Text(
                                                   tag,
                                                   style:
-                                                      AppTextStyles.bodySmall(context).copyWith(color: AppColors.primaryRed),
+                                                      AppTextStyles.bodySmall(
+                                                              context)
+                                                          .copyWith(
+                                                              color: AppColors
+                                                                  .primaryRed),
                                                 ),
                                               ],
                                               if (addressLine.isNotEmpty &&
@@ -281,8 +308,11 @@ class _SavedAddressesScreenState extends ConsumerState<SavedAddressesScreen> {
                                                 SizedBox(height: context.h(6)),
                                                 Text(
                                                   addressLine,
-                                                  style:
-                                                      AppTextStyles.bodySmall(context).copyWith(color: AppColors.textSecondary),
+                                                  style: AppTextStyles
+                                                          .bodySmall(context)
+                                                      .copyWith(
+                                                          color: AppColors
+                                                              .textSecondary),
                                                 ),
                                               ],
                                               if (address.badge.isNotEmpty) ...[
@@ -384,10 +414,16 @@ class _SavedAddressesScreenState extends ConsumerState<SavedAddressesScreen> {
       if (!mounted) return;
       ref.read(selectedAddressProvider.notifier).state = savedAddress;
       context.pop<AddressModel>(savedAddress);
-    } catch (error) {
+    } catch (error, stackTrace) {
       if (!mounted) return;
+      final exception = ErrorHandler.handle(
+        error,
+        stackTrace: stackTrace,
+        context: 'Saved addresses',
+        operation: 'set default address',
+      );
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not set default address: $error')),
+        SnackBar(content: Text(exception.message)),
       );
     }
   }

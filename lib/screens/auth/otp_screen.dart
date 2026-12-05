@@ -4,9 +4,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pin_code_fields/pin_code_fields.dart';
+import '../../core/errors/app_exception.dart';
+import '../../core/errors/error_handler.dart';
+import '../../core/errors/error_type.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/text_styles.dart';
 import '../../core/utils/responsive.dart';
+import '../../core/utils/error_utils.dart';
 import '../../core/router/app_router.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/bootstrap_provider.dart';
@@ -35,6 +39,9 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
 
   // Inline error shown under the boxes (replaces the snackbar for bad codes).
   String? _errorText;
+  AppException? _screenException;
+  bool _verificationSucceeded = false;
+  bool _screenErrorIsResend = false;
 
   @override
   void initState() {
@@ -78,16 +85,49 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
 
       if (!mounted) return;
       if (!success) {
+        final exception = ref.read(otpControllerProvider).exception;
+        if (exception != null && exception.type != ErrorType.validation) {
+          setState(() {
+            _isVerifying = false;
+            _screenException = exception;
+          });
+          return;
+        }
         HapticFeedback.mediumImpact();
-        final error = ref.read(otpControllerProvider).error;
+        final error = exception?.message;
         _otpController.clear();
         setState(() {
           _isVerifying = false;
-          _errorText = error?.toString() ?? 'Invalid code. Please try again.';
+          _errorText = error ?? 'Invalid code. Please try again.';
         });
         return;
       }
 
+      _verificationSucceeded = true;
+      await _continueAfterVerification();
+    } catch (error, stackTrace) {
+      if (!mounted) return;
+      setState(() {
+        _isVerifying = false;
+        _screenException = ErrorHandler.handle(
+          error,
+          stackTrace: stackTrace,
+          context: 'Authentication',
+          operation: 'verify OTP',
+        );
+        _screenErrorIsResend = false;
+      });
+    }
+  }
+
+  Future<void> _continueAfterVerification() async {
+    if (!mounted) return;
+    setState(() {
+      _isVerifying = true;
+      _screenException = null;
+    });
+
+    try {
       await UserService().ensureUserDoc();
       if (!mounted) return;
 
@@ -100,9 +140,13 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
           context.go(AppRoutes.firstLoginReferral);
           return;
         }
-      } catch (error) {
-        debugPrint(
-            '[Referral] Could not check first-login opportunity: $error');
+      } catch (error, stackTrace) {
+        ErrorHandler.handle(
+          error,
+          stackTrace: stackTrace,
+          context: 'Authentication',
+          operation: 'check first-login referral',
+        );
       }
 
       if (await FirstLoginSetupService.shouldShowProfileSetup) {
@@ -110,39 +154,64 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
         context.go(AppRoutes.firstLoginSetup);
         return;
       }
-      // Theme selection screen disabled for first-time login
-      // if (!await FirstLoginSetupService.isThemeModeSelected) {
-      //   if (!mounted) return;
-      //   context.go(AppRoutes.firstLoginTheme);
-      //   return;
-      // }
 
       if (!mounted) return;
       final bootstrapFuture = ref.read(appBootstrapProvider.future);
       context.go(AppRoutes.home);
       unawaited(
-          bootstrapFuture.catchError((Object error, StackTrace stackTrace) {
-        debugPrint('App bootstrap after OTP sign-in failed: $error');
-      }));
-    } catch (error, stackTrace) {
-      debugPrint('Could not continue after OTP verification: $error');
-      debugPrintStack(stackTrace: stackTrace);
-      if (!mounted) return;
-      setState(() => _isVerifying = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Could not finish signing in. Please try again.'),
-        ),
+        bootstrapFuture.catchError((Object error, StackTrace stackTrace) {
+          ErrorHandler.handle(
+            error,
+            stackTrace: stackTrace,
+            context: 'App bootstrap',
+            operation: 'load initial app data',
+          );
+        }),
       );
+    } catch (error, stackTrace) {
+      if (!mounted) return;
+      setState(() {
+        _isVerifying = false;
+        _screenException = ErrorHandler.handle(
+          error,
+          stackTrace: stackTrace,
+          context: 'Authentication',
+          operation: 'complete sign-in',
+        );
+        _screenErrorIsResend = false;
+      });
     }
   }
 
-  void _resend() {
+  Future<void> _retryScreenError() {
+    if (_screenErrorIsResend) return _resend();
+    return _verificationSucceeded
+        ? _continueAfterVerification()
+        : _verify(_otpController.text);
+  }
+
+  Future<void> _resend() async {
     HapticFeedback.selectionClick();
     _otpController.clear();
-    setState(() => _errorText = null);
-    ref.read(otpControllerProvider.notifier).sendOtp(widget.phoneNumber);
+    setState(() {
+      _errorText = null;
+      _screenException = null;
+      _verificationSucceeded = false;
+      _screenErrorIsResend = false;
+    });
     _startTimer();
+    await ref.read(otpControllerProvider.notifier).sendOtp(widget.phoneNumber);
+    if (!mounted) return;
+    final exception = ref.read(otpControllerProvider).exception;
+    if (exception == null) return;
+    if (exception.type == ErrorType.validation) {
+      setState(() => _errorText = exception.message);
+    } else {
+      setState(() {
+        _screenException = exception;
+        _screenErrorIsResend = true;
+      });
+    }
   }
 
   @override
@@ -154,6 +223,20 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final screenException = _screenException;
+    if (screenException != null) {
+      return Scaffold(
+        backgroundColor: AppColors.background,
+        body: SafeArea(
+          child: screenErrorView(
+            screenException,
+            onRetry: _retryScreenError,
+            onBack: context.canPop() ? () => context.pop() : null,
+          ),
+        ),
+      );
+    }
+
     // Compute a pin-box width that always fits 6 boxes + spacing on any
     // screen, instead of a fixed size that can overflow narrow devices.
     final horizontalPadding = context.screenGutter; // matches page padding

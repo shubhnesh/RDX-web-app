@@ -1,6 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:rdx_app/services/coupon_service.dart';
 
+import '../core/errors/app_exception.dart';
+import '../core/errors/error_handler.dart';
+import '../core/errors/error_type.dart';
 import '../models/coupon_model.dart';
 
 final couponServiceProvider = Provider<CouponService>((ref) {
@@ -32,6 +35,7 @@ class PromoApplyState {
   final bool success;
   final CouponModel? coupon;
   final double discount;
+  final AppException? exception;
 
   const PromoApplyState({
     this.isLoading = false,
@@ -39,6 +43,7 @@ class PromoApplyState {
     this.success = false,
     this.coupon,
     this.discount = 0,
+    this.exception,
   });
 }
 
@@ -123,11 +128,18 @@ class PromoApplyController extends StateNotifier<PromoApplyState> {
         discount: result.discountAmount,
         message: result.message ?? 'Coupon applied successfully!',
       );
-    } catch (_) {
-      state = const PromoApplyState(
+    } catch (error, stackTrace) {
+      final exception = ErrorHandler.handle(
+        error,
+        stackTrace: stackTrace,
+        context: 'Coupons',
+        operation: 'validate coupon',
+      );
+      state = PromoApplyState(
         isLoading: false,
         success: false,
-        message: 'Could not verify code. Try again.',
+        message: exception.message,
+        exception: exception.type == ErrorType.validation ? null : exception,
       );
     }
   }

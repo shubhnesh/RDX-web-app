@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/router/app_router.dart';
+import '../../core/utils/error_utils.dart';
+import '../../core/errors/error_handler.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/text_styles.dart';
 import '../../core/utils/responsive.dart';
@@ -98,10 +100,16 @@ class _PersonalInfoScreenState extends ConsumerState<PersonalInfoScreen> {
       }
       if (!mounted) return;
       context.pop();
-    } catch (e) {
+    } catch (error, stackTrace) {
       if (!mounted) return;
+      final exception = ErrorHandler.handle(
+        error,
+        stackTrace: stackTrace,
+        context: 'Profile',
+        operation: 'update profile',
+      );
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to update: $e')),
+        SnackBar(content: Text(exception.message)),
       );
     } finally {
       if (mounted) setState(() => _isSaving = false);
@@ -117,7 +125,20 @@ class _PersonalInfoScreenState extends ConsumerState<PersonalInfoScreen> {
       }
     });
 
-    final profile = ref.watch(profileControllerProvider).valueOrNull;
+    final profileAsync = ref.watch(profileControllerProvider);
+    if (profileAsync.isScreenError) {
+      return Scaffold(
+        backgroundColor: AppColors.background,
+        body: screenErrorView(
+          profileAsync.error!,
+          stackTrace: profileAsync.stackTrace,
+          onRetry: () => ref.read(profileControllerProvider.notifier).load(),
+          onBack: () =>
+              context.canPop() ? context.pop() : context.go(AppRoutes.profile),
+        ),
+      );
+    }
+    final profile = profileAsync.valueOrNull;
     final gutter = context.screenGutter;
     final avatarSize = context.h(96);
     final initial = RdxHeader.accountInitial(_nameController.text);

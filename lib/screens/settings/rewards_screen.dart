@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/router/app_router.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/text_styles.dart';
+import '../../core/utils/error_utils.dart';
 import '../../core/utils/responsive.dart';
 import '../../models/reward_models.dart';
 import '../../providers/auth_provider.dart';
@@ -19,6 +20,17 @@ class RewardsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final authState = ref.watch(authStateProvider);
+    if (authState.isScreenError) {
+      return Scaffold(
+        backgroundColor: AppColors.background,
+        body: screenErrorView(
+          authState.error!,
+          stackTrace: authState.stackTrace,
+          onRetry: () => ref.invalidate(authStateProvider),
+          onBack: () => context.go(AppRoutes.profile),
+        ),
+      );
+    }
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -125,6 +137,14 @@ class RewardsScreen extends ConsumerWidget {
   Widget _rewardsBody(BuildContext context, WidgetRef ref) {
     final wallet = ref.watch(rewardWalletProvider(0));
     final transactions = ref.watch(rewardTransactionsProvider);
+    final screenError = screenErrorForValues(
+      values: <AsyncValue<dynamic>>[wallet, transactions],
+      onRetry: () {
+        ref.invalidate(rewardWalletProvider(0));
+        ref.invalidate(rewardTransactionsProvider);
+      },
+    );
+    if (screenError != null) return screenError;
 
     return ListView(
       padding: context.defaultScreenPadding(top: context.h(12)),

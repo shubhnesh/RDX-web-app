@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../../core/router/app_router.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/text_styles.dart';
+import '../../core/utils/error_utils.dart';
 import '../../core/utils/responsive.dart';
 import '../../models/customer_notification_model.dart';
 import '../../providers/notification_provider.dart';
@@ -22,6 +23,30 @@ class NotificationsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final notificationsAsync = ref.watch(customerNotificationsProvider);
+    final screenError =
+        notificationsAsync.isScreenError && initialNotification == null
+            ? screenErrorView(
+                notificationsAsync.error!,
+                stackTrace: notificationsAsync.stackTrace,
+                onRetry: () => ref.invalidate(customerNotificationsProvider),
+                fallbackMessage: 'Could not load notifications',
+                supportTextOverride:
+                    'We could not load notifications right now. Please try again.',
+                onBack: () {
+                  if (context.canPop()) {
+                    context.pop();
+                  } else {
+                    context.go(AppRoutes.home);
+                  }
+                },
+              )
+            : null;
+    if (screenError != null) {
+      return Scaffold(
+        backgroundColor: AppColors.background,
+        body: screenError,
+      );
+    }
     final gutter = context.screenGutter;
 
     return Scaffold(

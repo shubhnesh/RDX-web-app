@@ -8,6 +8,8 @@ import 'package:rdx_app/screens/home/widgets/promo_coupon_carousel.dart';
 import 'package:rdx_app/screens/home/widgets/video_promo_carousel.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/text_styles.dart';
+import '../../core/errors/error_handler.dart';
+import '../../core/utils/error_utils.dart';
 import '../../core/utils/responsive.dart';
 import '../../core/router/app_router.dart';
 import '../../models/address_model.dart';
@@ -234,7 +236,7 @@ class HomeTab extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     // Preload the full catalog so Quick Pick sheets open with data ready.
-    ref.watch(productsProvider);
+    final allProductsAsync = ref.watch(productsProvider);
     final productsAsync = ref.watch(popularProductsProvider);
     final topSellingProductsAsync = ref.watch(topSellingProductsProvider);
     final categoriesAsync = ref.watch(categoriesProvider);
@@ -242,6 +244,7 @@ class HomeTab extends ConsumerWidget {
     final offersAsync = ref.watch(offersProvider);
     final addressesAsync = ref.watch(addressControllerProvider);
     final rewardWalletAsync = ref.watch(rewardWalletProvider(0));
+    final serverProgressAsync = ref.watch(serverCartOfferProgressProvider);
     final selectedQuickPick = ref.watch(menuProvider);
     final hasCartOffer = ref.watch(cartProgressOfferProvider) != null;
 
@@ -255,6 +258,36 @@ class HomeTab extends ConsumerWidget {
             (addressesAsync.isLoading && !addressesAsync.hasValue) ||
             (rewardWalletAsync.isLoading && !rewardWalletAsync.hasValue);
     if (isLoadingInitialData) return const HomeScreenShimmer();
+
+    final screenError = screenErrorForValues(
+      values: <AsyncValue<dynamic>>[
+        allProductsAsync,
+        productsAsync,
+        topSellingProductsAsync,
+        categoriesAsync,
+        couponsAsync,
+        offersAsync,
+        addressesAsync,
+        rewardWalletAsync,
+        serverProgressAsync,
+      ],
+      onRetry: () {
+        ref.invalidate(productsProvider);
+        ref.invalidate(topSellingProductsProvider);
+        ref.invalidate(categoriesProvider);
+        ref.invalidate(couponsProvider);
+        ref.invalidate(offersProvider);
+        ref.invalidate(addressControllerProvider);
+        ref.invalidate(rewardWalletProvider(0));
+        ref.invalidate(serverCartOfferProgressProvider);
+      },
+    );
+    if (screenError != null) {
+      return Scaffold(
+        backgroundColor: AppColors.background,
+        body: screenError,
+      );
+    }
 
     final videoHeight = context.h(320);
     final overlap = context.h(28);
@@ -981,10 +1014,16 @@ Future<void> _addProductToCart(
 ) async {
   try {
     await ref.read(cartControllerProvider.notifier).addProduct(product);
-  } catch (error) {
+  } catch (error, stackTrace) {
     if (!context.mounted) return;
+    final exception = ErrorHandler.handle(
+      error,
+      stackTrace: stackTrace,
+      context: 'Home',
+      operation: 'add item to cart',
+    );
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Could not save your cart change: $error')),
+      SnackBar(content: Text(exception.message)),
     );
   }
 }

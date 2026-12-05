@@ -8,6 +8,8 @@ import 'package:rdx_app/models/product_model.dart';
 import 'package:rdx_app/providers/coupon_provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/text_styles.dart';
+import '../../core/errors/error_handler.dart';
+import '../../core/utils/error_utils.dart';
 import '../../core/utils/responsive.dart';
 import '../../core/router/app_router.dart';
 import '../../models/address_model.dart';
@@ -193,6 +195,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
             defaultTargetPlatform == TargetPlatform.iOS);
     final itemTotal = ref.watch(cartTotalProvider);
     final selectedPayment = ref.watch(selectedPaymentProvider);
+    final promoState = ref.watch(promoApplyControllerProvider);
     final checkoutFeesAsync = ref.watch(checkoutFeesProvider);
     final addressesAsync = ref.watch(addressControllerProvider);
     final addresses = addressesAsync.valueOrNull ?? [];
@@ -209,6 +212,44 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         (profileAsync.isLoading && !profileAsync.hasValue) ||
         (rewardWalletAsync.isLoading && !rewardWalletAsync.hasValue) ||
         (checkoutFeesAsync.isLoading && !checkoutFeesAsync.hasValue);
+    final screenError = screenErrorForValues(
+      values: <AsyncValue<dynamic>>[
+        checkoutFeesAsync,
+        addressesAsync,
+        couponsAsync,
+        offersAsync,
+        productsAsync,
+        profileAsync,
+        rewardWalletAsync,
+      ],
+      onRetry: () {
+        ref.invalidate(checkoutFeesProvider);
+        ref.invalidate(addressControllerProvider);
+        ref.invalidate(couponsProvider);
+        ref.invalidate(offersProvider);
+        ref.invalidate(productsProvider);
+        ref.invalidate(profileControllerProvider);
+        ref.invalidate(rewardWalletProvider(0));
+      },
+      onBack: context.canPop() ? () => context.pop() : null,
+    );
+    if (screenError != null) {
+      return Scaffold(
+        backgroundColor: AppColors.background,
+        body: screenError,
+      );
+    }
+    if (promoState.exception case final exception?) {
+      return Scaffold(
+        backgroundColor: AppColors.background,
+        body: screenErrorView(
+          exception,
+          onRetry: () async => _applyCoupon(),
+          onBack: context.canPop() ? () => context.pop() : null,
+        ),
+      );
+    }
+
     final defaultAddresses =
         addresses.where((address) => address.isDefault).toList();
     final selectedAddress = ref.watch(selectedAddressProvider) ??
@@ -223,7 +264,6 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
 
     final appliedCoupon = ref.watch(appliedCouponProvider);
     final selectedOffer = ref.watch(selectedOfferProvider);
-    final promoState = ref.watch(promoApplyControllerProvider);
 
     // ---------- ESTIMATED TOTAL ONLY (server calculates the real one) ----------
     final offerDiscount = selectedOffer != null
@@ -443,14 +483,23 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                                                           .removeProduct(
                                                             item.lineKey,
                                                           );
-                                                    } catch (error) {
+                                                    } catch (error, stackTrace) {
                                                       if (context.mounted) {
+                                                        final exception =
+                                                            ErrorHandler.handle(
+                                                          error,
+                                                          stackTrace:
+                                                              stackTrace,
+                                                          context: 'Cart',
+                                                          operation:
+                                                              'remove item at checkout',
+                                                        );
                                                         ScaffoldMessenger.of(
                                                           context,
                                                         ).showSnackBar(
                                                           SnackBar(
                                                             content: Text(
-                                                              'Could not save your cart change: $error',
+                                                              exception.message,
                                                             ),
                                                           ),
                                                         );
@@ -902,10 +951,16 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                                 });
 
                                 context.go(AppRoutes.orderSuccess);
-                              } catch (e, stackTrace) {
+                              } catch (error, stackTrace) {
+                                final exception = ErrorHandler.handle(
+                                  error,
+                                  stackTrace: stackTrace,
+                                  context: 'Checkout',
+                                  operation: 'place order',
+                                );
                                 if (kDebugMode) {
                                   debugPrint(
-                                    '[Checkout] Order/payment flow failed: $e',
+                                    '[Checkout] Order/payment flow failed: $error',
                                   );
                                   debugPrintStack(stackTrace: stackTrace);
                                 }
@@ -918,11 +973,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                                 if (!context.mounted) return;
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
-                                    content: Text(
-                                      e
-                                          .toString()
-                                          .replaceFirst('Exception: ', ''),
-                                    ),
+                                    content: Text(exception.message),
                                   ),
                                 );
                               }

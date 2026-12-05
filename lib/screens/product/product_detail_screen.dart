@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/errors/error_handler.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/text_styles.dart';
 import '../../core/utils/responsive.dart';
@@ -187,10 +188,16 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
             notes: widget.isCartAddOn ? _notesController.text : '',
             selectedSize: _selectedSizeName,
           );
-    } catch (error) {
+    } catch (error, stackTrace) {
       if (!mounted) return;
+      final exception = ErrorHandler.handle(
+        error,
+        stackTrace: stackTrace,
+        context: 'Product details',
+        operation: 'add item to cart',
+      );
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not save your cart change: $error')),
+        SnackBar(content: Text(exception.message)),
       );
       return;
     }
@@ -499,13 +506,17 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                                 await ref
                                     .read(cartControllerProvider.notifier)
                                     .decrementQuantity(selectedLineKey);
-                              } catch (error) {
+                              } catch (error, stackTrace) {
                                 if (context.mounted) {
+                                  final exception = ErrorHandler.handle(
+                                    error,
+                                    stackTrace: stackTrace,
+                                    context: 'Product details',
+                                    operation: 'decrease cart quantity',
+                                  );
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     SnackBar(
-                                      content: Text(
-                                        'Could not save your cart change: $error',
-                                      ),
+                                      content: Text(exception.message),
                                     ),
                                   );
                                 }
@@ -535,13 +546,17 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                                 await ref
                                     .read(cartControllerProvider.notifier)
                                     .incrementQuantity(selectedLineKey);
-                              } catch (error) {
+                              } catch (error, stackTrace) {
                                 if (context.mounted) {
+                                  final exception = ErrorHandler.handle(
+                                    error,
+                                    stackTrace: stackTrace,
+                                    context: 'Product details',
+                                    operation: 'increase cart quantity',
+                                  );
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     SnackBar(
-                                      content: Text(
-                                        'Could not save your cart change: $error',
-                                      ),
+                                      content: Text(exception.message),
                                     ),
                                   );
                                 }

@@ -1,8 +1,9 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/errors/error_handler.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/text_styles.dart';
+import '../../../core/utils/error_utils.dart';
 import '../../../core/utils/responsive.dart';
 import '../../../models/product_model.dart';
 import '../../../providers/cart_provider.dart';
@@ -50,10 +51,16 @@ class _CartAddOnSheetState extends ConsumerState<CartAddOnSheet> {
   Future<void> _addProduct(BuildContext context, ProductModel product) async {
     try {
       await ref.read(cartControllerProvider.notifier).addProduct(product);
-    } catch (error) {
+    } catch (error, stackTrace) {
       if (!context.mounted) return;
+      final exception = ErrorHandler.handle(
+        error,
+        stackTrace: stackTrace,
+        context: 'Cart',
+        operation: 'add recommended item',
+      );
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not save your cart change: $error')),
+        SnackBar(content: Text(exception.message)),
       );
     }
   }
@@ -76,22 +83,10 @@ class _CartAddOnSheetState extends ConsumerState<CartAddOnSheet> {
           Expanded(
             child: productsAsync.when(
               loading: () => const MenuCatalogLoadingShimmer(),
-              error: (_, __) => Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      'Could not load menu items',
-                      style: AppTextStyles.body(context),
-                    ),
-                    TextButton(
-                      onPressed: () {
-                        ref.invalidate(productsProvider);
-                      },
-                      child: const Text('Retry'),
-                    ),
-                  ],
-                ),
+              error: (error, stackTrace) => screenErrorView(
+                error,
+                stackTrace: stackTrace,
+                onRetry: () => ref.invalidate(productsProvider),
               ),
               data: (products) {
                 final cartItemsById = {
