@@ -644,6 +644,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                                       isAvailable
                                           ? 'Use up to $maxPoints points '
                                               '(₹${(maxPoints * wallet.pointsToRupee).toStringAsFixed(2)}) '
+                                              '· order limit: ${wallet.maxPointsPerOrder} points'
                                           : '',
                                       style: AppTextStyles.bodySmall(context)
                                           .copyWith(

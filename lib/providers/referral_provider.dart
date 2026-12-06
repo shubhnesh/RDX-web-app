@@ -129,8 +129,11 @@ class ReferralController extends StateNotifier<ReferralState> {
     try {
       final nextPage = await _service.getOverview(cursor: cursor);
       if (requestGeneration != _userGeneration) return;
+      final updatedOverview = overview!.append(nextPage);
+      await _service.cacheOverview(updatedOverview);
+      if (requestGeneration != _userGeneration) return;
       state = state.copyWith(
-        overview: overview!.append(nextPage),
+        overview: updatedOverview,
         isLoadingMore: false,
         error: null,
       );

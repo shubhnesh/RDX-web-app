@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -115,6 +116,9 @@ class NotificationService {
 
   Future<void> _authUpdates = Future<void>.value();
   Future<void>? _permissionRequest;
+  String? _registeredUserId;
+  String? _registeredToken;
+  String? _signingOutUserId;
 
   bool get _isSupportedPlatform =>
       !kIsWeb &&
@@ -174,6 +178,13 @@ class NotificationService {
       },
     );
     FirebaseMessaging.onMessageOpenedApp.listen(_handleNotificationTap);
+    FirebaseMessaging.instance.onTokenRefresh.listen(
+      _queueTokenRegistration,
+      onError: (Object error, StackTrace stackTrace) {
+        debugPrint('[Notifications] FCM token refresh failed: $error');
+        debugPrintStack(stackTrace: stackTrace);
+      },
+    );
 
     try {
       final initialMessage =
@@ -220,18 +231,97 @@ class NotificationService {
     _authUpdates = _authUpdates.then((_) async {
       try {
         if (user == null) {
-          await FirebaseMessaging.instance.unsubscribeFromTopic(_customerTopic);
+          try {
+            await FirebaseMessaging.instance
+                .unsubscribeFromTopic(_customerTopic);
+          } finally {
+            _signingOutUserId = null;
+          }
           return;
         }
 
+        if (_signingOutUserId == user.uid) return;
         await _requestPermission();
         if (FirebaseAuth.instance.currentUser?.uid != user.uid) return;
         await FirebaseMessaging.instance.subscribeToTopic(_customerTopic);
+        final token = await FirebaseMessaging.instance.getToken();
+        if (token != null) {
+          await _registerDeviceToken(user, token);
+        }
       } catch (error, stackTrace) {
-        debugPrint('[Notifications] Could not update customer topic: $error');
+        debugPrint(
+          '[Notifications] Could not update notification registration: $error',
+        );
         debugPrintStack(stackTrace: stackTrace);
       }
     });
+  }
+
+  void _queueTokenRegistration(String token) {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null || user.uid == _signingOutUserId) return;
+    _authUpdates = _authUpdates.then((_) async {
+      try {
+        await _registerDeviceToken(user, token);
+      } catch (error, stackTrace) {
+        debugPrint(
+          '[Notifications] Could not save refreshed FCM token: $error',
+        );
+        debugPrintStack(stackTrace: stackTrace);
+      }
+    });
+  }
+
+  Future<void> _registerDeviceToken(User user, String token) async {
+    if (FirebaseAuth.instance.currentUser?.uid != user.uid ||
+        user.uid == _signingOutUserId) {
+      return;
+    }
+    final tokenId = base64Url.encode(utf8.encode(token)).replaceAll('=', '');
+    await FirebaseFirestore.instance
+        .collection('users')
+        .doc(user.uid)
+        .collection('fcm_tokens')
+        .doc(tokenId)
+        .set({
+      'token': token,
+      'platform': defaultTargetPlatform.name,
+      'updated_at': FieldValue.serverTimestamp(),
+    });
+    _registeredUserId = user.uid;
+    _registeredToken = token;
+  }
+
+  Future<void> unregisterCurrentDevice() async {
+    if (!_isSupportedPlatform) return;
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+    _signingOutUserId = user.uid;
+    try {
+      await _authUpdates;
+      if (FirebaseAuth.instance.currentUser?.uid != user.uid) {
+        throw StateError('The signed-in user changed while signing out.');
+      }
+      final token = _registeredUserId == user.uid
+          ? _registeredToken
+          : await FirebaseMessaging.instance.getToken();
+      if (token != null) {
+        final tokenId =
+            base64Url.encode(utf8.encode(token)).replaceAll('=', '');
+        await FirebaseFirestore.instance
+            .collection('users')
+            .doc(user.uid)
+            .collection('fcm_tokens')
+            .doc(tokenId)
+            .delete();
+      }
+      await FirebaseMessaging.instance.unsubscribeFromTopic(_customerTopic);
+      _registeredUserId = null;
+      _registeredToken = null;
+    } catch (_) {
+      _signingOutUserId = null;
+      rethrow;
+    }
   }
 
   void _handleNotificationTap(RemoteMessage message) {

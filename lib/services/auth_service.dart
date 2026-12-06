@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
-import 'dart:async';
+
+import 'notification_service.dart';
 
 /// Handles Firebase Authentication using Phone OTP and Google Sign-In.
 class AuthService {
@@ -80,6 +83,7 @@ class AuthService {
   }
 
   Future<void> signOut() async {
+    await NotificationService.instance.unregisterCurrentDevice();
     await _auth.signOut();
     await _googleSignIn.signOut();
   }

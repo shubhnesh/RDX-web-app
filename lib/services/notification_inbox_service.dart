@@ -237,18 +237,20 @@ class NotificationInboxService {
   final FirebaseFirestore _firestore;
   final FirebaseAuth _auth;
 
-  /// Live list of customer-visible notifications (admin broadcasts + automatic).
+  /// Live list of customer-visible broadcasts and user-owned notifications.
   ///
   /// Resilient to the race where the notifications screen is opened before
   /// Firebase Auth has restored the current user (especially when launched
-  /// from a push notification). Also tolerates one of the two underlying
-  /// queries failing so the other can still display data.
+  /// from a push notification). Individual query failures do not hide the
+  /// notifications returned by the remaining sources.
   Stream<List<CustomerNotification>> watchCustomerNotifications() {
     late StreamController<List<CustomerNotification>> controller;
     StreamSubscription<User?>? authSubscription;
     StreamSubscription<List<CustomerNotification>>? dataSubscription;
+    var dataGeneration = 0;
 
     void startListeningToData() {
+      final generation = ++dataGeneration;
       dataSubscription?.cancel();
       dataSubscription = null;
 
@@ -262,11 +264,14 @@ class NotificationInboxService {
         return;
       }
 
-      dataSubscription = _combinedQueryStream().listen(
+      dataSubscription = _combinedQueryStream(user.uid).listen(
         (list) {
-          if (!controller.isClosed) controller.add(list);
+          if (generation == dataGeneration && !controller.isClosed) {
+            controller.add(list);
+          }
         },
         onError: (Object error, StackTrace stackTrace) {
+          if (generation != dataGeneration || controller.isClosed) return;
           ErrorHandler.handle(
             error,
             stackTrace: stackTrace,
@@ -306,8 +311,8 @@ class NotificationInboxService {
     return controller.stream;
   }
 
-  /// Combines the two allowed customer queries into one ordered list.
-  Stream<List<CustomerNotification>> _combinedQueryStream() {
+  /// Combines public notifications with notifications owned by this user.
+  Stream<List<CustomerNotification>> _combinedQueryStream(String userId) {
     final notifications = _firestore.collection('notifications');
 
     final adminBroadcasts = notifications
@@ -322,7 +327,16 @@ class NotificationInboxService {
     final automaticMessages = notifications
         .where('source', isEqualTo: 'automatic')
         .where('audience', isEqualTo: 'allApp')
+        .where('category', whereIn: const ['menu', 'coupon', 'offer'])
         .where('delivery_status', isEqualTo: 'sent')
+        .orderBy('created_at', descending: true)
+        .limit(100)
+        .snapshots();
+
+    final personalMessages = notifications
+        .where('source', isEqualTo: 'automatic')
+        .where('audience', isEqualTo: 'user')
+        .where('user_id', isEqualTo: userId)
         .orderBy('created_at', descending: true)
         .limit(100)
         .snapshots();
@@ -330,11 +344,14 @@ class NotificationInboxService {
     late final StreamController<List<CustomerNotification>> controller;
     StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? adminSub;
     StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? automaticSub;
+    StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? personalSub;
 
     QuerySnapshot<Map<String, dynamic>>? adminSnapshot;
     QuerySnapshot<Map<String, dynamic>>? automaticSnapshot;
+    QuerySnapshot<Map<String, dynamic>>? personalSnapshot;
     Object? adminError;
     Object? automaticError;
+    Object? personalError;
 
     void emit() {
       if (controller.isClosed) return;
@@ -342,6 +359,7 @@ class NotificationInboxService {
       final docs = <QueryDocumentSnapshot<Map<String, dynamic>>>[
         if (adminSnapshot != null) ...adminSnapshot!.docs,
         if (automaticSnapshot != null) ...automaticSnapshot!.docs,
+        if (personalSnapshot != null) ...personalSnapshot!.docs,
       ];
 
       final list = <CustomerNotification>[];
@@ -389,7 +407,11 @@ class NotificationInboxService {
             );
             if (automaticSnapshot != null) {
               emit();
-            } else if (automaticError != null && !controller.isClosed) {
+            } else if (personalSnapshot != null) {
+              emit();
+            } else if (automaticError != null &&
+                personalError != null &&
+                !controller.isClosed) {
               controller.addError(error, stackTrace);
             }
           },
@@ -411,7 +433,35 @@ class NotificationInboxService {
             );
             if (adminSnapshot != null) {
               emit();
-            } else if (adminError != null && !controller.isClosed) {
+            } else if (personalSnapshot != null) {
+              emit();
+            } else if (adminError != null &&
+                personalError != null &&
+                !controller.isClosed) {
+              controller.addError(error, stackTrace);
+            }
+          },
+        );
+
+        personalSub = personalMessages.listen(
+          (snapshot) {
+            personalSnapshot = snapshot;
+            personalError = null;
+            emit();
+          },
+          onError: (Object error, StackTrace stackTrace) {
+            personalError = error;
+            ErrorHandler.handle(
+              error,
+              stackTrace: stackTrace,
+              context: 'Notification inbox',
+              operation: 'load personal notifications',
+            );
+            if (adminSnapshot != null || automaticSnapshot != null) {
+              emit();
+            } else if (adminError != null &&
+                automaticError != null &&
+                !controller.isClosed) {
               controller.addError(error, stackTrace);
             }
           },
@@ -420,6 +470,7 @@ class NotificationInboxService {
       onCancel: () async {
         await adminSub?.cancel();
         await automaticSub?.cancel();
+        await personalSub?.cancel();
       },
     );
 

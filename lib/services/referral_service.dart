@@ -6,6 +6,8 @@ import '../core/cache/cache_service.dart';
 import '../models/referral_models.dart';
 
 class ReferralService {
+  static const int defaultPageSize = 5;
+
   ReferralService({
     FirebaseAuth? auth,
     FirebaseFunctions? functions,
@@ -33,12 +35,12 @@ class ReferralService {
 
   Future<ReferralOverview> getOverview({
     String? cursor,
-    int pageSize = 20,
+    int pageSize = defaultPageSize,
     bool forceRefresh = false,
   }) async {
     final uid = _requireSignedIn();
 
-    // Pagination pages are always fetched live — only the first page is cached.
+    // Pagination pages are fetched live; the controller caches accumulated pages.
     if (cursor != null && cursor.isNotEmpty) {
       return _fetchOverview(cursor: cursor, pageSize: pageSize);
     }
@@ -60,11 +62,7 @@ class ReferralService {
         }
       }
 
-      try {
-        await _cache.put(key, overview.toJson());
-      } catch (_) {
-        // A cache write failure must not discard a successful server response.
-      }
+      await cacheOverview(overview);
       return overview;
     }
 
@@ -82,7 +80,7 @@ class ReferralService {
 
   Future<ReferralOverview> _fetchOverview({
     String? cursor,
-    int pageSize = 20,
+    int pageSize = defaultPageSize,
   }) async {
     final result = await _functions.httpsCallable('getReferralOverview').call({
       'page_size': pageSize,
@@ -124,6 +122,18 @@ class ReferralService {
     final uid = _auth.currentUser?.uid;
     if (uid == null) return;
     await _cache.remove(CacheKeys.referralOverview(uid));
+  }
+
+  /// Persists the accumulated history so already-loaded pages remain available
+  /// offline and after the referral screen is reopened.
+  Future<void> cacheOverview(ReferralOverview overview) async {
+    final uid = _auth.currentUser?.uid;
+    if (uid == null) return;
+    try {
+      await _cache.put(CacheKeys.referralOverview(uid), overview.toJson());
+    } catch (_) {
+      // Cache failures must not discard successfully loaded referral data.
+    }
   }
 
   String _requireSignedIn() {
