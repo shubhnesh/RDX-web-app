@@ -16,6 +16,7 @@ import '../../providers/category_provider.dart';
 import '../../providers/cart_provider.dart';
 import '../../providers/offer_provider.dart';
 import '../../providers/product_provider.dart';
+import '../main/main_bottom_nav.dart';
 import 'widgets/cart_add_on_sheet.dart';
 import 'widgets/cart_offer_progress_banner.dart';
 import 'served_with_products.dart';
@@ -68,14 +69,8 @@ class CartScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.background,
-        elevation: 0,
-        centerTitle: true,
-        automaticallyImplyLeading: false,
-        title: Text('Your cart', style: AppTextStyles.h3(context)),
-      ),
       body: SafeArea(
+        bottom: false,
         child: !isCartHydrated
             ? const CartLoadingShimmer()
             : cart.isEmpty
@@ -86,11 +81,26 @@ class CartScreen extends ConsumerWidget {
                         child: ListView(
                           padding: EdgeInsets.fromLTRB(
                             context.screenGutter,
-                            context.h(8),
+                            context.h(24),
                             context.screenGutter,
                             context.h(16),
                           ),
                           children: [
+                            Text('Your cart', style: AppTextStyles.h1(context)),
+                            SizedBox(height: context.h(6)),
+                            Text(
+                              'Review your selection and make it yours.',
+                              style: AppTextStyles.body(context).copyWith(
+                                color: AppColors.textMuted,
+                              ),
+                            ),
+                            SizedBox(height: context.h(24)),
+                            _cartSectionHeading(
+                              context,
+                              title: 'Cart Items',
+                              icon: Icons.shopping_bag_rounded,
+                            ),
+                            SizedBox(height: context.h(14)),
                             LayoutBuilder(
                               builder: (context, constraints) {
                                 final spacing = context.w(10);
@@ -775,62 +785,112 @@ class _EmptyCart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) => SingleChildScrollView(
-        padding: EdgeInsets.symmetric(horizontal: context.screenGutter),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: constraints.maxHeight),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Center(
-                    child: Container(
-                      height: context.h(58),
-                      width: context.h(58),
-                      decoration: BoxDecoration(
-                        color: AppColors.surfaceLight,
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: AppColors.primaryRed.withValues(alpha: 0.3),
-                        ),
-                      ),
-                      child: Icon(
-                        Icons.shopping_cart_outlined,
-                        size: context.h(28),
-                        color: AppColors.primaryRed,
-                      ),
-                    ),
-                  ),
-                  SizedBox(height: context.h(14)),
-                  Text(
-                    'Your cart is empty',
-                    textAlign: TextAlign.center,
-                    style: AppTextStyles.bodyLargeSemi(context)
-                        .copyWith(color: AppColors.textPrimary),
-                  ),
-                  SizedBox(height: context.h(4)),
-                  Text(
-                    'Explore the menu and add something delicious.',
-                    textAlign: TextAlign.center,
-                    style: AppTextStyles.bodySmall(context)
-                        .copyWith(color: AppColors.textMuted),
-                  ),
-                  SizedBox(height: context.h(18)),
-                  CustomButton(
-                    label: 'Explore menu',
-                    onPressed: () => context.go(AppRoutes.menu),
-                    trailingIcon: Icons.arrow_forward_rounded,
-                  ),
-                ],
-              ),
-            ),
+    return ListView(
+      padding: context.defaultScreenPadding(
+        top: context.h(24),
+        bottom: MainBottomNav.contentClearance(context),
+      ),
+      children: [
+        Text('Your cart', style: AppTextStyles.h1(context)),
+        SizedBox(height: context.h(6)),
+        Text(
+          'Review your selection and make it yours.',
+          style: AppTextStyles.body(context).copyWith(
+            color: AppColors.textMuted,
           ),
         ),
-      ),
+        SizedBox(height: context.h(24)),
+        _cartSectionHeading(
+          context,
+          title: 'Cart Items',
+          icon: Icons.shopping_bag_rounded,
+        ),
+        SizedBox(height: context.h(14)),
+        Container(
+          width: double.infinity,
+          padding: EdgeInsets.symmetric(
+            horizontal: context.w(20),
+            vertical: context.h(24),
+          ),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(context.h(16)),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Column(
+            children: [
+              Container(
+                height: context.h(58),
+                width: context.h(58),
+                decoration: BoxDecoration(
+                  color: AppColors.surfaceLight,
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: AppColors.primaryRed.withValues(alpha: 0.3),
+                  ),
+                ),
+                child: Icon(
+                  Icons.shopping_cart_outlined,
+                  size: context.h(28),
+                  color: AppColors.primaryRed,
+                ),
+              ),
+              SizedBox(height: context.h(14)),
+              Text(
+                'Your cart is empty',
+                textAlign: TextAlign.center,
+                style: AppTextStyles.bodyLarge(context).copyWith(
+                  color: AppColors.textPrimary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              SizedBox(height: context.h(4)),
+              Text(
+                'Explore the menu and add something delicious.',
+                textAlign: TextAlign.center,
+                style: AppTextStyles.bodySmall(context).copyWith(
+                  color: AppColors.textMuted,
+                ),
+              ),
+            ],
+          ),
+        ),
+        SizedBox(height: context.h(16)),
+        CustomButton(
+          label: 'Explore menu',
+          onPressed: () => context.go(AppRoutes.menu),
+          trailingIcon: Icons.arrow_forward_rounded,
+        ),
+      ],
     );
   }
+}
+
+Widget _cartSectionHeading(
+  BuildContext context, {
+  required String title,
+  required IconData icon,
+}) {
+  return Row(
+    children: [
+      Container(
+        height: context.h(38),
+        width: context.h(38),
+        decoration: BoxDecoration(
+          color: AppColors.primaryRed.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(context.h(12)),
+        ),
+        child: Icon(
+          icon,
+          color: AppColors.primaryRed,
+          size: context.h(21),
+        ),
+      ),
+      SizedBox(width: context.w(12)),
+      Text(
+        title,
+        style: AppTextStyles.h3Bold(context),
+      ),
+    ],
+  );
 }
