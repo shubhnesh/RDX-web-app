@@ -309,30 +309,7 @@ final GoRouter appRouter = GoRouter(
           routes: [
             GoRoute(
               path: AppRoutes.profile,
-              pageBuilder: (context, state) {
-                return CustomTransitionPage<void>(
-                  key: state.pageKey,
-                  child: const SettingScreen(),
-                  transitionDuration: const Duration(milliseconds: 300),
-                  reverseTransitionDuration: const Duration(milliseconds: 300),
-                  transitionsBuilder:
-                      (context, animation, secondaryAnimation, child) {
-                    final curved = CurvedAnimation(
-                      parent: animation,
-                      curve: Curves.easeInOutCubic,
-                      reverseCurve: Curves.easeInOutCubic,
-                    );
-
-                    return SlideTransition(
-                      position: Tween<Offset>(
-                        begin: const Offset(1.0, 0.0),
-                        end: Offset.zero,
-                      ).animate(curved),
-                      child: child,
-                    );
-                  },
-                );
-              },
+              builder: (context, state) => const SettingScreen(),
             ),
           ],
         ),

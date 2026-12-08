@@ -3,16 +3,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:rdx_app/screens/main/main_bottom_nav.dart';
 
 void main() {
-  testWidgets('shows the profile initial after Cart and reports its tab index',
+  testWidgets('bottom navigation labels select their matching tab indexes',
       (tester) async {
-    int? selectedIndex;
+    final selectedIndexes = <int>[];
 
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
           bottomNavigationBar: MainBottomNav(
             selectedIndex: 0,
-            onTap: (index) => selectedIndex = index,
+            onTap: selectedIndexes.add,
             profileInitial: 'A',
           ),
         ),
@@ -20,7 +20,7 @@ void main() {
     );
 
     expect(find.text('Cart'), findsOneWidget);
-    expect(find.text('Profile'), findsNothing);
+    expect(find.text('Profile'), findsOneWidget);
     expect(find.text('A'), findsOneWidget);
     expect(find.byKey(const Key('profile-nav-avatar')), findsOneWidget);
     expect(
@@ -28,7 +28,15 @@ void main() {
       greaterThan(tester.getTopLeft(find.text('Cart')).dx),
     );
 
-    await tester.tap(find.byKey(const Key('profile-nav-avatar')));
-    expect(selectedIndex, 4);
+    for (final entry in const [
+      ('Home', 0),
+      ('Menu', 1),
+      ('Orders', 2),
+      ('Cart', 3),
+      ('Profile', 4),
+    ]) {
+      await tester.tap(find.text(entry.$1));
+      expect(selectedIndexes.last, entry.$2);
+    }
   });
 }

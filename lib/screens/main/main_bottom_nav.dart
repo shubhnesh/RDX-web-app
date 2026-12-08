@@ -116,22 +116,27 @@ class MainBottomNav extends StatelessWidget {
 
   static const _items = [
     {
+      'index': 0,
       'icon': Icons.home_rounded,
       'label': 'Home',
     },
     {
+      'index': 1,
       'icon': Icons.restaurant_menu_rounded,
       'label': 'Menu',
     },
     {
+      'index': 2,
       'icon': Icons.receipt_long_outlined,
       'label': 'Orders',
     },
     {
+      'index': 3,
       'icon': Icons.shopping_cart_outlined,
       'label': 'Cart',
     },
     {
+      'index': 4,
       'label': 'Profile',
     },
   ];
@@ -173,16 +178,18 @@ class MainBottomNav extends StatelessWidget {
             children: List.generate(
               _items.length,
               (index) {
-                final isSelected = selectedIndex == index;
+                final item = _items[index];
+                final branchIndex = item['index'] as int;
+                final isSelected = selectedIndex == branchIndex;
 
                 final color =
                     isSelected ? AppColors.primaryRed : AppColors.textOnDark;
-                final isProfile = index == _items.length - 1;
+                final isProfile = branchIndex == 4;
 
                 return Expanded(
                   child: InkWell(
                     borderRadius: BorderRadius.circular(context.w(100)),
-                    onTap: () => onTap(index),
+                    onTap: () => onTap(branchIndex),
                     child: Padding(
                       padding: EdgeInsets.symmetric(
                         vertical: context.h(2),
@@ -190,11 +197,11 @@ class MainBottomNav extends StatelessWidget {
                       child: Semantics(
                         button: true,
                         selected: isSelected,
-                        label: _items[index]['label'] as String,
+                        label: item['label'] as String,
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            if (isProfile)
+                            if (isProfile) ...[
                               Container(
                                 key: const Key('profile-nav-avatar'),
                                 height: context.h(24),
@@ -228,16 +235,25 @@ class MainBottomNav extends StatelessWidget {
                                           ),
                                         ),
                                 ),
-                              )
-                            else ...[
+                              ),
+                              SizedBox(height: context.h(4)),
+                              Text(
+                                item['label'] as String,
+                                style: isSelected
+                                    ? AppTextStyles.bodySmallSemi(context)
+                                        .copyWith(color: color)
+                                    : AppTextStyles.bodySmall(context)
+                                        .copyWith(color: color),
+                              ),
+                            ] else ...[
                               Icon(
-                                _items[index]['icon'] as IconData,
+                                item['icon'] as IconData,
                                 color: color,
                                 size: context.h(20),
                               ),
                               SizedBox(height: context.h(4)),
                               Text(
-                                _items[index]['label'] as String,
+                                item['label'] as String,
                                 style: isSelected
                                     ? AppTextStyles.bodySmallSemi(context)
                                         .copyWith(color: color)

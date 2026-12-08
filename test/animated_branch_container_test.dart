@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:rdx_app/screens/main/main_bottom_nav.dart';
 import 'package:rdx_app/screens/main/widgets/animated_branch_container.dart';
 
 void main() {
@@ -49,6 +50,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('branch-3')), findsOneWidget);
     expect(find.byKey(const Key('branch-0')), findsNothing);
+
+    setShellState!(() => currentIndex = 0);
+    await tester.pump();
+
+    await tester.pump(const Duration(milliseconds: 150));
+
+    final outgoingRight =
+        tester.getTopLeft(find.byKey(const Key('branch-3'))).dx;
+    final incomingHomeLeft =
+        tester.getTopLeft(find.byKey(const Key('branch-0'))).dx;
+    expect(outgoingRight, greaterThan(0));
+    expect(incomingHomeLeft, lessThan(0));
+
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('branch-0')), findsOneWidget);
   });
 
   testWidgets('branch page tracks a leftward drag and selects the next tab',
@@ -158,6 +174,60 @@ void main() {
 
     expect(find.text('Tab 1'), findsOneWidget);
     expect(tester.takeException(), isNull);
+    router.dispose();
+  });
+
+  testWidgets('bottom navigation reaches each matching branch', (tester) async {
+    final router = GoRouter(
+      initialLocation: '/tab0',
+      routes: [
+        StatefulShellRoute(
+          builder: (context, state, navigationShell) => Scaffold(
+            body: navigationShell,
+            bottomNavigationBar: MainBottomNav(
+              selectedIndex: navigationShell.currentIndex,
+              onTap: navigationShell.goBranch,
+              profileInitial: 'A',
+            ),
+          ),
+          navigatorContainerBuilder: (context, navigationShell, children) =>
+              AnimatedBranchContainer(
+            currentIndex: navigationShell.currentIndex,
+            onPageChanged: navigationShell.goBranch,
+            children: children,
+          ),
+          branches: List.generate(
+            5,
+            (index) => StatefulShellBranch(
+              routes: [
+                GoRoute(
+                  path: '/tab$index',
+                  builder: (context, state) =>
+                      Scaffold(body: Text('Route $index')),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+    await tester.pumpAndSettle();
+
+    for (final entry in const [
+      ('Menu', 1),
+      ('Orders', 2),
+      ('Cart', 3),
+      ('Profile', 4),
+      ('Home', 0),
+    ]) {
+      await tester.tap(find.text(entry.$1));
+      await tester.pumpAndSettle();
+      expect(find.text('Route ${entry.$2}'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    }
+
     router.dispose();
   });
 }

@@ -647,53 +647,27 @@ class CartSheet extends ConsumerWidget {
                                 children: [
                                   Text(
                                     item.selectedSize ??
-                                          (item.product.category
-                                                  .trim()
-                                                  .isNotEmpty
+                                        (item.product.category.trim().isNotEmpty
                                             ? item.product.category
                                             : 'In your cart'),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                      style:
-                                          AppTextStyles.bodySmallSemi(context)
-                                              .copyWith(
-                                                  color: AppColors.primaryRed),
+                                    style: AppTextStyles.bodySmallSemi(context)
+                                        .copyWith(color: AppColors.primaryRed),
                                   ),
                                   SizedBox(height: context.h(2)),
                                   Text(
                                     item.product.name,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                      style:
-                                          AppTextStyles.bodyLargeSemi(context)
-                                              .copyWith(
-                                                  color: AppColors.textPrimary),
+                                    style: AppTextStyles.bodyLargeSemi(context)
+                                        .copyWith(color: AppColors.textPrimary),
                                   ),
                                   SizedBox(height: context.h(4)),
-                                  Text.rich(
-                                    TextSpan(
-                                        style: AppTextStyles.bodySmallSemi(
-                                                context)
-                                              .copyWith(
-                                                color: AppColors.textSecondary),
-                                      children: [
-                                        TextSpan(
-                                          text:
-                                              '₹${item.unitPrice.toStringAsFixed(0)} each  ·  ',
-                                        ),
-                                        TextSpan(
-                                          text:
-                                              '₹${item.total.toStringAsFixed(0)}',
-                                          style: AppTextStyles.bodySmallSemi(
-                                                  context)
-                                              .copyWith(
-                                            color: AppColors.primaryRed,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
+                                  Text(
+                                    '₹${item.unitPrice.toStringAsFixed(0)}',
+                                    style: AppTextStyles.bodySmallSemi(context)
+                                        .copyWith(color: AppColors.primaryRed),
                                   ),
                                 ],
                               ),
@@ -876,8 +850,7 @@ class CartSheet extends ConsumerWidget {
                           color: AppColors.surfaceLight,
                           borderRadius: BorderRadius.circular(context.w(50)),
                           child: InkWell(
-                              borderRadius:
-                                  BorderRadius.circular(context.w(50)),
+                            borderRadius: BorderRadius.circular(context.w(50)),
                             onTap: () async {
                               debugPrint(
                                 '[FloatingCartSheet] Clear all tapped.',

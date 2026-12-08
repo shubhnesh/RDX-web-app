@@ -191,6 +191,10 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen>
   }
 
   void _onTabSelected(BuildContext context, int index) {
+    if (index < 0 || index >= widget.navigationShell.route.branches.length) {
+      return;
+    }
+
     final wasSelected = index == widget.navigationShell.currentIndex;
     ref.read(homeScreenVisibleProvider.notifier).state = index == 0;
 
@@ -203,8 +207,7 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen>
 
     widget.navigationShell.goBranch(
       index,
-      initialLocation:
-          index == 1 || index == widget.navigationShell.currentIndex,
+      initialLocation: wasSelected,
     );
 
     if (wasSelected && _tabIndexForPath(widget.currentPath) == index) {

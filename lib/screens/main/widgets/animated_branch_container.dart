@@ -29,6 +29,7 @@ class _AnimatedBranchContainerState extends State<AnimatedBranchContainer>
   int? _fromIndex;
   int? _toIndex;
   bool _isUserDragging = false;
+  bool _isReverting = false;
   double _dragOffset = 0;
   double _dragProgress = 0;
 
@@ -48,7 +49,8 @@ class _AnimatedBranchContainerState extends State<AnimatedBranchContainer>
       return;
     }
 
-    _startTransition(oldWidget.currentIndex, widget.currentIndex);
+    final fromIndex = _toIndex ?? _displayedIndex;
+    _startTransition(fromIndex, widget.currentIndex);
   }
 
   @override
@@ -61,6 +63,7 @@ class _AnimatedBranchContainerState extends State<AnimatedBranchContainer>
   void _startTransition(int from, int to, {double progress = 0}) {
     _controller.stop();
     _isUserDragging = false;
+    _isReverting = false;
     _dragOffset = 0;
     _dragProgress = 0;
 
@@ -82,6 +85,9 @@ class _AnimatedBranchContainerState extends State<AnimatedBranchContainer>
   }
 
   void _handleTransitionStatus(AnimationStatus status) {
+    if (status == AnimationStatus.dismissed && !_isReverting) {
+      return;
+    }
     if (status != AnimationStatus.completed &&
         status != AnimationStatus.dismissed) {
       return;
@@ -90,6 +96,7 @@ class _AnimatedBranchContainerState extends State<AnimatedBranchContainer>
     final target = status == AnimationStatus.completed ? _toIndex : _fromIndex;
     if (target == null || !mounted) return;
 
+    _isReverting = false;
     setState(() {
       _displayedIndex = target;
       _fromIndex = null;
@@ -139,6 +146,7 @@ class _AnimatedBranchContainerState extends State<AnimatedBranchContainer>
       _controller.animateTo(1, curve: _curve);
       widget.onPageChanged(target);
     } else {
+      _isReverting = true;
       _controller.animateBack(0, duration: _duration, curve: _curve);
     }
   }
@@ -146,6 +154,7 @@ class _AnimatedBranchContainerState extends State<AnimatedBranchContainer>
   void _handleDragCancel() {
     if (!_isUserDragging) return;
     _isUserDragging = false;
+    _isReverting = true;
     _controller.animateBack(0, duration: _duration, curve: _curve);
   }
 
