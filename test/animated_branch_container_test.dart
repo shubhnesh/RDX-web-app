@@ -4,6 +4,53 @@ import 'package:go_router/go_router.dart';
 import 'package:rdx_app/screens/main/widgets/animated_branch_container.dart';
 
 void main() {
+  testWidgets('tab change animates directly between selected branches',
+      (tester) async {
+    var currentIndex = 0;
+    StateSetter? setShellState;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: StatefulBuilder(
+          builder: (context, setState) {
+            setShellState = setState;
+            return AnimatedBranchContainer(
+              currentIndex: currentIndex,
+              onPageChanged: (_) {},
+              children: const [
+                ColoredBox(key: Key('branch-0'), color: Colors.red),
+                ColoredBox(key: Key('branch-1'), color: Colors.blue),
+                ColoredBox(key: Key('branch-2'), color: Colors.green),
+                ColoredBox(key: Key('branch-3'), color: Colors.yellow),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+
+    setShellState!(() => currentIndex = 3);
+    await tester.pump();
+
+    expect(find.byKey(const Key('branch-0')), findsOneWidget);
+    expect(find.byKey(const Key('branch-3')), findsOneWidget);
+    expect(find.byKey(const Key('branch-1')), findsNothing);
+    expect(find.byKey(const Key('branch-2')), findsNothing);
+
+    await tester.pump(const Duration(milliseconds: 150));
+
+    final outgoingLeft =
+        tester.getTopLeft(find.byKey(const Key('branch-0'))).dx;
+    final incomingLeft =
+        tester.getTopLeft(find.byKey(const Key('branch-3'))).dx;
+    expect(outgoingLeft, lessThan(0));
+    expect(incomingLeft, greaterThan(0));
+
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('branch-3')), findsOneWidget);
+    expect(find.byKey(const Key('branch-0')), findsNothing);
+  });
+
   testWidgets('branch page tracks a leftward drag and selects the next tab',
       (tester) async {
     final selectedPages = <int>[];

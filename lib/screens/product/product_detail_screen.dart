@@ -38,6 +38,7 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
   final _notesController = TextEditingController();
   bool _descExpanded = false;
   int _selectedQuantity = 1;
+  int _selectedImageIndex = 0;
   String? _selectedSizeName;
   dynamic get _product => widget.product;
 
@@ -51,6 +52,14 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
             (a, b) => a.price <= b.price ? a : b,
           )
           .name;
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant ProductDetailScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.product != oldWidget.product) {
+      _selectedImageIndex = 0;
     }
   }
 
@@ -126,12 +135,34 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
     }
   }
 
+  List<String> get _galleryImages {
+    try {
+      final images = _product.galleryImages;
+      if (images is List) {
+        final gallery = images
+            .map((image) => image.toString().trim())
+            .where(
+              (image) =>
+                  image.startsWith('http://') || image.startsWith('https://'),
+            )
+            .take(3)
+            .toList();
+        if (gallery.isNotEmpty) return gallery;
+      }
+    } catch (_) {}
+
+    final imageUrl = _imageUrl;
+    return imageUrl.startsWith('http://') || imageUrl.startsWith('https://')
+        ? [imageUrl]
+        : const [];
+  }
+
   List<String> get _ingredients {
     try {
       final list = _product.ingredients;
       if (list is List) {
         return list
-            .map((e) => e.toString())
+            .map((e) => e.toString().trim())
             .where((e) => e.isNotEmpty)
             .toList();
       }
@@ -211,7 +242,8 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
   Widget build(BuildContext context) {
     final topInset = MediaQuery.paddingOf(context).top;
     final heroHeight = MediaQuery.sizeOf(context).height * 0.32;
-    final hasImage = _imageUrl.startsWith('http');
+    final galleryImages = _galleryImages;
+    final hasImage = galleryImages.isNotEmpty;
     final cartItems = ref.watch(cartControllerProvider);
     final cartItemIndex = cartItems.indexWhere(
       (item) =>
@@ -226,8 +258,10 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
     final showQuantityControl =
         isInCart || widget.isCartAddOn || _sizes.isNotEmpty;
     final displayedQuantity = isInCart ? cartQuantity : _selectedQuantity;
+    final description = _description;
+    final ingredients = _ingredients;
     final showDescriptionToggle =
-        _description.isNotEmpty && _descriptionNeedsExpansion(context);
+        description.isNotEmpty && _descriptionNeedsExpansion(context);
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -244,14 +278,29 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                       fit: StackFit.expand,
                       children: [
                         if (hasImage)
-                          CachedNetworkImage(
-                            imageUrl: _imageUrl,
-                            fit: BoxFit.cover,
-                            placeholder: (_, __) => Container(
-                              color: AppColors.surfaceLight,
+                          PageView.builder(
+                            key: ValueKey<String>(
+                              'product-image-gallery-$_productId-'
+                              '${galleryImages.join('|')}',
                             ),
-                            errorWidget: (_, __, ___) =>
-                                _imageFallback(context),
+                            itemCount: galleryImages.length,
+                            physics: galleryImages.length > 1
+                                ? const PageScrollPhysics()
+                                : const NeverScrollableScrollPhysics(),
+                            onPageChanged: (index) {
+                              setState(() => _selectedImageIndex = index);
+                            },
+                            itemBuilder: (context, index) {
+                              return CachedNetworkImage(
+                                imageUrl: galleryImages[index],
+                                fit: BoxFit.cover,
+                                placeholder: (_, __) => Container(
+                                  color: AppColors.surfaceLight,
+                                ),
+                                errorWidget: (_, __, ___) =>
+                                    _imageFallback(context),
+                              );
+                            },
                           )
                         else
                           _imageFallback(context),
@@ -286,6 +335,45 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                             },
                           ),
                         ),
+                        if (galleryImages.length > 1)
+                          Positioned(
+                            bottom: context.h(16),
+                            left: 0,
+                            right: 0,
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: List.generate(
+                                galleryImages.length,
+                                (index) {
+                                  final isSelected =
+                                      index == _selectedImageIndex;
+                                  return Semantics(
+                                    label:
+                                        'Image ${index + 1} of ${galleryImages.length}',
+                                    selected: isSelected,
+                                    child: AnimatedContainer(
+                                      key: Key(
+                                        'product-image-indicator-$index',
+                                      ),
+                                      duration:
+                                          const Duration(milliseconds: 180),
+                                      margin: EdgeInsets.symmetric(
+                                        horizontal: context.w(3),
+                                      ),
+                                      width: context.w(isSelected ? 8 : 7),
+                                      height: context.w(7),
+                                      decoration: BoxDecoration(
+                                        color: Colors.white.withValues(
+                                          alpha: isSelected ? 1 : 0.55,
+                                        ),
+                                        borderRadius: BorderRadius.circular(20),
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                            ),
+                          ),
                       ],
                     ),
                   ),
@@ -345,23 +433,18 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                               );
                             }).toList(),
                           ),
-                          SizedBox(height: context.h(16)),
-                          const Divider(color: AppColors.border, height: 1),
-                          SizedBox(height: context.h(16)),
+                          if (description.isNotEmpty)
+                            SizedBox(height: context.h(16)),
                         ],
 
-                        // Description
-                        Text('Description', style: AppTextStyles.h3(context)),
-                        SizedBox(height: context.h(8)),
-                        if (_description.isEmpty)
+                        if (description.isNotEmpty) ...[
                           Text(
-                            'No description available.',
-                            style: AppTextStyles.body(context)
-                                .copyWith(color: AppColors.textMuted),
-                          )
-                        else ...[
+                            'Description',
+                            style: AppTextStyles.h3(context),
+                          ),
+                          SizedBox(height: context.h(8)),
                           Text(
-                            _description,
+                            description,
                             maxLines: _descExpanded ? null : 3,
                             overflow: _descExpanded
                                 ? TextOverflow.visible
@@ -383,24 +466,19 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                           ],
                         ],
 
-                        SizedBox(height: context.h(16)),
-                        const Divider(color: AppColors.border, height: 1),
-                        SizedBox(height: context.h(16)),
-
-                        // Ingredients
-                        Text('Ingredients', style: AppTextStyles.h3(context)),
-                        SizedBox(height: context.h(10)),
-                        if (_ingredients.isEmpty)
+                        if (ingredients.isNotEmpty) ...[
+                          if (description.isNotEmpty || _sizes.isNotEmpty) ...[
+                            SizedBox(height: context.h(16)),
+                          ],
                           Text(
-                            '—',
-                            style: AppTextStyles.body(context)
-                                .copyWith(color: AppColors.textMuted),
-                          )
-                        else
+                            'Ingredients',
+                            style: AppTextStyles.h3(context),
+                          ),
+                          SizedBox(height: context.h(10)),
                           Wrap(
                             spacing: context.w(8),
                             runSpacing: context.h(8),
-                            children: _ingredients
+                            children: ingredients
                                 .map(
                                   (ing) => Container(
                                     padding: EdgeInsets.symmetric(
@@ -420,8 +498,12 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                                 )
                                 .toList(),
                           ),
+                        ],
 
-                        SizedBox(height: context.h(20)),
+                        if (description.isNotEmpty ||
+                            ingredients.isNotEmpty ||
+                            _sizes.isNotEmpty)
+                          SizedBox(height: context.h(20)),
 
                         // Dietary
                         Text('Dietary Type', style: AppTextStyles.h3(context)),
@@ -429,6 +511,8 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                         _dietaryChip(context),
 
                         SizedBox(height: context.h(20)),
+                        const Divider(color: AppColors.border, height: 1),
+                        SizedBox(height: context.h(16)),
 
                         // Notes
                         Text('Notes', style: AppTextStyles.h3(context)),

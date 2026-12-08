@@ -103,6 +103,7 @@ import '../../core/utils/responsive.dart';
 class MainBottomNav extends StatelessWidget {
   final int selectedIndex;
   final ValueChanged<int> onTap;
+  final String? profileInitial;
 
   static double contentClearance(BuildContext context) => context.h(90);
 
@@ -110,6 +111,7 @@ class MainBottomNav extends StatelessWidget {
     super.key,
     required this.selectedIndex,
     required this.onTap,
+    this.profileInitial,
   });
 
   static const _items = [
@@ -130,7 +132,6 @@ class MainBottomNav extends StatelessWidget {
       'label': 'Cart',
     },
     {
-      'icon': Icons.person_outline_rounded,
       'label': 'Profile',
     },
   ];
@@ -176,6 +177,7 @@ class MainBottomNav extends StatelessWidget {
 
                 final color =
                     isSelected ? AppColors.primaryRed : AppColors.textOnDark;
+                final isProfile = index == _items.length - 1;
 
                 return Expanded(
                   child: InkWell(
@@ -185,26 +187,66 @@ class MainBottomNav extends StatelessWidget {
                       padding: EdgeInsets.symmetric(
                         vertical: context.h(2),
                       ),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            _items[index]['icon'] as IconData,
-                            color: color,
-                            size: context.h(20),
-                          ),
-                          SizedBox(
-                            height: context.h(4),
-                          ),
-                          Text(
-                            _items[index]['label'] as String,
-                            style: isSelected
-                                ? AppTextStyles.bodySmallSemi(context)
-                                    .copyWith(color: color)
-                                : AppTextStyles.bodySmall(context)
-                                    .copyWith(color: color),
-                          ),
-                        ],
+                      child: Semantics(
+                        button: true,
+                        selected: isSelected,
+                        label: _items[index]['label'] as String,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (isProfile)
+                              Container(
+                                key: const Key('profile-nav-avatar'),
+                                height: context.h(24),
+                                width: context.h(24),
+                                decoration: BoxDecoration(
+                                  color: AppColors.surfaceLight,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: isSelected
+                                        ? AppColors.primaryRed
+                                        : AppColors.borderStrong,
+                                  ),
+                                ),
+                                child: Center(
+                                  child: profileInitial == null
+                                      ? Icon(
+                                          Icons.person,
+                                          size: context.h(14),
+                                          color: isSelected
+                                              ? AppColors.primaryRed
+                                              : AppColors.textPrimary,
+                                        )
+                                      : Text(
+                                          profileInitial!,
+                                          style: TextStyle(
+                                            color: isSelected
+                                                ? AppColors.primaryRed
+                                                : AppColors.textPrimary,
+                                            fontSize: context.w(12),
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                ),
+                              )
+                            else ...[
+                              Icon(
+                                _items[index]['icon'] as IconData,
+                                color: color,
+                                size: context.h(20),
+                              ),
+                              SizedBox(height: context.h(4)),
+                              Text(
+                                _items[index]['label'] as String,
+                                style: isSelected
+                                    ? AppTextStyles.bodySmallSemi(context)
+                                        .copyWith(color: color)
+                                    : AppTextStyles.bodySmall(context)
+                                        .copyWith(color: color),
+                              ),
+                            ],
+                          ],
+                        ),
                       ),
                     ),
                   ),

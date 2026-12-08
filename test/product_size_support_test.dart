@@ -56,6 +56,46 @@ void main() {
     });
   });
 
+  group('Product image gallery', () {
+    test('parses up to three admin gallery images and serializes them', () {
+      final product = ProductModel.fromJson({
+        'id': 'gallery-item',
+        'name': 'Gallery Item',
+        'description': '',
+        'image': 'https://example.com/legacy.jpg',
+        'images': [
+          ' https://example.com/one.jpg ',
+          '',
+          'https://example.com/two.jpg',
+          'https://example.com/three.jpg',
+          'https://example.com/four.jpg',
+        ],
+      });
+
+      expect(
+        product.galleryImages,
+        [
+          'https://example.com/one.jpg',
+          'https://example.com/two.jpg',
+          'https://example.com/three.jpg',
+        ],
+      );
+      expect(product.imageUrl, 'https://example.com/one.jpg');
+      expect(product.toJson()['images'], product.galleryImages);
+    });
+
+    test('uses the legacy image field when no gallery is stored', () {
+      final product = ProductModel.fromJson({
+        'id': 'legacy-item',
+        'name': 'Legacy Item',
+        'description': '',
+        'image': 'https://example.com/legacy.jpg',
+      });
+
+      expect(product.galleryImages, ['https://example.com/legacy.jpg']);
+    });
+  });
+
   test('cart and order lines retain selected size and locked unit price', () {
     final product = ProductModel.fromJson({
       'id': 'biryani',

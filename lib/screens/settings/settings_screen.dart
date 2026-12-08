@@ -116,7 +116,6 @@ class SettingScreen extends ConsumerWidget {
                   _settingsSectionHeading(
                     context,
                     title: 'Account Settings',
-                    icon: Icons.manage_accounts_rounded,
                   ),
                   SizedBox(height: context.h(14)),
                   _settingsTile(
@@ -141,7 +140,6 @@ class SettingScreen extends ConsumerWidget {
                   _settingsSectionHeading(
                     context,
                     title: 'App Settings',
-                    icon: Icons.tune_rounded,
                   ),
                   SizedBox(height: context.h(14)),
                   // Theme option temporarily disabled
@@ -169,7 +167,6 @@ class SettingScreen extends ConsumerWidget {
                   _settingsSectionHeading(
                     context,
                     title: 'Rewards & Referrals',
-                    icon: Icons.stars_rounded,
                   ),
                   SizedBox(height: context.h(14)),
                   _settingsTile(
@@ -189,7 +186,6 @@ class SettingScreen extends ConsumerWidget {
                   _settingsSectionHeading(
                     context,
                     title: 'Help & Support',
-                    icon: Icons.support_agent_rounded,
                   ),
                   SizedBox(height: context.h(14)),
                   _settingsTile(
@@ -255,29 +251,10 @@ class SettingScreen extends ConsumerWidget {
   Widget _settingsSectionHeading(
     BuildContext context, {
     required String title,
-    required IconData icon,
   }) {
-    return Row(
-      children: [
-        Container(
-          height: context.h(38),
-          width: context.h(38),
-          decoration: BoxDecoration(
-            color: AppColors.primaryRed.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(context.h(12)),
-          ),
-          child: Icon(
-            icon,
-            color: AppColors.primaryRed,
-            size: context.h(21),
-          ),
-        ),
-        SizedBox(width: context.w(12)),
-        Text(
-          title,
-          style: AppTextStyles.h3Bold(context),
-        ),
-      ],
+    return Text(
+      title,
+      style: AppTextStyles.h3Bold(context),
     );
   }
 

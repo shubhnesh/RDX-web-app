@@ -261,8 +261,8 @@ class VideoPromoCache {
   }
 
   int? _videoIndex(String name) {
-    final match = RegExp(r'^vid-(\d+)(?:\.mp4)?$', caseSensitive: false)
-        .firstMatch(name);
+    final match =
+        RegExp(r'^vid-(\d+)(?:\.mp4)?$', caseSensitive: false).firstMatch(name);
     return match == null ? null : int.tryParse(match.group(1)!);
   }
 }

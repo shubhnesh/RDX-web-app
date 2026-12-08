@@ -785,83 +785,81 @@ class _EmptyCart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: context.defaultScreenPadding(
-        top: context.h(24),
-        bottom: MainBottomNav.contentClearance(context),
-      ),
-      children: [
-        Text('Your cart', style: AppTextStyles.h1(context)),
-        SizedBox(height: context.h(6)),
-        Text(
-          'Review your selection and make it yours.',
-          style: AppTextStyles.body(context).copyWith(
-            color: AppColors.textMuted,
+    return Padding(
+      padding: context.defaultScreenPadding(top: context.h(24)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Your cart', style: AppTextStyles.h1(context)),
+          SizedBox(height: context.h(6)),
+          Text(
+            'Review your selection and make it yours.',
+            style: AppTextStyles.body(context).copyWith(
+              color: AppColors.textMuted,
+            ),
           ),
-        ),
-        SizedBox(height: context.h(24)),
-        _cartSectionHeading(
-          context,
-          title: 'Cart Items',
-          icon: Icons.shopping_bag_rounded,
-        ),
-        SizedBox(height: context.h(14)),
-        Container(
-          width: double.infinity,
-          padding: EdgeInsets.symmetric(
-            horizontal: context.w(20),
-            vertical: context.h(24),
-          ),
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(context.h(16)),
-            border: Border.all(color: AppColors.border),
-          ),
-          child: Column(
-            children: [
-              Container(
-                height: context.h(58),
-                width: context.h(58),
+          Expanded(
+            child: Center(
+              child: Container(
+                width: double.infinity,
+                padding: EdgeInsets.symmetric(
+                  horizontal: context.w(20),
+                  vertical: context.h(24),
+                ),
                 decoration: BoxDecoration(
-                  color: AppColors.surfaceLight,
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: AppColors.primaryRed.withValues(alpha: 0.3),
-                  ),
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(context.h(16)),
+                  border: Border.all(color: AppColors.border),
                 ),
-                child: Icon(
-                  Icons.shopping_cart_outlined,
-                  size: context.h(28),
-                  color: AppColors.primaryRed,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      height: context.h(58),
+                      width: context.h(58),
+                      decoration: BoxDecoration(
+                        color: AppColors.surfaceLight,
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: AppColors.primaryRed.withValues(alpha: 0.3),
+                        ),
+                      ),
+                      child: Icon(
+                        Icons.shopping_cart_outlined,
+                        size: context.h(28),
+                        color: AppColors.primaryRed,
+                      ),
+                    ),
+                    SizedBox(height: context.h(14)),
+                    Text(
+                      'Your cart is empty',
+                      textAlign: TextAlign.center,
+                      style: AppTextStyles.bodyLarge(context).copyWith(
+                        color: AppColors.textPrimary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    SizedBox(height: context.h(4)),
+                    Text(
+                      'Explore the menu and add something delicious.',
+                      textAlign: TextAlign.center,
+                      style: AppTextStyles.bodySmall(context).copyWith(
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              SizedBox(height: context.h(14)),
-              Text(
-                'Your cart is empty',
-                textAlign: TextAlign.center,
-                style: AppTextStyles.bodyLarge(context).copyWith(
-                  color: AppColors.textPrimary,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              SizedBox(height: context.h(4)),
-              Text(
-                'Explore the menu and add something delicious.',
-                textAlign: TextAlign.center,
-                style: AppTextStyles.bodySmall(context).copyWith(
-                  color: AppColors.textMuted,
-                ),
-              ),
-            ],
+            ),
           ),
-        ),
-        SizedBox(height: context.h(16)),
-        CustomButton(
-          label: 'Explore menu',
-          onPressed: () => context.go(AppRoutes.menu),
-          trailingIcon: Icons.arrow_forward_rounded,
-        ),
-      ],
+          CustomButton(
+            label: 'Explore menu',
+            onPressed: () => context.go(AppRoutes.menu),
+            trailingIcon: Icons.arrow_forward_rounded,
+          ),
+          SizedBox(height: MainBottomNav.contentClearance(context)),
+        ],
+      ),
     );
   }
 }

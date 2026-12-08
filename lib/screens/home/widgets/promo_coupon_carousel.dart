@@ -166,7 +166,7 @@ class _PromoCouponCarouselState extends ConsumerState<PromoCouponCarousel> {
           id: 'freebie-${freebie.id}',
           title: PromotionTagline.offerHeadline(freebie),
           subtitle: PromotionTagline.forOffer(freebie),
-          badge: 'FREEBIE',
+          badge: '',
           promotion: freebie,
           isOffer: true,
           imageUrl: freebie.imageUrl,
