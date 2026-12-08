@@ -413,6 +413,9 @@ async function markOrderPaid({
       payment_method: "online",
       payment_provider: "razorpay",
       razorpay_payment_id: razorpayPaymentId,
+      ...(latest.get("status") === "payment_pending"
+        ? { status: "pending" }
+        : {}),
       paid_at: admin.firestore.FieldValue.serverTimestamp(),
       updated_at: admin.firestore.FieldValue.serverTimestamp(),
     });
@@ -456,6 +459,9 @@ exports.createRazorpayOrder = onRazorpayCall(async (request) => {
           payment_status: "paid",
           payment_method: "online",
           payment_provider: "zero_total",
+          ...(latest.get("status") === "payment_pending"
+            ? { status: "pending" }
+            : {}),
           paid_at: admin.firestore.FieldValue.serverTimestamp(),
           updated_at: admin.firestore.FieldValue.serverTimestamp(),
         });

@@ -15,7 +15,7 @@ import '../../widgets/custom_button.dart';
 import '../../widgets/pay_pending_order_button.dart';
 import '../../widgets/order_reward_dialog.dart';
 
-class OrderConfirmationScreen extends ConsumerWidget {
+class OrderConfirmationScreen extends ConsumerStatefulWidget {
   const OrderConfirmationScreen({
     super.key,
     required this.isCancelled,
@@ -26,8 +26,59 @@ class OrderConfirmationScreen extends ConsumerWidget {
   final OrderModel? order;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final confirmedOrder = order ?? ref.watch(orderControllerProvider);
+  ConsumerState<OrderConfirmationScreen> createState() =>
+      _OrderConfirmationScreenState();
+}
+
+class _OrderConfirmationScreenState
+    extends ConsumerState<OrderConfirmationScreen>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _entryController;
+  Timer? _entryTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _entryController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 3200),
+    );
+    _entryTimer = Timer(const Duration(milliseconds: 900), () {
+      if (mounted) _entryController.forward();
+    });
+  }
+
+  @override
+  void dispose() {
+    _entryTimer?.cancel();
+    _entryController.dispose();
+    super.dispose();
+  }
+
+  Widget _fadeIn(int index, Widget child) {
+    final start = (index * 0.045).clamp(0.0, 0.88).toDouble();
+    final end = (start + 0.14).clamp(0.0, 1.0).toDouble();
+    return FadeTransition(
+      opacity: _entryController.drive(
+        CurveTween(
+          curve: Interval(start, end, curve: Curves.easeOutCubic),
+        ),
+      ),
+      child: child,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isCancelled = widget.isCancelled;
+    final order = widget.order;
+    final ref = this.ref;
+    final orderFromController = ref.watch(orderControllerProvider);
+    final orderToDisplay = order ?? orderFromController;
+    final confirmedOrder = orderToDisplay == null
+        ? null
+        : ref.watch(orderByIdProvider(orderToDisplay.id)).valueOrNull ??
+            orderToDisplay;
     final paymentPending = !isCancelled &&
         confirmedOrder != null &&
         confirmedOrder.paymentMethod == PaymentMethod.online &&
@@ -72,51 +123,64 @@ class OrderConfirmationScreen extends ConsumerWidget {
                         context.h(20),
                       ),
                       children: [
-                        Center(
-                          child: Container(
-                            width: context.w(104),
-                            height: context.w(104),
-                            decoration: BoxDecoration(
-                              color: statusColor,
-                              shape: BoxShape.circle,
-                            ),
-                            child: Icon(
-                              paymentPending
-                                  ? Icons.hourglass_top_rounded
-                                  : Icons.check_rounded,
-                              color: Colors.white,
-                              size: context.w(58),
+                        _fadeIn(
+                          0,
+                          Center(
+                            child: Container(
+                              width: context.w(104),
+                              height: context.w(104),
+                              decoration: BoxDecoration(
+                                color: statusColor,
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(
+                                paymentPending
+                                    ? Icons.hourglass_top_rounded
+                                    : Icons.check_rounded,
+                                color: Colors.white,
+                                size: context.w(58),
+                              ),
                             ),
                           ),
                         ),
                         SizedBox(height: context.h(20)),
-                        Text(
-                          isCancelled
-                              ? 'Order Cancelled'
-                              : paymentPending
-                                  ? 'Payment Pending'
-                                  : 'Order Placed Successfully!',
-                          textAlign: TextAlign.center,
-                          style: AppTextStyles.h1(context).copyWith(
-                            color: statusColor,
+                        _fadeIn(
+                          1,
+                          Text(
+                            isCancelled
+                                ? 'Order Cancelled'
+                                : paymentPending
+                                    ? 'Payment Pending'
+                                    : 'Order Placed Successfully!',
+                            textAlign: TextAlign.center,
+                            style: AppTextStyles.h1(context).copyWith(
+                              color: statusColor,
+                            ),
                           ),
                         ),
                         SizedBox(height: context.h(8)),
-                        Text(
-                          isCancelled
-                              ? 'Your order has been cancelled.'
-                              : paymentPending
-                                  ? 'Your order will not be prepared until '
-                                      'payment is confirmed. Retry payment now '
-                                      'or later from Track Order.'
-                                  : 'Your order is being prepared.',
-                          textAlign: TextAlign.center,
-                          style: AppTextStyles.body(context).copyWith(
-                            color: AppColors.textMuted,
+                        _fadeIn(
+                          2,
+                          Text(
+                            isCancelled
+                                ? 'Your order has been cancelled.'
+                                : paymentPending
+                                    ? 'Your order will not be prepared until '
+                                        'payment is confirmed. Retry payment now '
+                                        'or later from Track Order.'
+                                    : 'Your order has been received and is '
+                                        'awaiting restaurant approval.',
+                            textAlign: TextAlign.center,
+                            style: AppTextStyles.body(context).copyWith(
+                              color: AppColors.textMuted,
+                            ),
                           ),
                         ),
                         SizedBox(height: context.h(24)),
-                        _orderSummary(context, confirmedOrder),
+                        _fadeIn(
+                          3,
+                          _orderSummary(context, confirmedOrder),
+                        ),
                       ],
                     ),
                   ),
@@ -128,9 +192,20 @@ class OrderConfirmationScreen extends ConsumerWidget {
                       context.h(16),
                     ),
                     child: isCancelled
-                        ? CustomButton(
-                            label: 'Close',
-                            onPressed: () => context.go(AppRoutes.home),
+                        ? Column(
+                            children: [
+                              CustomButton(
+                                label: 'Contact Support',
+                                type: CustomButtonType.secondary,
+                                onPressed: () =>
+                                    context.push(AppRoutes.contactSupport),
+                              ),
+                              SizedBox(height: context.h(10)),
+                              CustomButton(
+                                label: 'Close',
+                                onPressed: () => context.go(AppRoutes.home),
+                              ),
+                            ],
                           )
                         : Column(
                             children: [
@@ -181,6 +256,9 @@ class OrderConfirmationScreen extends ConsumerWidget {
   }
 
   Widget _orderSummary(BuildContext context, OrderModel order) {
+    var fadeIndex = 4;
+    Widget fadeData(Widget child) => _fadeIn(fadeIndex++, child);
+
     return Container(
       width: double.infinity,
       padding: EdgeInsets.all(context.w(16)),
@@ -192,104 +270,133 @@ class OrderConfirmationScreen extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('ORDER SUMMARY', style: AppTextStyles.bodySmallSemi(context)),
+          fadeData(
+            Text('ORDER SUMMARY', style: AppTextStyles.bodySmallSemi(context)),
+          ),
           SizedBox(height: context.h(12)),
-          _detailRow(context, 'Order ID', order.id),
-          _detailRow(
-            context,
-            'Placed',
-            DateFormat('d MMM yyyy, h:mm a').format(order.createdAt),
+          fadeData(_detailRow(context, 'Order ID', order.id)),
+          fadeData(
+            _detailRow(
+              context,
+              'Placed',
+              DateFormat('d MMM yyyy, h:mm a')
+                  .format(order.createdAt.toLocal()),
+            ),
           ),
           if (order.items.isNotEmpty) ...[
             SizedBox(height: context.h(8)),
             const Divider(color: AppColors.border),
             ...order.items.map(
-              (item) => Padding(
-                padding: EdgeInsets.symmetric(vertical: context.h(8)),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: context.w(14),
-                        vertical: context.h(5),
+              (item) => fadeData(
+                Padding(
+                  padding: EdgeInsets.symmetric(vertical: context.h(8)),
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: context.w(14),
+                          vertical: context.h(5),
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.surfaceLight,
+                          borderRadius: BorderRadius.circular(context.h(8)),
+                        ),
+                        child: Text(
+                          '${item.quantity}x',
+                          style: AppTextStyles.bodySmall(context),
+                        ),
                       ),
-                      decoration: BoxDecoration(
-                        color: AppColors.surfaceLight,
-                        borderRadius: BorderRadius.circular(context.h(8)),
-                      ),
-                      child: Text(
-                        '${item.quantity}x',
-                        style: AppTextStyles.bodySmall(context),
-                      ),
-                    ),
-                    SizedBox(width: context.w(14)),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (item.size?.isNotEmpty == true) ...[
-                            Text(
-                              item.size!,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTextStyles.bodySmallSemi(context)
-                                  .copyWith(color: AppColors.primaryRed),
-                            ),
-                            SizedBox(height: context.h(2)),
-                          ],
-                          Text(
-                            item.name,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTextStyles.bodyLarge(context),
-                          ),
-                          if (item.isExtra && item.extraFor != null) ...[
-                            SizedBox(height: context.h(2)),
-                            Text(
-                              'Extra for ${item.extraFor}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTextStyles.bodySmall(context).copyWith(
-                                color: AppColors.textMuted,
+                      SizedBox(width: context.w(14)),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (item.size?.isNotEmpty == true) ...[
+                              Text(
+                                item.size!,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTextStyles.bodySmallSemi(context)
+                                    .copyWith(color: AppColors.primaryRed),
                               ),
+                              SizedBox(height: context.h(2)),
+                            ],
+                            Text(
+                              item.name,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTextStyles.bodyLarge(context),
                             ),
+                            if (item.isExtra && item.extraFor != null) ...[
+                              SizedBox(height: context.h(2)),
+                              Text(
+                                'Extra for ${item.extraFor}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style:
+                                    AppTextStyles.bodySmall(context).copyWith(
+                                  color: AppColors.textMuted,
+                                ),
+                              ),
+                            ],
                           ],
-                        ],
+                        ),
                       ),
-                    ),
-                    SizedBox(width: context.w(12)),
-                    Text(
-                      _money(item.price),
-                      style: AppTextStyles.bodyLarge(context),
-                    ),
-                  ],
+                      SizedBox(width: context.w(12)),
+                      Text(
+                        _money(item.price),
+                        style: AppTextStyles.bodyLarge(context),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
           ],
           const Divider(color: AppColors.border),
-          _detailRow(context, 'Payment', order.paymentMethodLabel),
-          _detailRow(context, 'Payment status', order.paymentStatus.label),
-          ...order.billLines.map(
-            (line) => _detailRow(
+          fadeData(
+            _detailRow(
               context,
-              line.label,
-              line.formattedAmount,
-              valueColor: line.isDeduction ? AppColors.success : null,
+              'Order status',
+              order.status.label,
+              valueColor: widget.isCancelled ? AppColors.primaryRed : null,
+            ),
+          ),
+          fadeData(_detailRow(context, 'Payment', order.paymentMethodLabel)),
+          fadeData(
+            _detailRow(context, 'Payment status', order.paymentStatus.label),
+          ),
+          ...order.billLines.map(
+            (line) => fadeData(
+              _detailRow(
+                context,
+                line.label,
+                line.formattedAmount,
+                valueColor: line.isDeduction ? AppColors.success : null,
+              ),
             ),
           ),
           SizedBox(height: context.h(4)),
-          _detailRow(
-            context,
-            'Total',
-            _money(order.total),
-            emphasized: true,
+          fadeData(
+            _detailRow(
+              context,
+              'Total',
+              _money(order.total),
+              emphasized: true,
+              valueColor: AppColors.primaryRed,
+            ),
           ),
           if (order.hasRewardRedemption ||
               order.rewardPointsReversed > 0 ||
               order.rewardPointsRefunded > 0) ...[
             SizedBox(height: context.h(8)),
-            _rewardNote(context, order, isCancelled: isCancelled),
+            fadeData(
+              _rewardNote(
+                context,
+                order,
+                isCancelled: widget.isCancelled,
+              ),
+            ),
           ],
         ],
       ),

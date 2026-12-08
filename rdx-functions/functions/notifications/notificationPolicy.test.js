@@ -5,6 +5,8 @@ const assert = require("node:assert/strict");
 const {
   CUSTOMER_TOPIC,
   ADMIN_TOPIC,
+  CUSTOMER_NOTIFICATION_TARGET_SECTIONS,
+  isValidCustomerNotificationTargetSection,
   notificationDocumentId,
   buildAdminOrderNotification,
   buildPaymentNotificationCopy,
@@ -18,6 +20,14 @@ const {
   isPromotionActive,
   isLivePosPromotion,
 } = require("./notificationPolicy");
+
+test("customer notification target sections use the supported values", () => {
+  for (const section of CUSTOMER_NOTIFICATION_TARGET_SECTIONS) {
+    assert.equal(isValidCustomerNotificationTargetSection(section), true);
+  }
+  assert.equal(isValidCustomerNotificationTargetSection("unknown"), false);
+  assert.equal(isValidCustomerNotificationTargetSection(null), false);
+});
 
 test("FCM message targets the customer topic with string data values", () => {
   const message = createFcmMessage({

@@ -4,6 +4,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const {
   resolveMaxPointsPerOrder,
+  resolveMinimumPoints,
   resolveRupeesPerPoint,
 } = require("./redemptionPolicy");
 
@@ -30,6 +31,18 @@ test("missing and invalid limits use the configured fallback", () => {
     ),
     80
   );
+});
+
+test("stored minimum redemption points override the legacy default", () => {
+  assert.equal(
+    resolveMinimumPoints({ redemption: { minimumPoints: 25 } }),
+    25
+  );
+  assert.equal(
+    resolveMinimumPoints({ redemption: { minimumPoints: 0 } }),
+    0
+  );
+  assert.equal(resolveMinimumPoints({}, 5), 5);
 });
 
 test("stored reward point value supports two decimal places", () => {

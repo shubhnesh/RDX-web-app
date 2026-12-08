@@ -156,6 +156,13 @@ exports.notifyAppOrderCreated = functions
     ) {
       return null;
     }
+    if (
+      String(order.status || "").toLowerCase() === "payment_pending" ||
+      (String(order.payment_method || "").toLowerCase() === "online" &&
+        String(order.payment_status || "").toLowerCase() !== "paid")
+    ) {
+      return null;
+    }
 
     const orderId = context.params.orderId;
     const notification = buildAdminOrderNotification(orderId, order);

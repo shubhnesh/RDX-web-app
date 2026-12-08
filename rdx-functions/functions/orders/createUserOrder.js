@@ -29,6 +29,7 @@ const rewardConfig = require("../rewards/config");
 const { readStoredRewardConfiguration } = require("../rewards/configuration");
 const {
   resolveMaxPointsPerOrder,
+  resolveMinimumPoints,
   resolveRupeesPerPoint,
 } = require("../rewards/redemptionPolicy");
 const { computeEarnPoints } = require("../rewards/earnOnDelivery");
@@ -255,7 +256,24 @@ function validateIdempotencyKey(value) {
       "A valid idempotency key is required to place an order."
     );
   }
+
   return value.trim();
+}
+
+function normalizeUserPaymentMethod(value) {
+  const method = String(value || "").trim().toLowerCase().replace(/_/g, " ");
+  if (method === "online") return "online";
+  if (
+    method === "cash" ||
+    method === "cash on delivery" ||
+    method === "cash on deli"
+  ) {
+    return "cash";
+  }
+  throw new functions.https.HttpsError(
+    "invalid-argument",
+    "Payment method must be online or cash on delivery."
+  );
 }
 
 function getIdempotencyKey(value) {
@@ -396,7 +414,10 @@ exports.createUserOrder = functions
           storedRewardConfiguration,
           rewardConfig.redeem?.pointsToRupee
         ),
-        minPoints: Number(rewardConfig.redeem?.minPoints) || 1,
+        minPoints: resolveMinimumPoints(
+          storedRewardConfiguration,
+          rewardConfig.redeem?.minPoints
+        ),
         maxPointsPerOrder: resolveMaxPointsPerOrder(
           storedRewardConfiguration,
           rewardConfig.redeem?.maxPointsPerOrder
@@ -414,6 +435,7 @@ exports.createUserOrder = functions
       customer_name = "",
       customer_phone = "",
     } = data || {};
+    const normalizedPaymentMethod = normalizeUserPaymentMethod(payment_method);
 
     const requestedRewardPoints = Math.max(
       0,
@@ -1134,10 +1156,11 @@ exports.createUserOrder = functions
       customer_phone: (customer_phone || "").toString().trim(),
       delivery_address: (delivery_address || "").toString().trim(),
       delivery_sub_address: (delivery_sub_address || "").toString().trim(),
-      status: "pending",
+      status:
+        normalizedPaymentMethod === "online" ? "payment_pending" : "pending",
       order_type: "delivery",
       order_source: "app",
-      payment_method: (payment_method || "").toString().toLowerCase() || null,
+      payment_method: normalizedPaymentMethod,
       payment_status: "unpaid",
       items: orderItemsWithRewardSubtotals,
       item_total: itemTotal,
@@ -1410,18 +1433,20 @@ exports.createUserOrder = functions
           reward_points_earned: rewardPointsEarned,
           reward_awarded_at: rewardPointsEarned > 0 ? now : null,
         });
-        const adminNotification = buildAdminOrderNotification(
-          orderRef.id,
-          {
-            customer_name: baseOrderFields.customer_name,
-            total,
-          },
-          now
-        );
-        transaction.create(
-          db.collection("notifications").doc(adminNotification.id),
-          adminNotification.data
-        );
+        if (normalizedPaymentMethod !== "online") {
+          const adminNotification = buildAdminOrderNotification(
+            orderRef.id,
+            {
+              customer_name: baseOrderFields.customer_name,
+              total,
+            },
+            now
+          );
+          transaction.create(
+            db.collection("notifications").doc(adminNotification.id),
+            adminNotification.data
+          );
+        }
         transaction.create(idempotencyRef, {
           user_id: uid,
           payload_hash: requestHash,
@@ -1461,4 +1486,5 @@ exports._private = {
   orderRequestDocumentId,
   getIdempotencyKey,
   validateIdempotencyKey,
+  normalizeUserPaymentMethod,
 };

@@ -247,6 +247,16 @@ extension PaymentMethodX on PaymentMethod {
       }
     }
 
+    if (normalized == 'cash on delivery' ||
+        normalized == 'cash on deli' ||
+        normalized == 'cash_delivery' ||
+        normalized == 'cod') {
+      return PaymentMethod.cash;
+    }
+    if (normalized == 'online payment' || normalized == 'razorpay') {
+      return PaymentMethod.online;
+    }
+
     // UI labels / aliases from checkout screens
     if (normalized == 'credit' ||
         normalized == 'debit' ||
@@ -290,7 +300,7 @@ extension PaymentStatusX on PaymentStatus {
     }
 
     return PaymentStatus.values.firstWhere(
-      (status) => status.name == value,
+      (status) => status.name == value.trim().toLowerCase(),
       orElse: () => PaymentStatus.unpaid,
     );
   }
@@ -575,7 +585,13 @@ class OrderModel {
   double get totalPaid => total;
   DateTime get placedAt => createdAt;
   String get userId => customerId ?? '';
-  String get paymentMethodLabel => paymentMethod?.label ?? 'Online';
+  String get paymentMethodLabel {
+    if (paymentMethod == PaymentMethod.cash && orderSource == OrderSource.app) {
+      return 'Cash on Delivery';
+    }
+    return paymentMethod?.label ?? 'Not specified';
+  }
+
   int get etaMinutes => 30;
 
   bool get isPaid {

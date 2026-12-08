@@ -45,6 +45,39 @@ void main() {
       expect(updated.maxRedeemableForOrder, 2);
     });
 
+    test('respects admin minimum points and configured rupee value', () {
+      final wallet = RewardWallet.fromJson({
+        'enabled': true,
+        'balance': 8,
+        'total_earned': 8,
+        'total_redeemed': 0,
+        'max_redeemable_for_order': 0,
+        'minimum_redeem_points': 5,
+        'max_points_per_order': 10,
+        'points_to_rupee': 0.75,
+      });
+
+      final tooFewPoints = wallet.withLiveBalance(
+        balance: 4,
+        totalEarned: 4,
+        totalRedeemed: 0,
+        orderTotal: 10,
+      );
+      final validPoints = wallet.withLiveBalance(
+        balance: 8,
+        totalEarned: 8,
+        totalRedeemed: 0,
+        orderTotal: 10,
+      );
+
+      expect(tooFewPoints.maxRedeemableForOrder, 0);
+      expect(validPoints.maxRedeemableForOrder, 8);
+      expect(
+        validPoints.maxRedeemableForOrder * validPoints.pointsToRupee,
+        6,
+      );
+    });
+
     test('hides cancellation debt from the spendable wallet balance', () {
       const wallet = RewardWallet(
         enabled: true,

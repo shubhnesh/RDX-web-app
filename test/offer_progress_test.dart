@@ -212,6 +212,60 @@ void main() {
       );
     });
 
+    test('orders eligible freebies newest first and excludes other offers', () {
+      final cart = [
+        CartItemModel(
+          product: ProductModel(
+            id: 'meal',
+            name: 'Meal',
+            description: '',
+            price: 100,
+          ),
+          quantity: 2,
+        ),
+      ];
+      OfferModel freebie(
+        String id, {
+        required DateTime createdAt,
+        double minOrderValue = 0,
+      }) =>
+          OfferModel(
+            id: id,
+            title: id,
+            discountType: DiscountType.flat,
+            discountValue: 0,
+            minOrderValue: minOrderValue,
+            qualifyingItemId: 'meal',
+            qualifyingItemQuantity: 2,
+            isFreebie: true,
+            createdAt: createdAt,
+          );
+
+      final eligible = OfferService.newestEligibleFreebiesForCart(
+        offers: [
+          freebie('older', createdAt: DateTime(2026, 1, 1)),
+          freebie('newer', createdAt: DateTime(2026, 2, 1)),
+          freebie(
+            'not-eligible',
+            createdAt: DateTime(2026, 3, 1),
+            minOrderValue: 500,
+          ),
+          _offer('discount', 100),
+        ],
+        cart: cart,
+        cartSubtotal: 200,
+      );
+
+      expect(eligible.map((offer) => offer.id), ['newer', 'older']);
+      expect(
+        OfferService.additionalEligibilityLabel(eligible.length - 1),
+        'and 1 more',
+      );
+      expect(OfferService.additionalEligibilityLabel(2), 'and 2 more');
+      expect(OfferService.additionalEligibilityLabel(3), 'and 3 more');
+      expect(OfferService.additionalEligibilityLabel(0), isNull);
+    });
+
     test('parses a stored freebie quantity string instead of defaulting to 1',
         () {
       final offer = OfferModel.fromJson({

@@ -10,6 +10,7 @@ class CustomButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final CustomButtonType type;
   final IconData? trailingIcon;
+  final Widget? labelChild;
   final bool isLoading;
   final bool isEnabled;
   final Color? color;
@@ -25,6 +26,7 @@ class CustomButton extends StatelessWidget {
     required this.onPressed,
     this.type = CustomButtonType.primary,
     this.trailingIcon,
+    this.labelChild,
     this.isLoading = false,
     this.isEnabled = true,
     this.color,
@@ -60,6 +62,7 @@ class CustomButton extends StatelessWidget {
               ),
               child: _content(
                 context,
+                labelChild: labelChild,
                 textColor: isDisabled
                     ? disabledTextColor ?? AppColors.textPrimary
                     : textColor ?? AppColors.textPrimary,
@@ -78,6 +81,7 @@ class CustomButton extends StatelessWidget {
               ),
               child: _content(
                 context,
+                labelChild: labelChild,
                 textColor: isDisabled
                     ? disabledTextColor ??
                         (isTertiary ? buttonColor : AppColors.textPrimary)
@@ -88,7 +92,11 @@ class CustomButton extends StatelessWidget {
     );
   }
 
-  Widget _content(BuildContext context, {required Color textColor}) {
+  Widget _content(
+    BuildContext context, {
+    required Color textColor,
+    Widget? labelChild,
+  }) {
     if (isLoading) {
       return SizedBox(
         height: context.h(30),
@@ -103,10 +111,11 @@ class CustomButton extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Text(
-          label,
-          style: AppTextStyles.bodySemi(context).copyWith(color: textColor),
-        ),
+        labelChild ??
+            Text(
+              label,
+              style: AppTextStyles.bodySemi(context).copyWith(color: textColor),
+            ),
         if (trailingIcon != null) ...[
           SizedBox(width: context.w(20)),
           Icon(trailingIcon, color: textColor, size: context.w(20)),

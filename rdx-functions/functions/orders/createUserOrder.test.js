@@ -13,6 +13,7 @@ const {
   createOrderRequestHash,
   getIdempotencyKey,
   getPriceForSize,
+  normalizeUserPaymentMethod,
   orderRequestDocumentId,
   planCartConsumption,
   validateIdempotencyKey,
@@ -140,6 +141,15 @@ test("request keys are validated and scoped to a user", () => {
 test("legacy clients receive a one-call idempotency key", () => {
   const key = getIdempotencyKey();
   assert.match(key, /^[a-f0-9]{48}$/);
+});
+
+test("user orders accept only online payment or cash on delivery", () => {
+  assert.equal(normalizeUserPaymentMethod("online"), "online");
+  assert.equal(normalizeUserPaymentMethod("cash"), "cash");
+  assert.equal(normalizeUserPaymentMethod("cash on deli"), "cash");
+  assert.throws(() => normalizeUserPaymentMethod("card"), {
+    code: "invalid-argument",
+  });
 });
 
 test("order prices use the selected server-defined size and reject unknown sizes", () => {

@@ -7,6 +7,7 @@ const {
   ADMIN_TOPIC,
   ORDER_DECISION_WINDOW_MS,
   createFcmMessage,
+  isValidCustomerNotificationTargetSection,
   isNotificationDue,
 } = require("./notificationPolicy");
 
@@ -284,11 +285,18 @@ exports.sendBroadcastNotification = functions
     const { uid } = requireAdmin(context);
     const title = cleanText(data && data.title);
     const message = cleanText(data && data.message);
+    const targetSection = cleanText(data && data.targetSection) || "others";
 
     if (!title || !message) {
       throw new functions.https.HttpsError(
         "invalid-argument",
         "Both notification title and message are required."
+      );
+    }
+    if (!isValidCustomerNotificationTargetSection(targetSection)) {
+      throw new functions.https.HttpsError(
+        "invalid-argument",
+        "A valid related section is required."
       );
     }
     if (
@@ -306,6 +314,7 @@ exports.sendBroadcastNotification = functions
       title,
       message,
       category: "broadcast",
+      target_section: targetSection,
       audience: "allApp",
       created_at: admin.firestore.FieldValue.serverTimestamp(),
       scheduled_at: null,

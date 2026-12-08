@@ -168,7 +168,12 @@ class _TrackOrderScreenState extends ConsumerState<TrackOrderScreen>
 
                 // Status timeline card
                 Container(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                  padding: EdgeInsets.fromLTRB(
+                    context.w(20),
+                    context.h(24),
+                    context.w(20),
+                    context.h(20),
+                  ),
                   decoration: BoxDecoration(
                     color: AppColors.surface,
                     borderRadius: BorderRadius.circular(context.h(14)),
@@ -251,162 +256,6 @@ class _TrackOrderScreenState extends ConsumerState<TrackOrderScreen>
                 ),
                 SizedBox(height: context.h(16)),
 
-                // Order summary card
-                Container(
-                  padding: EdgeInsets.all(context.h(16)),
-                  decoration: BoxDecoration(
-                    color: AppColors.surface,
-                    borderRadius: BorderRadius.circular(context.h(14)),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            'ORDER SUMMARY',
-                            style: AppTextStyles.bodySmall(context).copyWith(
-                              letterSpacing: 0.6,
-                            ),
-                          ),
-                          // Text(
-                          //   'View Receipt ›',
-                          //   style: AppTextStyles.body(context).copyWith(
-                          //     color: AppColors.primaryRed,
-                          //     fontWeight: FontWeight.w600,
-                          //   ),
-                          // ),
-                        ],
-                      ),
-                      SizedBox(height: context.h(14)),
-                      ...trackedOrder.items.map(
-                        (item) => Padding(
-                          padding: EdgeInsets.only(bottom: context.h(12)),
-                          child: Row(
-                            children: [
-                              Container(
-                                padding: EdgeInsets.symmetric(
-                                  horizontal: context.w(16),
-                                  vertical: context.h(4),
-                                ),
-                                decoration: BoxDecoration(
-                                  color: AppColors.surfaceLight,
-                                  borderRadius:
-                                      BorderRadius.circular(context.h(8)),
-                                ),
-                                child: Text(
-                                  '${item.quantity}x',
-                                  style: AppTextStyles.bodySmall(context),
-                                ),
-                              ),
-                              SizedBox(width: context.w(24)),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    if (item.size != null) ...[
-                                      Text(
-                                        item.size!,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: AppTextStyles.bodySmall(context)
-                                            .copyWith(
-                                          color: AppColors.primaryRed,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                      SizedBox(height: context.h(2)),
-                                    ],
-                                    Text(
-                                      item.name,
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: AppTextStyles.bodyLarge(context),
-                                    ),
-                                    if (item.isExtra &&
-                                        item.extraFor != null) ...[
-                                      SizedBox(height: context.h(2)),
-                                      Text(
-                                        'Extra for ${item.extraFor}',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: AppTextStyles.bodySmall(context)
-                                            .copyWith(
-                                          color: AppColors.textMuted,
-                                        ),
-                                      ),
-                                    ],
-                                  ],
-                                ),
-                              ),
-                              SizedBox(width: context.w(16)),
-                              Text(
-                                '₹${item.price.toStringAsFixed(2)}',
-                                style: AppTextStyles.bodyLarge(context),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      Divider(color: AppColors.border, height: context.h(1)),
-                      SizedBox(height: context.h(12)),
-                      ...trackedOrder.billLines.map(
-                        (line) => Padding(
-                          padding: EdgeInsets.only(bottom: context.h(8)),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  line.label,
-                                  style: AppTextStyles.bodySmall(context),
-                                ),
-                              ),
-                              Text(
-                                line.formattedAmount,
-                                style: AppTextStyles.bodySmallSemi(context)
-                                    .copyWith(
-                                  color: line.isDeduction
-                                      ? AppColors.success
-                                      : null,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      if (trackedOrder.hasRewardRedemption)
-                        Padding(
-                          padding: EdgeInsets.only(bottom: context.h(8)),
-                          child: Text(
-                            'Paid with ${trackedOrder.rewardPointsUsed} reward points',
-                            style: AppTextStyles.bodySmall(context)
-                                .copyWith(color: AppColors.success),
-                          ),
-                        ),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            isPaymentPending ? 'TOTAL' : 'TOTAL PAID',
-                            style: AppTextStyles.bodySmall(context).copyWith(
-                              letterSpacing: 0.6,
-                            ),
-                          ),
-                          Text(
-                            '₹${trackedOrder.totalPaid.toStringAsFixed(2)}',
-                            style: AppTextStyles.h3(context).copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                SizedBox(height: context.h(20)),
-
                 if (trackedOrder.paymentMethod == PaymentMethod.online &&
                     trackedOrder.isUnpaid &&
                     trackedOrder.status != OrderStatus.cancelled) ...[
@@ -461,8 +310,8 @@ class _TrackOrderScreenState extends ConsumerState<TrackOrderScreen>
           Column(
             children: [
               Container(
-                height: context.h(36),
-                width: context.w(72),
+                height: context.h(48),
+                width: context.w(48),
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: isDone ? AppColors.primaryRed : Colors.transparent,
@@ -484,11 +333,11 @@ class _TrackOrderScreenState extends ConsumerState<TrackOrderScreen>
                 ),
             ],
           ),
-          SizedBox(width: context.w(12)),
+          SizedBox(width: context.w(16)),
           Expanded(
             child: Padding(
               padding: EdgeInsets.only(
-                  bottom: isLast ? context.h(9) : context.h(21)),
+                  bottom: isLast ? context.h(16) : context.h(36)),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [

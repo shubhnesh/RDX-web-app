@@ -284,14 +284,10 @@ class _CancelOrderScreenState extends ConsumerState<CancelOrderScreen> {
                   },
           ),
           SizedBox(height: context.h(12)),
-          Center(
-            child: TextButton(
-              onPressed: () => context.pop(),
-              child: Text(
-                'Keep Order',
-                style: AppTextStyles.bodyLarge(context),
-              ),
-            ),
+          CustomButton(
+            label: 'Keep Order',
+            type: CustomButtonType.secondary,
+            onPressed: () => context.pop(),
           ),
           SizedBox(height: context.h(16)),
         ],

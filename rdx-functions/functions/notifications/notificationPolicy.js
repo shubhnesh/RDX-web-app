@@ -5,6 +5,16 @@ const crypto = require("node:crypto");
 const CUSTOMER_TOPIC = "all_customers";
 const ADMIN_TOPIC = "all_admins";
 const ORDER_DECISION_WINDOW_MS = 5 * 60 * 1000;
+const CUSTOMER_NOTIFICATION_TARGET_SECTIONS = Object.freeze([
+  "order",
+  "coupons_offers",
+  "menu_items",
+  "others",
+]);
+
+function isValidCustomerNotificationTargetSection(value) {
+  return CUSTOMER_NOTIFICATION_TARGET_SECTIONS.includes(value);
+}
 
 function notificationDocumentId(category, eventId) {
   const hash = crypto.createHash("sha256").update(String(eventId)).digest("hex");
@@ -274,6 +284,8 @@ module.exports = {
   CUSTOMER_TOPIC,
   ADMIN_TOPIC,
   ORDER_DECISION_WINDOW_MS,
+  CUSTOMER_NOTIFICATION_TARGET_SECTIONS,
+  isValidCustomerNotificationTargetSection,
   notificationDocumentId,
   buildAdminOrderNotification,
   buildPaymentNotificationCopy,

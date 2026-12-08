@@ -551,10 +551,31 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                     // -------------------- COUPONS & OFFERS --------------------
                     _sectionCard(
                       context,
-                      bottomPadding: 8,
-                      child: _couponSection(
-                        context,
-                        appliedCoupon: appliedCoupon,
+                      topPadding: 0,
+                      bottomPadding: 0,
+                      child: Theme(
+                        data: Theme.of(context).copyWith(
+                          dividerColor: Colors.transparent,
+                        ),
+                        child: ExpansionTile(
+                          tilePadding: EdgeInsets.symmetric(
+                            horizontal: context.w(4),
+                            vertical: context.h(2),
+                          ),
+                          childrenPadding: EdgeInsets.only(
+                            bottom: context.h(8),
+                          ),
+                          iconColor: AppColors.primaryRed,
+                          collapsedIconColor: AppColors.textMuted,
+                          initiallyExpanded: true,
+                          title: _couponHeading(context),
+                          children: [
+                            _couponSection(
+                              context,
+                              appliedCoupon: appliedCoupon,
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                     SizedBox(height: context.h(20)),
@@ -603,52 +624,33 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
 
                               final maxPoints = wallet.maxRedeemableForOrder;
                               final isAvailable = maxPoints > 0;
-                              return Column(
+                              return Row(
                                 children: [
-                                  Row(
-                                    children: [
-                                      Icon(
-                                        Icons.stars_rounded,
-                                        size: context.h(20),
-                                        color: AppColors.primaryRed,
-                                      ),
-                                      SizedBox(width: context.w(10)),
-                                      Expanded(
-                                        child: Text(
-                                          '${wallet.balance} points · '
-                                          '₹${wallet.redemptionValue.toStringAsFixed(2)}',
-                                          style: AppTextStyles.body(context),
-                                        ),
-                                      ),
-                                      Transform.scale(
-                                        scale: 0.85,
-                                        alignment: Alignment.centerRight,
-                                        child: Switch.adaptive(
-                                          value: _useRewards && isAvailable,
-                                          onChanged: isAvailable
-                                              ? (value) => setState(
-                                                    () => _useRewards = value,
-                                                  )
-                                              : null,
-                                          activeTrackColor:
-                                              AppColors.primaryRed,
-                                          materialTapTargetSize:
-                                              MaterialTapTargetSize.shrinkWrap,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  Align(
-                                    alignment: Alignment.centerLeft,
+                                  Expanded(
                                     child: Text(
-                                      isAvailable
-                                          ? 'Use up to $maxPoints points '
-                                              '(₹${(maxPoints * wallet.pointsToRupee).toStringAsFixed(2)}) '
-                                              '· order limit: ${wallet.maxPointsPerOrder} points'
-                                          : '',
+                                      'Usable limit: $maxPoints points '
+                                      '(₹${(maxPoints * wallet.pointsToRupee).toStringAsFixed(2)})',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
                                       style: AppTextStyles.bodySmall(context)
                                           .copyWith(
-                                              color: AppColors.textSecondary),
+                                        color: AppColors.textSecondary,
+                                      ),
+                                    ),
+                                  ),
+                                  Transform.scale(
+                                    scale: 0.85,
+                                    alignment: Alignment.centerRight,
+                                    child: Switch.adaptive(
+                                      value: _useRewards && isAvailable,
+                                      onChanged: isAvailable
+                                          ? (value) => setState(
+                                                () => _useRewards = value,
+                                              )
+                                          : null,
+                                      activeTrackColor: AppColors.primaryRed,
+                                      materialTapTargetSize:
+                                          MaterialTapTargetSize.shrinkWrap,
                                     ),
                                   ),
                                 ],
@@ -908,7 +910,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                                       paymentMethod: paymentMethod ==
                                               PaymentMethod.onlinePayment
                                           ? 'online'
-                                          : 'cash on deli',
+                                          : 'cash',
                                       customerName: profile?.fullName,
                                       customerPhone: profile?.phone,
                                       rewardPointsToUse: rewardPointsToUse,
@@ -1181,8 +1183,6 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _couponHeading(context),
-          SizedBox(height: context.h(20)),
           Container(
             padding: EdgeInsets.all(context.w(14)),
             decoration: BoxDecoration(
@@ -1243,8 +1243,6 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _couponHeading(context),
-          SizedBox(height: context.h(20)),
           Container(
             padding: EdgeInsets.all(context.w(14)),
             decoration: BoxDecoration(
@@ -1309,8 +1307,6 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _couponHeading(context),
-        SizedBox(height: context.h(20)),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -1396,67 +1392,102 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         ref.watch(productsProvider).asData?.value ?? const <ProductModel>[];
     final cart = ref.watch(cartControllerProvider);
     final cartSubtotal = ref.watch(cartTotalProvider);
+    final eligibleFreebies = OfferService.newestEligibleFreebiesForCart(
+      offers: freebies,
+      cart: cart,
+      cartSubtotal: cartSubtotal,
+    );
+    final eligibleFreebieIds =
+        eligibleFreebies.map((offer) => offer.id).toSet();
+    final eligibleMessages = <String, String>{};
+    final ineligibleMessages = <String>[];
+
+    for (final offer in freebies) {
+      final freeItemNames = offer.freeItemIds
+          .map((id) {
+            for (final product in products) {
+              if (product.id == id) return product.name;
+            }
+            return null;
+          })
+          .whereType<String>()
+          .toList();
+      final requiredQuantity = offer.qualifyingItemQuantity;
+      final hasValidRequirements =
+          (offer.qualifyingItemId?.trim().isNotEmpty ?? false) &&
+              requiredQuantity > 0;
+      final cartItemQuantity = OfferService.cartItemQuantity(cart);
+      final missingQuantity =
+          !hasValidRequirements || cartItemQuantity >= requiredQuantity
+              ? 0
+              : requiredQuantity - cartItemQuantity;
+      final minimumOrderValue =
+          (offer.minOrderValue ?? 0) > 0 ? offer.minOrderValue! : 0.0;
+      final missingOrderValue = cartSubtotal >= minimumOrderValue
+          ? 0.0
+          : minimumOrderValue - cartSubtotal;
+      final isEligible = OfferService.isFreebieEligible(
+        offer: offer,
+        cart: cart,
+        cartSubtotal: cartSubtotal,
+      );
+      final freeItemCount =
+          offer.freeItemIds.isEmpty ? 1 : offer.freeItemIds.length;
+      final freeRewardDescription =
+          '$freeItemCount free ${freeItemCount == 1 ? 'item' : 'items'}'
+          '${freeItemNames.isEmpty ? '' : ': ${freeItemNames.join(', ')}'}';
+      final missingRequirements = [
+        if (missingQuantity > 0)
+          '$missingQuantity more '
+              '${missingQuantity == 1 ? 'item' : 'items'}',
+        if (missingOrderValue > 0)
+          '₹${missingOrderValue.toStringAsFixed(0)} more to your order',
+      ];
+      final eligibilityMessage = !hasValidRequirements
+          ? 'This freebie is currently unavailable.'
+          : isEligible
+              ? "You're eligible! You'll get $freeRewardDescription."
+              : 'Add ${missingRequirements.join(' and ')} to get '
+                  '$freeRewardDescription.';
+
+      if (eligibleFreebieIds.contains(offer.id)) {
+        eligibleMessages[offer.id] = eligibilityMessage;
+      } else {
+        ineligibleMessages.add(eligibilityMessage);
+      }
+    }
+
+    Widget eligibilityText(String message, Color color) {
+      return Padding(
+        padding: EdgeInsets.only(bottom: context.h(10)),
+        child: Text(
+          message,
+          style: AppTextStyles.bodySmallSemi(context).copyWith(color: color),
+        ),
+      );
+    }
+
+    final newestEligibleMessage = eligibleFreebies
+        .map((offer) => eligibleMessages[offer.id])
+        .whereType<String>()
+        .firstOrNull;
+    final additionalEligibleCount =
+        eligibleFreebies.length - (newestEligibleMessage == null ? 0 : 1);
+    final additionalEligibilityLabel =
+        OfferService.additionalEligibilityLabel(additionalEligibleCount);
 
     return [
       SizedBox(height: context.h(18)),
-      ...freebies.map((offer) {
-        final freeItemNames = offer.freeItemIds
-            .map((id) {
-              for (final product in products) {
-                if (product.id == id) return product.name;
-              }
-              return null;
-            })
-            .whereType<String>()
-            .toList();
-        final requiredQuantity = offer.qualifyingItemQuantity;
-        final hasValidRequirements =
-            (offer.qualifyingItemId?.trim().isNotEmpty ?? false) &&
-                requiredQuantity > 0;
-        final cartItemQuantity = OfferService.cartItemQuantity(cart);
-        final missingQuantity =
-            !hasValidRequirements || cartItemQuantity >= requiredQuantity
-                ? 0
-                : requiredQuantity - cartItemQuantity;
-        final minimumOrderValue =
-            (offer.minOrderValue ?? 0) > 0 ? offer.minOrderValue! : 0.0;
-        final missingOrderValue = cartSubtotal >= minimumOrderValue
-            ? 0.0
-            : minimumOrderValue - cartSubtotal;
-        final isEligible = OfferService.isFreebieEligible(
-          offer: offer,
-          cart: cart,
-          cartSubtotal: cartSubtotal,
-        );
-        final freeItemCount =
-            offer.freeItemIds.isEmpty ? 1 : offer.freeItemIds.length;
-        final freeRewardDescription =
-            '$freeItemCount free ${freeItemCount == 1 ? 'item' : 'items'}'
-            '${freeItemNames.isEmpty ? '' : ': ${freeItemNames.join(', ')}'}';
-        final missingRequirements = [
-          if (missingQuantity > 0)
-            '$missingQuantity more '
-                '${missingQuantity == 1 ? 'item' : 'items'}',
-          if (missingOrderValue > 0)
-            '₹${missingOrderValue.toStringAsFixed(0)} more to your order',
-        ];
-        final eligibilityMessage = !hasValidRequirements
-            ? 'This freebie is currently unavailable.'
-            : isEligible
-                ? "You're eligible! You'll get $freeRewardDescription."
-                : 'Add ${missingRequirements.join(' and ')} to get '
-                    '$freeRewardDescription.';
-
-        return Padding(
-          padding: EdgeInsets.only(bottom: context.h(10)),
-          child: Text(
-            eligibilityMessage,
-            style: AppTextStyles.bodySmallSemi(context).copyWith(
-              color: isEligible ? AppColors.success : AppColors.textSecondary,
-            ),
-          ),
-        );
-      }),
+      if (newestEligibleMessage != null)
+        eligibilityText(newestEligibleMessage, AppColors.success),
+      if (additionalEligibilityLabel != null)
+        eligibilityText(
+          additionalEligibilityLabel,
+          AppColors.success,
+        ),
+      ...ineligibleMessages.map(
+        (message) => eligibilityText(message, AppColors.textSecondary),
+      ),
     ];
   }
 
@@ -1581,8 +1612,11 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     return QuantityPill(
       quantity: quantity,
       backgroundColor: AppColors.border,
-      onDecrease: () =>
-          ref.read(cartControllerProvider.notifier).adjustQuantity(lineKey, -1),
+      onDecrease: quantity > 1
+          ? () => ref
+              .read(cartControllerProvider.notifier)
+              .adjustQuantity(lineKey, -1)
+          : null,
       onIncrease: () =>
           ref.read(cartControllerProvider.notifier).adjustQuantity(lineKey, 1),
     );

@@ -191,6 +191,35 @@ class OfferService {
         cartSubtotal >= minimumOrderValue;
   }
 
+  static List<OfferModel> newestEligibleFreebiesForCart({
+    required Iterable<OfferModel> offers,
+    required List<CartItemModel> cart,
+    required double cartSubtotal,
+  }) {
+    final eligible = offers
+        .where(
+          (offer) =>
+              offer.isFreebie &&
+              isFreebieEligible(
+                offer: offer,
+                cart: cart,
+                cartSubtotal: cartSubtotal,
+              ),
+        )
+        .toList();
+    eligible.sort((a, b) {
+      final aDate =
+          a.createdAt ?? a.startDate ?? DateTime.fromMillisecondsSinceEpoch(0);
+      final bDate =
+          b.createdAt ?? b.startDate ?? DateTime.fromMillisecondsSinceEpoch(0);
+      return bDate.compareTo(aDate);
+    });
+    return eligible;
+  }
+
+  static String? additionalEligibilityLabel(int additionalCount) =>
+      additionalCount > 0 ? 'and $additionalCount more' : null;
+
   static OfferModel? nextOfferForCart(
     Iterable<OfferModel> offers,
     List<CartItemModel> cart, {

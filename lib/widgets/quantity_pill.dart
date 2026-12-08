@@ -17,7 +17,7 @@ class QuantityPill extends StatelessWidget {
   });
 
   final int quantity;
-  final VoidCallback onDecrease;
+  final VoidCallback? onDecrease;
   final VoidCallback onIncrease;
   final Color backgroundColor;
   final Color foregroundColor;
@@ -44,7 +44,8 @@ class QuantityPill extends StatelessWidget {
                   fit: BoxFit.scaleDown,
                   child: Text(
                     '$quantity',
-                    style: AppTextStyles.bodyLargeSemi(context).copyWith(color: foregroundColor),
+                    style: AppTextStyles.bodyLargeSemi(context)
+                        .copyWith(color: foregroundColor),
                   ),
                 ),
               ),
@@ -59,7 +60,7 @@ class QuantityPill extends StatelessWidget {
   Widget _quantityIcon(
     BuildContext context,
     IconData icon,
-    VoidCallback onTap,
+    VoidCallback? onTap,
   ) {
     return InkWell(
       onTap: onTap,
@@ -70,7 +71,9 @@ class QuantityPill extends StatelessWidget {
         child: Icon(
           icon,
           size: context.w(18),
-          color: iconColor ?? foregroundColor,
+          color: onTap == null
+              ? AppColors.textMuted
+              : iconColor ?? foregroundColor,
         ),
       ),
     );

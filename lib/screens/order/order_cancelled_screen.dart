@@ -156,15 +156,10 @@ class OrderCancelledScreen extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: 16),
-              GestureDetector(
-                onTap: () => context.push(AppRoutes.contactSupport),
-                child: Text(
-                  'Need help? Contact Support →',
-                  style: AppTextStyles.body(context).copyWith(
-                    color: AppColors.primaryRed,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
+              CustomButton(
+                label: 'Contact Support',
+                type: CustomButtonType.secondary,
+                onPressed: () => context.push(AppRoutes.contactSupport),
               ),
               const Spacer(),
               CustomButton(

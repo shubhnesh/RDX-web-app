@@ -17,7 +17,7 @@ import '../../widgets/custom_button.dart';
 /// - Auto-advances every 4 seconds until the last page.
 /// - Skip jumps to the final (Get Started) page; Skip is hidden there.
 /// - Once on the last page, user cannot swipe back.
-/// - Pages cross-fade (fade out outgoing / fade in incoming) while sliding.
+/// - Pages slide slowly; settled page content then reveals from left to right.
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
 
@@ -40,12 +40,16 @@ class _OnboardingPage {
 class _OnboardingScreenState extends State<OnboardingScreen>
     with SingleTickerProviderStateMixin {
   late final PageController _controller;
+  late final AnimationController _screenEntranceController;
+  late final Animation<Offset> _screenEntrance;
   late final AnimationController _contentFadeController;
   late final Animation<double> _contentFade;
   int _currentPage = 0;
   Timer? _autoSlideTimer;
   bool _lockedOnLast = false;
-  bool _isAnimating = false;
+  bool _isAnimating = true;
+  bool _initialEntranceFinished = false;
+  bool _pageChangedDuringScroll = false;
 
   static const _pages = [
     _OnboardingPage(
@@ -68,8 +72,9 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     ),
   ];
 
-  static const _pageDuration = Duration(milliseconds: 650);
+  static const _pageDuration = Duration(milliseconds: 1600);
   static const _pageCurve = Curves.easeInOutCubic;
+  static const _contentFadeDuration = Duration(milliseconds: 2000);
 
   int get _lastIndex => _pages.length - 1;
   bool get _isLast => _currentPage >= _lastIndex;
@@ -78,24 +83,42 @@ class _OnboardingScreenState extends State<OnboardingScreen>
   void initState() {
     super.initState();
     _controller = PageController();
+    _screenEntranceController = AnimationController(
+      vsync: this,
+      duration: _pageDuration,
+    );
+    _screenEntrance = Tween<Offset>(
+      begin: const Offset(1, 0),
+      end: Offset.zero,
+    ).animate(
+      CurvedAnimation(
+        parent: _screenEntranceController,
+        curve: _pageCurve,
+      ),
+    );
     _contentFadeController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 900),
+      duration: _contentFadeDuration,
     );
     _contentFade = CurvedAnimation(
       parent: _contentFadeController,
       curve: Curves.easeOutCubic,
     );
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _contentFadeController.forward();
+      if (!mounted) return;
+      _screenEntranceController.forward().whenComplete(() {
+        if (!mounted) return;
+        setState(() => _initialEntranceFinished = true);
+        _showCurrentPageContent();
+      });
     });
-    _startAutoSlide();
   }
 
   @override
   void dispose() {
     _autoSlideTimer?.cancel();
     _controller.dispose();
+    _screenEntranceController.dispose();
     _contentFadeController.dispose();
     super.dispose();
   }
@@ -135,19 +158,40 @@ class _OnboardingScreenState extends State<OnboardingScreen>
       duration: _pageDuration,
       curve: _pageCurve,
     );
-    if (mounted) _isAnimating = false;
   }
 
   void _onPageChanged(int index) {
-    _contentFadeController.forward(from: 0);
+    _stopAutoSlide();
+    _isAnimating = true;
+    _pageChangedDuringScroll = true;
+    _contentFadeController
+      ..stop()
+      ..value = 0;
     setState(() => _currentPage = index);
 
     if (index >= _lastIndex) {
       _lockedOnLast = true;
       _stopAutoSlide();
-    } else if (!_lockedOnLast) {
-      _startAutoSlide();
     }
+  }
+
+  void _showCurrentPageContent() {
+    _contentFadeController.forward(from: 0).whenComplete(() {
+      if (!mounted) return;
+      setState(() => _isAnimating = false);
+      _startAutoSlide();
+    });
+  }
+
+  bool _onScrollNotification(ScrollNotification notification) {
+    if (notification is ScrollUpdateNotification) {
+      setState(() {});
+    } else if (notification is ScrollEndNotification &&
+        _pageChangedDuringScroll) {
+      _pageChangedDuringScroll = false;
+      _showCurrentPageContent();
+    }
+    return false;
   }
 
   /// Skip advances to the final Get Started slide (does not finish onboarding).
@@ -184,55 +228,46 @@ class _OnboardingScreenState extends State<OnboardingScreen>
         fit: StackFit.expand,
         children: [
           // Smooth PageView with per-page fade in/out driven by scroll position.
-          NotificationListener<ScrollNotification>(
-            onNotification: (notification) {
-              // Rebuild while scrolling so fade values stay in sync.
-              if (notification is ScrollUpdateNotification) {
-                setState(() {});
-              }
-              return false;
-            },
-            child: PageView.builder(
-              controller: _controller,
-              itemCount: _pages.length,
-              physics: _lockedOnLast
-                  ? const NeverScrollableScrollPhysics()
-                  : const BouncingScrollPhysics(
-                      parent: PageScrollPhysics(),
-                    ),
-              onPageChanged: _onPageChanged,
-              itemBuilder: (context, index) {
-                return AnimatedBuilder(
-                  animation: _controller,
-                  builder: (context, child) {
-                    double page = _currentPage.toDouble();
-                    if (_controller.hasClients &&
-                        _controller.position.haveDimensions) {
-                      page = _controller.page ?? page;
-                    }
+          SlideTransition(
+            position: _screenEntrance,
+            child: NotificationListener<ScrollNotification>(
+              onNotification: _onScrollNotification,
+              child: PageView.builder(
+                controller: _controller,
+                itemCount: _pages.length,
+                physics: _lockedOnLast || !_initialEntranceFinished
+                    ? const NeverScrollableScrollPhysics()
+                    : const BouncingScrollPhysics(
+                        parent: PageScrollPhysics(),
+                      ),
+                onPageChanged: _onPageChanged,
+                itemBuilder: (context, index) {
+                  return AnimatedBuilder(
+                    animation: _controller,
+                    builder: (context, child) {
+                      double page = _currentPage.toDouble();
+                      if (_controller.hasClients &&
+                          _controller.position.haveDimensions) {
+                        page = _controller.page ?? page;
+                      }
 
-                    // Distance from this page's center (0 = fully visible).
-                    final distance = (page - index).abs();
-                    // Fade: fully opaque at center, transparent by ±1 page.
-                    final opacity = (1.0 - distance).clamp(0.0, 1.0);
-                    // Subtle scale for a softer handoff.
-                    final scale = 0.94 + (0.06 * opacity);
+                      final distance = (page - index).abs();
+                      final proximity = (1.0 - distance).clamp(0.0, 1.0);
+                      final scale = 0.94 + (0.06 * proximity);
 
-                    return Opacity(
-                      opacity: Curves.easeOut.transform(opacity),
-                      child: Transform.scale(
+                      return Transform.scale(
                         scale: scale,
                         alignment: Alignment.center,
                         child: child,
-                      ),
-                    );
-                  },
-                  child: _OnboardingPageContent(
-                    page: _pages[index],
-                    contentFade: _contentFade,
-                  ),
-                );
-              },
+                      );
+                    },
+                    child: _OnboardingPageContent(
+                      page: _pages[index],
+                      contentFade: _contentFade,
+                    ),
+                  );
+                },
+              ),
             ),
           ),
 
@@ -252,7 +287,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                       right: context.screenGutter,
                     ),
                     child: TextButton(
-                      onPressed: _skipToLast,
+                      onPressed: _isAnimating ? null : _skipToLast,
                       child: FadeTransition(
                         opacity: _contentFade,
                         child: Text(
@@ -337,13 +372,23 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                       );
                     },
                   ),
-                  FadeTransition(
-                    opacity: _contentFade,
-                    child: CustomButton(
-                      label: _isLast ? 'Get Started' : 'Continue',
-                      trailingIcon: Icons.arrow_forward,
-                      onPressed: _next,
+                  CustomButton(
+                    label: _isLast ? 'Get Started' : 'Continue',
+                    isEnabled: !_isAnimating,
+                    labelChild: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 700),
+                      switchInCurve: Curves.easeOutCubic,
+                      switchOutCurve: Curves.easeInCubic,
+                      child: Text(
+                        _isLast ? 'Get Started' : 'Continue',
+                        key: ValueKey(_isLast),
+                        style: AppTextStyles.bodySemi(context).copyWith(
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
                     ),
+                    trailingIcon: Icons.arrow_forward,
+                    onPressed: _next,
                   ),
                 ],
               ),
@@ -406,28 +451,41 @@ class _OnboardingPageContent extends StatelessWidget {
             alignment: Alignment.centerLeft,
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 560),
-              child: FadeTransition(
-                opacity: contentFade,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      page.title,
-                      style: AppTextStyles.h1(context).copyWith(
-                        color: AppColors.textPrimary,
-                        height: 1.15,
-                      ),
+              child: AnimatedBuilder(
+                animation: contentFade,
+                builder: (context, child) => ClipRect(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    widthFactor: contentFade.value,
+                    child: Opacity(
+                      opacity: contentFade.value,
+                      child: child,
                     ),
-                    SizedBox(height: context.h(10)),
-                    Text(
-                      page.subtitle,
-                      style: AppTextStyles.bodyLarge(context).copyWith(
-                        color: AppColors.textOnDark,
-                        height: 1.45,
+                  ),
+                ),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        page.title,
+                        style: AppTextStyles.h1(context).copyWith(
+                          color: AppColors.textPrimary,
+                          height: 1.15,
+                        ),
                       ),
-                    ),
-                  ],
+                      SizedBox(height: context.h(10)),
+                      Text(
+                        page.subtitle,
+                        style: AppTextStyles.bodyLarge(context).copyWith(
+                          color: AppColors.textOnDark,
+                          height: 1.45,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),

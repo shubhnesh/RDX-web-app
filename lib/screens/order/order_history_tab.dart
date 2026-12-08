@@ -315,7 +315,7 @@ class OrderHistoryTab extends ConsumerWidget {
                 children: [
                   Expanded(
                     child: SizedBox(
-                      height: context.h(44),
+                      height: context.h(48),
                       child: OutlinedButton(
                         onPressed: () => context.push(
                           AppRoutes.cancelOrder,

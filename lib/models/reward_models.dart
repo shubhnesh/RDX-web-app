@@ -6,6 +6,7 @@ class RewardWallet {
   final int totalEarned;
   final int totalRedeemed;
   final int maxRedeemableForOrder;
+  final int minimumRedeemPoints;
   final int maxPointsPerOrder;
   final double pointsToRupee;
 
@@ -15,6 +16,7 @@ class RewardWallet {
     required this.totalEarned,
     required this.totalRedeemed,
     required this.maxRedeemableForOrder,
+    this.minimumRedeemPoints = 1,
     this.maxPointsPerOrder = 100,
     required this.pointsToRupee,
   });
@@ -41,6 +43,9 @@ class RewardWallet {
       if (maxRedeemable > subtotalLimit) {
         maxRedeemable = subtotalLimit;
       }
+      if (maxRedeemable < minimumRedeemPoints) {
+        maxRedeemable = 0;
+      }
     }
 
     return RewardWallet(
@@ -49,6 +54,7 @@ class RewardWallet {
       totalEarned: totalEarned,
       totalRedeemed: totalRedeemed,
       maxRedeemableForOrder: maxRedeemable,
+      minimumRedeemPoints: minimumRedeemPoints,
       maxPointsPerOrder: maxPointsPerOrder,
       pointsToRupee: pointsToRupee,
     );
@@ -61,6 +67,9 @@ class RewardWallet {
       totalEarned: _readInt(json['total_earned']),
       totalRedeemed: _readInt(json['total_redeemed']),
       maxRedeemableForOrder: _readInt(json['max_redeemable_for_order']),
+      minimumRedeemPoints: json['minimum_redeem_points'] == null
+          ? 1
+          : _readInt(json['minimum_redeem_points']),
       maxPointsPerOrder: json['max_points_per_order'] == null
           ? 100
           : _readInt(json['max_points_per_order']),

@@ -8,6 +8,11 @@ import 'auth_provider.dart';
 
 final orderServiceProvider = Provider<OrderService>((ref) => OrderService());
 
+final orderByIdProvider =
+    StreamProvider.autoDispose.family<OrderModel?, String>((ref, orderId) {
+  return ref.watch(orderServiceProvider).watchOrderById(orderId);
+});
+
 class OrderController extends StateNotifier<OrderModel?> {
   final OrderService _service;
   OrderController(this._service) : super(null);

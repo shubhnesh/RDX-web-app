@@ -282,7 +282,7 @@ class SettingScreen extends ConsumerWidget {
               height: context.h(40),
               width: context.h(40),
               decoration: BoxDecoration(
-                color: AppColors.primaryRed.withValues(alpha: 0.12),
+                color: AppColors.surfaceElevated,
                 borderRadius: BorderRadius.circular(context.w(10)),
               ),
               child: Icon(

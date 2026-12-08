@@ -103,83 +103,179 @@ class _NotificationContent extends StatelessWidget {
   Widget build(BuildContext context) {
     if (notifications.isEmpty) return const _EmptyNotifications();
 
-    return ListView.separated(
+    final sorted = [...notifications]..sort((a, b) {
+        final aDate = a.createdAt;
+        final bDate = b.createdAt;
+        if (aDate == null) return bDate == null ? 0 : 1;
+        if (bDate == null) return -1;
+        return bDate.compareTo(aDate);
+      });
+
+    final groups = <DateTime?, List<CustomerNotification>>{};
+    for (final notification in sorted) {
+      final createdAt = notification.createdAt?.toLocal();
+      final day = createdAt == null
+          ? null
+          : DateTime(createdAt.year, createdAt.month, createdAt.day);
+      groups.putIfAbsent(day, () => []).add(notification);
+    }
+
+    final children = <Widget>[];
+    groups.forEach((day, entries) {
+      children.add(
+        Padding(
+          padding: EdgeInsets.only(top: context.h(16), bottom: context.h(8)),
+          child: Text(
+            _dayLabel(day),
+            style: AppTextStyles.bodySmall(context)
+                .copyWith(color: AppColors.textSecondary),
+          ),
+        ),
+      );
+      children.add(
+        Container(
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(context.w(16)),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Column(
+            children: [
+              for (var i = 0; i < entries.length; i++) ...[
+                _notificationCard(context, entries[i]),
+                if (i != entries.length - 1)
+                  Divider(
+                    height: 1,
+                    thickness: 1,
+                    color: AppColors.border,
+                    indent: context.w(66),
+                  ),
+              ],
+            ],
+          ),
+        ),
+      );
+    });
+
+    return ListView(
       padding: context.defaultScreenPadding(
         top: context.h(12),
         bottom: context.h(24),
       ),
-      itemCount: notifications.length,
-      separatorBuilder: (_, __) => SizedBox(height: context.h(10)),
-      itemBuilder: (context, index) =>
-          _NotificationCard(notification: notifications[index]),
+      children: children,
+    );
+  }
+
+  String _dayLabel(DateTime? day) {
+    if (day == null) return 'Date unavailable';
+
+    final now = DateTime.now();
+    final diff = DateTime.utc(now.year, now.month, now.day)
+        .difference(DateTime.utc(day.year, day.month, day.day))
+        .inDays;
+    if (diff == 0) return 'Today';
+    if (diff == 1) return 'Yesterday';
+    return DateFormat.yMMMd().format(day);
+  }
+
+  String _notificationDestination(String targetSection) {
+    switch (targetSection) {
+      case 'order':
+        return AppRoutes.orders;
+      case 'coupons_offers':
+        return AppRoutes.coupons;
+      case 'menu_items':
+        return AppRoutes.menu;
+      default:
+        return AppRoutes.home;
+    }
+  }
+
+  Widget _notificationCard(
+    BuildContext context,
+    CustomerNotification notification,
+  ) {
+    return _NotificationCard(
+      notification: notification,
+      onTap: () => context.go(
+        _notificationDestination(notification.targetSection),
+      ),
     );
   }
 }
 
 class _NotificationCard extends StatelessWidget {
-  const _NotificationCard({required this.notification});
+  const _NotificationCard({
+    required this.notification,
+    required this.onTap,
+  });
 
   final CustomerNotification notification;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final createdAt = notification.createdAt;
 
-    return Container(
-      padding: EdgeInsets.all(context.w(16)),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(context.w(14)),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            height: context.w(42),
-            width: context.w(42),
-            decoration: BoxDecoration(
-              color: AppColors.primaryRed.withValues(alpha: 0.14),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(
-              Icons.notifications_active_outlined,
-              color: AppColors.primaryRed,
-              size: context.w(22),
-            ),
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: context.w(14),
+            vertical: context.h(12),
           ),
-          SizedBox(width: context.w(12)),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                height: context.w(42),
+                width: context.w(42),
+                decoration: BoxDecoration(
+                  color: AppColors.primaryRed.withValues(alpha: 0.14),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  Icons.notifications_active_outlined,
+                  color: AppColors.primaryRed,
+                  size: context.w(22),
+                ),
+              ),
+              SizedBox(width: context.w(12)),
+              Expanded(
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: Text(
-                        notification.title,
-                        style: AppTextStyles.bodyLargeSemi(context),
-                      ),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            notification.title,
+                            style: AppTextStyles.bodyLargeSemi(context),
+                          ),
+                        ),
+                        if (createdAt != null) ...[
+                          SizedBox(width: context.w(8)),
+                          Text(
+                            DateFormat.jm().format(createdAt.toLocal()),
+                            style: AppTextStyles.caption(context),
+                          ),
+                        ],
+                      ],
                     ),
-                    if (createdAt != null) ...[
-                      SizedBox(width: context.w(8)),
-                      Text(
-                        DateFormat('d MMM, h:mm a').format(createdAt),
-                        style: AppTextStyles.caption(context),
-                      ),
-                    ],
+                    SizedBox(height: context.h(6)),
+                    Text(
+                      notification.message,
+                      style: AppTextStyles.body(context),
+                    ),
                   ],
                 ),
-                SizedBox(height: context.h(6)),
-                Text(
-                  notification.message,
-                  style: AppTextStyles.body(context),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

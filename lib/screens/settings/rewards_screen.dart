@@ -137,66 +137,71 @@ class RewardsScreen extends ConsumerWidget {
   Widget _rewardsBody(BuildContext context, WidgetRef ref) {
     final wallet = ref.watch(rewardWalletProvider(0));
     final transactions = ref.watch(rewardTransactionsProvider);
-    final screenError = screenErrorForValues(
-      values: <AsyncValue<dynamic>>[wallet, transactions],
-      onRetry: () {
-        ref.invalidate(rewardWalletProvider(0));
-        ref.invalidate(rewardTransactionsProvider);
-      },
-    );
-    if (screenError != null) return screenError;
 
-    return ListView(
+    return Padding(
       padding: context.defaultScreenPadding(top: context.h(12)),
-      children: [
-        wallet.when(
-          loading: () => _PulseBox(
-            height: context.h(210),
-            radius: context.w(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          wallet.when(
+            loading: () => _PulseBox(
+              height: context.h(210),
+              radius: context.w(20),
+            ),
+            error: (error, _) => _errorCard(
+              context,
+              message: _friendlyRewardsError(error),
+              onRetry: () => ref.invalidate(rewardWalletProvider(0)),
+            ),
+            data: (value) => _walletCard(context, value),
           ),
-          error: (error, _) => _errorCard(
-            context,
-            message: _friendlyRewardsError(error),
-            onRetry: () => ref.invalidate(rewardWalletProvider(0)),
-          ),
-          data: (value) => _walletCard(context, value),
-        ),
-        SizedBox(height: context.h(28)),
-        Text('Activity', style: AppTextStyles.h3(context)),
-        SizedBox(height: context.h(4)),
-        transactions.when(
-          loading: () => Padding(
-            padding: EdgeInsets.only(top: context.h(12)),
-            child: Column(
-              children: List.generate(
-                3,
-                (_) => Padding(
-                  padding: EdgeInsets.only(bottom: context.h(8)),
-                  child: _PulseBox(
-                    height: context.h(66),
-                    radius: context.w(16),
+          SizedBox(height: context.h(28)),
+          Text('Activity', style: AppTextStyles.h3(context)),
+          SizedBox(height: context.h(4)),
+          Expanded(
+            child: transactions.when(
+              loading: () => ListView(
+                padding: EdgeInsets.only(
+                  top: context.h(12),
+                  bottom: context.h(32),
+                ),
+                children: List.generate(
+                  3,
+                  (_) => Padding(
+                    padding: EdgeInsets.only(bottom: context.h(8)),
+                    child: _PulseBox(
+                      height: context.h(66),
+                      radius: context.w(16),
+                    ),
                   ),
                 ),
               ),
+              error: (error, _) => ListView(
+                padding: EdgeInsets.only(
+                  top: context.h(12),
+                  bottom: context.h(32),
+                ),
+                children: [
+                  _errorCard(
+                    context,
+                    message: _friendlyRewardsError(error),
+                    onRetry: () => ref.invalidate(rewardTransactionsProvider),
+                  ),
+                ],
+              ),
+              data: (items) => items.isEmpty
+                  ? ListView(
+                      padding: EdgeInsets.only(
+                        top: context.h(12),
+                        bottom: context.h(32),
+                      ),
+                      children: [_emptyHistory(context)],
+                    )
+                  : _activity(context, items),
             ),
           ),
-          error: (error, _) => Padding(
-            padding: EdgeInsets.only(top: context.h(12)),
-            child: _errorCard(
-              context,
-              message: _friendlyRewardsError(error),
-              onRetry: () => ref.invalidate(rewardTransactionsProvider),
-            ),
-          ),
-          data: (items) => items.isEmpty
-              ? Padding(
-                  padding: EdgeInsets.only(top: context.h(12)),
-                  child: _emptyHistory(context),
-                )
-              : _activity(context, items),
-        ),
-        SizedBox(height: context.h(32)),
-      ],
+        ],
+      ),
     );
   }
 
@@ -267,43 +272,56 @@ class RewardsScreen extends ConsumerWidget {
                         borderRadius: BorderRadius.circular(999),
                       ),
                       child: Text(
-                        'Redeemable value ₹${wallet.redemptionValue.toStringAsFixed(2)}',
+                        'Worth ₹${wallet.redemptionValue.toStringAsFixed(2)}',
                         style: AppTextStyles.bodySmall(context).copyWith(
                           color: Colors.white,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),
-                    SizedBox(height: context.h(20)),
-                    Container(height: 1, color: line),
-                    SizedBox(height: context.h(16)),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _walletStat(
-                            context,
-                            'Earned',
-                            wallet.totalEarned,
-                            muted,
-                          ),
-                        ),
-                        Container(
-                          width: 1,
-                          height: context.h(32),
-                          color: line,
-                        ),
-                        SizedBox(width: context.w(16)),
-                        Expanded(
-                          child: _walletStat(
-                            context,
-                            'Redeemed',
-                            wallet.totalRedeemed,
-                            muted,
-                          ),
-                        ),
-                      ],
-                    ),
                   ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        SizedBox(height: context.h(12)),
+        Container(
+          width: double.infinity,
+          padding: EdgeInsets.symmetric(
+            horizontal: context.w(20),
+            vertical: context.h(16),
+          ),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(context.w(16)),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Center(
+                  child: _walletStat(
+                    context,
+                    'Earned',
+                    wallet.totalEarned,
+                    AppColors.textSecondary,
+                  ),
+                ),
+              ),
+              Container(
+                width: 1,
+                height: context.h(40),
+                color: AppColors.borderStrong,
+              ),
+              Expanded(
+                child: Center(
+                  child: _walletStat(
+                    context,
+                    'Redeemed',
+                    wallet.totalRedeemed,
+                    AppColors.textSecondary,
+                  ),
                 ),
               ),
             ],
@@ -414,8 +432,8 @@ class RewardsScreen extends ConsumerWidget {
       );
     });
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return ListView(
+      padding: EdgeInsets.only(bottom: context.h(32)),
       children: children,
     );
   }

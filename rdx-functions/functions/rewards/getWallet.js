@@ -3,9 +3,8 @@
  * Optional preview: how many points can apply to a given cart total.
  *
  * Policy (server-enforced):
- * - 1 point = ₹1 discount
- * - Max redeemable per order is configured by the rewards administrator.
- * - Also limited by wallet balance and cart subtotal
+ * - Point value and minimum/maximum redemption limits come from admin config.
+ * - Redeemable points are also limited by wallet balance and cart subtotal.
  */
 
 "use strict";
@@ -16,6 +15,7 @@ const config = require("./config");
 const { readStoredRewardConfiguration } = require("./configuration");
 const {
   resolveMaxPointsPerOrder,
+  resolveMinimumPoints,
   resolveRupeesPerPoint,
 } = require("./redemptionPolicy");
 
@@ -39,7 +39,7 @@ exports.getRewardWallet = functions
     ]);
     const wallet = snap.exists ? snap.data() || {} : {};
 
-    // The rewards configuration controls availability and the order cap.
+    // Admin reward configuration controls availability and redemption limits.
     const enabled =
       storedConfiguration == null
         ? config.enabled !== false
@@ -48,7 +48,10 @@ exports.getRewardWallet = functions
       storedConfiguration,
       config.redeem?.pointsToRupee
     );
-    const minPoints = Number(config.redeem?.minPoints) || 1;
+    const minPoints = resolveMinimumPoints(
+      storedConfiguration,
+      config.redeem?.minPoints
+    );
     const maxPointsPerOrder = resolveMaxPointsPerOrder(
       storedConfiguration,
       config.redeem?.maxPointsPerOrder
@@ -70,6 +73,7 @@ exports.getRewardWallet = functions
       total_earned: Number(wallet.total_earned) || 0,
       total_redeemed: Number(wallet.total_redeemed) || 0,
       max_redeemable_for_order: maxRedeemable,
+      minimum_redeem_points: minPoints,
       points_to_rupee: pointsToRupee,
       max_points_per_order: maxPointsPerOrder,
       // Legacy field kept for older clients; percent no longer gates redemption.

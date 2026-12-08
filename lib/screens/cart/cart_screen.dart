@@ -95,12 +95,6 @@ class CartScreen extends ConsumerWidget {
                               ),
                             ),
                             SizedBox(height: context.h(24)),
-                            _cartSectionHeading(
-                              context,
-                              title: 'Cart Items',
-                              icon: Icons.shopping_bag_rounded,
-                            ),
-                            SizedBox(height: context.h(14)),
                             LayoutBuilder(
                               builder: (context, constraints) {
                                 final spacing = context.w(10);
@@ -186,7 +180,8 @@ class CartScreen extends ConsumerWidget {
                           context.screenGutter,
                           context.h(12),
                           context.screenGutter,
-                          context.h(16),
+                          context.h(16) +
+                              MainBottomNav.contentClearance(context),
                         ),
                         decoration: const BoxDecoration(
                           color: AppColors.background,
@@ -862,33 +857,4 @@ class _EmptyCart extends StatelessWidget {
       ),
     );
   }
-}
-
-Widget _cartSectionHeading(
-  BuildContext context, {
-  required String title,
-  required IconData icon,
-}) {
-  return Row(
-    children: [
-      Container(
-        height: context.h(38),
-        width: context.h(38),
-        decoration: BoxDecoration(
-          color: AppColors.primaryRed.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(context.h(12)),
-        ),
-        child: Icon(
-          icon,
-          color: AppColors.primaryRed,
-          size: context.h(21),
-        ),
-      ),
-      SizedBox(width: context.w(12)),
-      Text(
-        title,
-        style: AppTextStyles.h3Bold(context),
-      ),
-    ],
-  );
 }

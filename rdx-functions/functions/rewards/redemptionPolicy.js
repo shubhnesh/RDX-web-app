@@ -18,6 +18,23 @@ function resolveMaxPointsPerOrder(storedConfiguration, fallback = 100) {
     : 100;
 }
 
+function resolveMinimumPoints(storedConfiguration, fallback = 1) {
+  const storedValue = storedConfiguration?.redemption?.minimumPoints;
+  const storedMinimum = Number(storedValue);
+  if (
+    storedValue != null &&
+    Number.isSafeInteger(storedMinimum) &&
+    storedMinimum >= 0
+  ) {
+    return storedMinimum;
+  }
+
+  const fallbackMinimum = Number(fallback);
+  return Number.isSafeInteger(fallbackMinimum) && fallbackMinimum >= 0
+    ? fallbackMinimum
+    : 1;
+}
+
 function resolveRupeesPerPoint(storedConfiguration, fallback = 1) {
   const storedValue = storedConfiguration?.redemption?.rupeesPerPoint;
   const storedRate = Number(storedValue);
@@ -36,4 +53,8 @@ function resolveRupeesPerPoint(storedConfiguration, fallback = 1) {
     : 1;
 }
 
-module.exports = { resolveMaxPointsPerOrder, resolveRupeesPerPoint };
+module.exports = {
+  resolveMaxPointsPerOrder,
+  resolveMinimumPoints,
+  resolveRupeesPerPoint,
+};
