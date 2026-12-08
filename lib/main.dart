@@ -30,7 +30,6 @@ Future<void> _initializeApp() async {
       await Firebase.initializeApp();
     }
     await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
-    await NotificationService.instance.initialize();
     if (!kIsWeb) {
       switch (defaultTargetPlatform) {
         case TargetPlatform.android:
@@ -62,6 +61,7 @@ Future<void> _initializeApp() async {
     await Hive.initFlutter();
     await Hive.openBox<bool>(StorageKeys.preferencesBox);
     await Hive.openBox<String>(StorageKeys.themePreferencesBox);
+    await NotificationService.instance.initialize();
     await CacheService.instance.init();
 
     runApp(

@@ -89,6 +89,7 @@ class AppRoutes {
   static const referrals = '/refer-and-earn';
   static const themeSettings = '/theme-settings';
   static const languageSettings = '/language-settings';
+  static const permissions = '/permissions';
   static const String legal = '/legal';
   static const String legalDetail = '/legal/detail';
   static const notifications = '/notifications';
@@ -457,6 +458,10 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: AppRoutes.languageSettings,
       builder: (context, state) => const LanguageSettingsScreen(),
+    ),
+    GoRoute(
+      path: AppRoutes.permissions,
+      builder: (context, state) => const PermissionsSettingsScreen(),
     ),
     GoRoute(
       path: AppRoutes.rewards,

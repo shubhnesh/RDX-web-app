@@ -158,6 +158,13 @@ class SettingScreen extends ConsumerWidget {
                     'Language',
                     () => context.push(AppRoutes.languageSettings),
                   ),
+                  SizedBox(height: context.h(10)),
+                  _settingsTile(
+                    context,
+                    Icons.shield_outlined,
+                    'Permissions',
+                    () => context.push(AppRoutes.permissions),
+                  ),
                   SizedBox(height: context.h(28)),
                   _settingsSectionHeading(
                     context,

@@ -7,7 +7,9 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 
+import '../core/constants/storage_keys.dart';
 import '../core/router/app_router.dart';
 import '../models/customer_notification_model.dart';
 
@@ -115,7 +117,7 @@ class NotificationService {
   static final NotificationService instance = NotificationService._();
 
   Future<void> _authUpdates = Future<void>.value();
-  Future<void>? _permissionRequest;
+  Future<NotificationSettings>? _permissionRequest;
   String? _registeredUserId;
   String? _registeredToken;
   String? _signingOutUserId;
@@ -124,6 +126,13 @@ class NotificationService {
       !kIsWeb &&
       (defaultTargetPlatform == TargetPlatform.android ||
           defaultTargetPlatform == TargetPlatform.iOS);
+
+  bool get supportsNotifications => _isSupportedPlatform;
+
+  bool get _inAppNotificationsEnabled =>
+      Hive.box<bool>(StorageKeys.preferencesBox)
+          .get(StorageKeys.notificationsEnabled, defaultValue: true) ??
+      true;
 
   Future<void> initialize() async {
     if (!_isSupportedPlatform) return;
@@ -165,6 +174,7 @@ class NotificationService {
 
     FirebaseMessaging.onMessage.listen(
       (message) {
+        if (!_inAppNotificationsEnabled) return;
         unawaited(_showLocalNotification(message).catchError(
           (Object error, StackTrace stackTrace) {
             debugPrint('[Notifications] Could not show notification: $error');
@@ -195,7 +205,17 @@ class NotificationService {
       debugPrintStack(stackTrace: stackTrace);
     }
 
-    unawaited(_requestPermission());
+    if (_inAppNotificationsEnabled) {
+      unawaited(
+        _requestPermission().then<void>(
+          (_) {},
+          onError: (Object error, StackTrace stackTrace) {
+            debugPrint('[Notifications] Could not request permission: $error');
+            debugPrintStack(stackTrace: stackTrace);
+          },
+        ),
+      );
+    }
     FirebaseAuth.instance.authStateChanges().listen(
       _queueAuthUpdate,
       onError: (Object error, StackTrace stackTrace) {
@@ -205,25 +225,94 @@ class NotificationService {
     );
   }
 
-  Future<void> _requestPermission() {
+  Future<NotificationSettings> _requestPermission() {
     return _permissionRequest ??= _requestPermissionImpl().whenComplete(() {
       _permissionRequest = null;
     });
   }
 
-  Future<void> _requestPermissionImpl() async {
-    try {
-      final settings = await FirebaseMessaging.instance.requestPermission(
-        alert: true,
-        badge: true,
-        sound: true,
-      );
-      debugPrint(
-        '[Notifications] Permission status: ${settings.authorizationStatus}',
-      );
-    } catch (error, stackTrace) {
-      debugPrint('[Notifications] Could not request permission: $error');
-      debugPrintStack(stackTrace: stackTrace);
+  Future<NotificationSettings> _requestPermissionImpl() async {
+    final settings = await FirebaseMessaging.instance.requestPermission(
+      alert: true,
+      badge: true,
+      sound: true,
+    );
+    debugPrint(
+      '[Notifications] Permission status: ${settings.authorizationStatus}',
+    );
+    return settings;
+  }
+
+  Future<bool> getNotificationsEnabled() async {
+    if (!_isSupportedPlatform || !_inAppNotificationsEnabled) return false;
+    final settings = await FirebaseMessaging.instance.getNotificationSettings();
+    return _isAuthorized(settings.authorizationStatus);
+  }
+
+  Future<bool> setNotificationsEnabled(bool enabled) async {
+    if (!_isSupportedPlatform) return false;
+
+    if (enabled) {
+      final settings = await _requestPermission();
+      if (!_isAuthorized(settings.authorizationStatus)) return false;
+
+      await _authUpdates;
+      final user = FirebaseAuth.instance.currentUser;
+      if (user != null) {
+        final token = await FirebaseMessaging.instance.getToken();
+        if (token == null) {
+          throw StateError('Firebase Messaging did not return a device token.');
+        }
+        await FirebaseMessaging.instance.subscribeToTopic(_customerTopic);
+        await _registerDeviceToken(user, token);
+      }
+      await Hive.box<bool>(StorageKeys.preferencesBox)
+          .put(StorageKeys.notificationsEnabled, true);
+      return true;
+    }
+
+    await _authUpdates;
+    await FirebaseMessaging.instance.unsubscribeFromTopic(_customerTopic);
+    final user = FirebaseAuth.instance.currentUser;
+    final token = user != null && _registeredUserId == user.uid
+        ? _registeredToken
+        : await FirebaseMessaging.instance.getToken();
+    if (user != null && token != null) {
+      final tokenId = base64Url.encode(utf8.encode(token)).replaceAll('=', '');
+      await FirebaseFirestore.instance
+          .collection('users')
+          .doc(user.uid)
+          .collection('fcm_tokens')
+          .doc(tokenId)
+          .delete();
+    }
+    await FirebaseMessaging.instance.deleteToken();
+    _registeredUserId = null;
+    _registeredToken = null;
+    await Hive.box<bool>(StorageKeys.preferencesBox)
+        .put(StorageKeys.notificationsEnabled, false);
+    return false;
+  }
+
+  bool _isAuthorized(AuthorizationStatus status) =>
+      status == AuthorizationStatus.authorized ||
+      status == AuthorizationStatus.provisional;
+
+  Future<void> _removeNotificationRegistration(User user) async {
+    final token = _registeredUserId == user.uid
+        ? _registeredToken
+        : await FirebaseMessaging.instance.getToken();
+    if (token == null) return;
+    final tokenId = base64Url.encode(utf8.encode(token)).replaceAll('=', '');
+    await FirebaseFirestore.instance
+        .collection('users')
+        .doc(user.uid)
+        .collection('fcm_tokens')
+        .doc(tokenId)
+        .delete();
+    if (_registeredUserId == user.uid) {
+      _registeredUserId = null;
+      _registeredToken = null;
     }
   }
 
@@ -241,13 +330,16 @@ class NotificationService {
         }
 
         if (_signingOutUserId == user.uid) return;
-        await _requestPermission();
+        if (!_inAppNotificationsEnabled) return;
+        final permission = await _requestPermission();
+        if (!_isAuthorized(permission.authorizationStatus)) return;
         if (FirebaseAuth.instance.currentUser?.uid != user.uid) return;
-        await FirebaseMessaging.instance.subscribeToTopic(_customerTopic);
         final token = await FirebaseMessaging.instance.getToken();
-        if (token != null) {
-          await _registerDeviceToken(user, token);
+        if (token == null) {
+          throw StateError('Firebase Messaging did not return a device token.');
         }
+        await FirebaseMessaging.instance.subscribeToTopic(_customerTopic);
+        await _registerDeviceToken(user, token);
       } catch (error, stackTrace) {
         debugPrint(
           '[Notifications] Could not update notification registration: $error',
@@ -302,19 +394,7 @@ class NotificationService {
       if (FirebaseAuth.instance.currentUser?.uid != user.uid) {
         throw StateError('The signed-in user changed while signing out.');
       }
-      final token = _registeredUserId == user.uid
-          ? _registeredToken
-          : await FirebaseMessaging.instance.getToken();
-      if (token != null) {
-        final tokenId =
-            base64Url.encode(utf8.encode(token)).replaceAll('=', '');
-        await FirebaseFirestore.instance
-            .collection('users')
-            .doc(user.uid)
-            .collection('fcm_tokens')
-            .doc(tokenId)
-            .delete();
-      }
+      await _removeNotificationRegistration(user);
       await FirebaseMessaging.instance.unsubscribeFromTopic(_customerTopic);
       _registeredUserId = null;
       _registeredToken = null;

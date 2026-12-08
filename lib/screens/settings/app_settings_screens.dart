@@ -4,6 +4,8 @@ import '../../core/router/app_router.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/text_styles.dart';
 import '../../core/utils/responsive.dart';
+import '../../core/errors/error_handler.dart';
+import '../../services/notification_service.dart';
 import '../../widgets/app_back_button.dart';
 
 /// Theme settings screen is temporarily disabled.
@@ -44,6 +46,168 @@ class LanguageSettingsScreen extends StatelessWidget {
     return const _AppSettingDetailScreen(
       title: 'Language',
       child: _LanguageOptions(),
+    );
+  }
+}
+
+class PermissionsSettingsScreen extends StatelessWidget {
+  const PermissionsSettingsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const _AppSettingDetailScreen(
+      title: 'Permissions',
+      child: _NotificationPermissionToggle(),
+    );
+  }
+}
+
+class _NotificationPermissionToggle extends StatefulWidget {
+  const _NotificationPermissionToggle();
+
+  @override
+  State<_NotificationPermissionToggle> createState() =>
+      _NotificationPermissionToggleState();
+}
+
+class _NotificationPermissionToggleState
+    extends State<_NotificationPermissionToggle> {
+  bool? _notificationsEnabled;
+  bool _isLoading = true;
+  bool _isSaving = false;
+  Object? _loadError;
+
+  NotificationService get _notificationService => NotificationService.instance;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadNotificationsEnabled();
+  }
+
+  Future<void> _loadNotificationsEnabled() async {
+    setState(() {
+      _isLoading = true;
+      _loadError = null;
+    });
+    try {
+      final enabled = await _notificationService.getNotificationsEnabled();
+      if (!mounted) return;
+      setState(() {
+        _notificationsEnabled = enabled;
+        _isLoading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _loadError = error;
+        _isLoading = false;
+      });
+    }
+  }
+
+  Future<void> _updateNotifications(bool enabled) async {
+    setState(() => _isSaving = true);
+    try {
+      final updated =
+          await _notificationService.setNotificationsEnabled(enabled);
+      if (!mounted) return;
+      setState(() {
+        _notificationsEnabled = updated;
+        _isSaving = false;
+      });
+      if (enabled && !updated) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Notifications are blocked. Allow them in your device settings '
+              'to turn them on.',
+            ),
+          ),
+        );
+      }
+    } catch (error, stackTrace) {
+      if (!mounted) return;
+      setState(() => _isSaving = false);
+      final exception = ErrorHandler.handle(
+        error,
+        stackTrace: stackTrace,
+        context: 'Permissions',
+        operation: 'update notification preference',
+      );
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(exception.message)),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final serviceSupportsNotifications =
+        _notificationService.supportsNotifications;
+
+    if (_loadError != null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Could not load notification permissions.',
+            style: AppTextStyles.body(context),
+          ),
+          TextButton(
+            onPressed: _loadNotificationsEnabled,
+            child: const Text('Try again'),
+          ),
+        ],
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Manage which notifications this app can send.',
+          style: AppTextStyles.body(context).copyWith(
+            color: AppColors.textMuted,
+          ),
+        ),
+        SizedBox(height: context.h(14)),
+        Container(
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(context.w(12)),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: SwitchListTile.adaptive(
+            value: _notificationsEnabled ?? false,
+            onChanged: _isLoading ||
+                    _isSaving ||
+                    !serviceSupportsNotifications
+                ? null
+                : _updateNotifications,
+            title: Text(
+              'Notifications',
+              style: AppTextStyles.bodyLarge(context),
+            ),
+            subtitle: Text(
+              serviceSupportsNotifications
+                  ? 'Receive order updates and other important alerts.'
+                  : 'Notifications are not available on this device.',
+              style: AppTextStyles.bodySmall(context).copyWith(
+                color: AppColors.textMuted,
+              ),
+            ),
+            secondary: const Icon(
+              Icons.notifications_active_outlined,
+              color: AppColors.primaryRed,
+            ),
+          ),
+        ),
+        if (_isLoading || _isSaving) ...[
+          SizedBox(height: context.h(12)),
+          const Center(child: CircularProgressIndicator()),
+        ],
+      ],
     );
   }
 }
