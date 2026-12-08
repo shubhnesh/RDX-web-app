@@ -24,12 +24,7 @@ class VideoPromoCache {
 
   static final VideoPromoCache instance = VideoPromoCache._();
 
-  static const _videoObjectNames = [
-    'vid-1.mp4',
-    'vid-2.mp4',
-    'vid-3.mp4',
-    'vid-4.mp4',
-  ];
+  static const _videoFolderPath = 'home_vid';
 
   Future<List<CachedPromoVideo>>? _loadFuture;
 
@@ -56,9 +51,16 @@ class VideoPromoCache {
     if (cachedVideos.isNotEmpty) onCachedVideos(cachedVideos);
 
     try {
+      final listing =
+          await FirebaseStorage.instance.ref(_videoFolderPath).listAll();
+      final references = listing.items
+          .where((reference) => _videoIndex(reference.name) != null)
+          .toList()
+        ..sort(
+          (a, b) => _videoIndex(a.name)!.compareTo(_videoIndex(b.name)!),
+        );
       final metadata = await Future.wait(
-        _videoObjectNames.map((name) async {
-          final reference = FirebaseStorage.instance.ref(name);
+        references.map((reference) async {
           try {
             return (
               reference: reference,
@@ -75,9 +77,10 @@ class VideoPromoCache {
       final videos = <CachedPromoVideo>[];
       for (final item in metadata
           .whereType<({Reference reference, FullMetadata metadata})>()) {
-        final old = cached[item.reference.name];
+        final name = item.reference.fullPath;
+        final old = cached[name];
         final caption = _captionFor(
-          item.reference.name,
+          name,
           item.metadata.customMetadata,
         );
         final mediaSignature = jsonEncode([
@@ -87,7 +90,7 @@ class VideoPromoCache {
         ]);
         final destination = File(
           '${cacheDirectory.path}${Platform.pathSeparator}'
-          '${Uri.encodeComponent(item.reference.name)}.video',
+          '${Uri.encodeComponent(name)}.video',
         );
 
         var usableFile = destination;
@@ -104,7 +107,7 @@ class VideoPromoCache {
             usableFile = await temporary.rename(destination.path);
           } catch (error) {
             debugPrint(
-              '[VideoPromoCache] Failed to cache ${item.reference.name}: $error',
+              '[VideoPromoCache] Failed to cache $name: $error',
             );
             if (old == null || !await old.file.exists()) continue;
             usableFile = old.file;
@@ -112,7 +115,7 @@ class VideoPromoCache {
         }
 
         final record = _CachedVideoRecord(
-          name: item.reference.name,
+          name: name,
           caption: caption,
           file: usableFile,
           mediaSignature: old != null && usableFile == old.file
@@ -137,7 +140,12 @@ class VideoPromoCache {
 
   List<CachedPromoVideo> _toVideos(List<_CachedVideoRecord> records) {
     return records
-        .where((record) => record.file.existsSync())
+        .where(
+          (record) =>
+              record.name.startsWith('$_videoFolderPath/') &&
+              _videoIndex(record.name.split('/').last) != null &&
+              record.file.existsSync(),
+        )
         .map(
           (record) => CachedPromoVideo(
             name: record.name,
@@ -238,13 +246,24 @@ class VideoPromoCache {
   String _captionFor(String name, Map<String, String>? customMetadata) {
     final caption = customMetadata?['caption']?.trim();
     if (caption != null && caption.isNotEmpty) return caption;
-    return switch (name) {
+    final videoName = name.split('/').last;
+    return switch (videoName) {
       'vid-1.mp4' => 'Fresh food, full of flavor',
       'vid-2.mp4' => 'Cooked fresh with care',
       'vid-3.mp4' => 'Quality you can taste',
       'vid-4.mp4' => 'Served fresh, right on time',
-      _ => name.replaceFirst('vid-', '').replaceAll('.mp4', ''),
+      'vid-1' => 'Fresh food, full of flavor',
+      'vid-2' => 'Cooked fresh with care',
+      'vid-3' => 'Quality you can taste',
+      'vid-4' => 'Served fresh, right on time',
+      _ => videoName.replaceFirst('vid-', '').replaceAll('.mp4', ''),
     };
+  }
+
+  int? _videoIndex(String name) {
+    final match = RegExp(r'^vid-(\d+)(?:\.mp4)?$', caseSensitive: false)
+        .firstMatch(name);
+    return match == null ? null : int.tryParse(match.group(1)!);
   }
 }
 

@@ -38,7 +38,6 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
   final _notesController = TextEditingController();
   bool _descExpanded = false;
   int _selectedQuantity = 1;
-  int _currentImageIndex = 0;
   String? _selectedSizeName;
   dynamic get _product => widget.product;
 
@@ -119,18 +118,11 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
     }
   }
 
-  List<String> get _imageUrls {
+  String get _imageUrl {
     try {
-      final gallery = (_product as MenuItemModel).galleryImages;
-      if (gallery.isNotEmpty) return gallery;
+      return (_product.imageUrl as String?)?.trim() ?? '';
     } catch (_) {
-      // Fall back to the legacy single-image property for compatible objects.
-    }
-    try {
-      final imageUrl = (_product.imageUrl as String?)?.trim() ?? '';
-      return imageUrl.isEmpty ? const [] : [imageUrl];
-    } catch (_) {
-      return const [];
+      return '';
     }
   }
 
@@ -219,10 +211,7 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
   Widget build(BuildContext context) {
     final topInset = MediaQuery.paddingOf(context).top;
     final heroHeight = MediaQuery.sizeOf(context).height * 0.32;
-    final imageUrls = _imageUrls;
-    final hasImage = imageUrls.any(
-      (url) => url.startsWith('http://') || url.startsWith('https://'),
-    );
+    final hasImage = _imageUrl.startsWith('http');
     final cartItems = ref.watch(cartControllerProvider);
     final cartItemIndex = cartItems.indexWhere(
       (item) =>
@@ -255,54 +244,17 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                       fit: StackFit.expand,
                       children: [
                         if (hasImage)
-                          PageView.builder(
-                            itemCount: imageUrls.length,
-                            onPageChanged: (index) {
-                              setState(() => _currentImageIndex = index);
-                            },
-                            itemBuilder: (context, index) {
-                              final url = imageUrls[index];
-                              if (!url.startsWith('http://') &&
-                                  !url.startsWith('https://')) {
-                                return _imageFallback(context);
-                              }
-                              return CachedNetworkImage(
-                                imageUrl: url,
-                                fit: BoxFit.cover,
-                                placeholder: (_, __) => Container(
-                                  color: AppColors.surfaceLight,
-                                ),
-                                errorWidget: (_, __, ___) =>
-                                    _imageFallback(context),
-                              );
-                            },
+                          CachedNetworkImage(
+                            imageUrl: _imageUrl,
+                            fit: BoxFit.cover,
+                            placeholder: (_, __) => Container(
+                              color: AppColors.surfaceLight,
+                            ),
+                            errorWidget: (_, __, ___) =>
+                                _imageFallback(context),
                           )
                         else
                           _imageFallback(context),
-                        if (imageUrls.length > 1)
-                          Positioned(
-                            bottom: context.h(14),
-                            left: 0,
-                            right: 0,
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: List.generate(
-                                imageUrls.length,
-                                (index) => AnimatedContainer(
-                                  duration: const Duration(milliseconds: 180),
-                                  margin: EdgeInsets.symmetric(horizontal: 3),
-                                  width: index == _currentImageIndex ? 18 : 7,
-                                  height: 7,
-                                  decoration: BoxDecoration(
-                                    color: Colors.white.withOpacity(
-                                      index == _currentImageIndex ? 1 : 0.6,
-                                    ),
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
                         // top gradient for icons
                         Positioned(
                           top: 0,
