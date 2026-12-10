@@ -7,6 +7,15 @@ const {
 } = require("../rewards/earnOnDelivery");
 const { applyOrderCancellation } = require("./orderCancellation");
 const { requireRestaurantUser } = require("../auth/roles");
+const {
+  notificationDocumentId,
+  orderStatusNotificationEventId,
+  buildOrderStatusNotificationCopy,
+  orderStatusNotificationUserId,
+} = require("../notifications/notificationPolicy");
+const {
+  createAndDeliverNotification,
+} = require("../notifications/pushNotifications");
 
 const db = admin.firestore();
 
@@ -72,12 +81,20 @@ exports.updateOrderStatus = functions
           (data && data.reason) || ""
         );
         return {
-          order: { ...order, status: "cancelled" },
+          order: {
+            ...order,
+            status: "cancelled",
+            reward_points_refunded: cancellation.reward_points_refunded,
+            reward_points_reversed: cancellation.reward_points_reversed,
+          },
           cancellation,
+          previousStatus: currentStatus,
+          statusChanged: currentStatus !== "cancelled",
         };
       }
 
-      if (currentStatus !== newStatus) {
+      const statusChanged = currentStatus !== newStatus;
+      if (statusChanged) {
         const allowed = validTransitions[currentStatus];
         if (!allowed || !allowed.includes(newStatus)) {
           throw new functions.https.HttpsError(
@@ -96,6 +113,8 @@ exports.updateOrderStatus = functions
       return {
         order: { ...order, status: newStatus },
         cancellation: null,
+        previousStatus: currentStatus,
+        statusChanged,
       };
     });
 
@@ -107,6 +126,42 @@ exports.updateOrderStatus = functions
         uid
       );
       rewardPointsAwarded = rewardResult.points;
+    }
+
+    if (transition.statusChanged) {
+      const userId = orderStatusNotificationUserId(transition.order);
+      if (userId) {
+        const eventKey = orderStatusNotificationEventId(
+          orderId,
+          transition.previousStatus,
+          newStatus
+        );
+        const copy = buildOrderStatusNotificationCopy(
+          newStatus,
+          orderId,
+          transition.previousStatus,
+          transition.order
+        );
+        try {
+          await createAndDeliverNotification({
+            eventId: notificationDocumentId("order", eventKey),
+            title: copy.customer.title,
+            message: copy.customer.message,
+            category: "order",
+            sourceId: orderId,
+            orderTotal: transition.order.total,
+            audience: "user",
+            userId,
+          });
+        } catch (error) {
+          functions.logger.error("Order status notification delivery failed.", {
+            orderId,
+            status: newStatus,
+            userId,
+            error: String(error.code || error.message || error),
+          });
+        }
+      }
     }
 
     functions.logger.info("updateOrderStatus SUCCESS", { orderId, newStatus });

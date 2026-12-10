@@ -8,6 +8,7 @@ const {
   CUSTOMER_NOTIFICATION_TARGET_SECTIONS,
   isValidCustomerNotificationTargetSection,
   notificationDocumentId,
+  orderStatusNotificationEventId,
   buildAdminOrderNotification,
   buildPaymentNotificationCopy,
   buildOrderStatusNotificationCopy,
@@ -83,6 +84,17 @@ test("customer notification targets use the owner UID when available", () => {
   assert.deepEqual(customerNotificationTarget(""), {
     audience: "allApp",
   });
+});
+
+test("order status notification IDs are stable for the same transition", () => {
+  assert.equal(
+    orderStatusNotificationEventId("ORD-123", " Preparing ", "READY"),
+    orderStatusNotificationEventId("ORD-123", "preparing", "ready")
+  );
+  assert.notEqual(
+    orderStatusNotificationEventId("ORD-123", "preparing", "ready"),
+    orderStatusNotificationEventId("ORD-123", "ready", "delivered")
+  );
 });
 
 test("order status notifications only use the order customer UID", () => {

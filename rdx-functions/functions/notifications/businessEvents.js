@@ -6,6 +6,7 @@ const {
   isMenuItemVisible,
   isPromotionActive,
   notificationDocumentId,
+  orderStatusNotificationEventId,
   buildAdminOrderNotification,
   buildPaymentNotificationCopy,
   buildOrderStatusNotificationCopy,
@@ -195,6 +196,11 @@ exports.notifyAppOrderStatusChanged = functions
     }
 
     const orderId = context.params.orderId;
+    const eventId = orderStatusNotificationEventId(
+      orderId,
+      before.status,
+      after.status
+    );
     const copy = buildOrderStatusNotificationCopy(
       after.status,
       orderId,
@@ -203,7 +209,7 @@ exports.notifyAppOrderStatusChanged = functions
     );
     return publishEvent(
       "order",
-      context.eventId,
+      eventId,
       copy.customer.title,
       copy.customer.message,
       orderId,

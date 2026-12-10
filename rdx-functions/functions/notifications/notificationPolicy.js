@@ -21,6 +21,15 @@ function notificationDocumentId(category, eventId) {
   return `auto_${category}_${hash}`;
 }
 
+function orderStatusNotificationEventId(orderId, previousStatus, status) {
+  const normalizeStatus = (value) => String(value || "").trim().toLowerCase();
+  return JSON.stringify([
+    String(orderId),
+    normalizeStatus(previousStatus),
+    normalizeStatus(status),
+  ]);
+}
+
 function formatOrderAmount(order = {}) {
   const amount = Number(order.total);
   return Number.isFinite(amount) && amount > 0
@@ -291,6 +300,7 @@ module.exports = {
   CUSTOMER_NOTIFICATION_TARGET_SECTIONS,
   isValidCustomerNotificationTargetSection,
   notificationDocumentId,
+  orderStatusNotificationEventId,
   buildAdminOrderNotification,
   buildPaymentNotificationCopy,
   buildOrderStatusNotificationCopy,
