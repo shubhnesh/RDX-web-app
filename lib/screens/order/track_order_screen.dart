@@ -235,7 +235,9 @@ class _TrackOrderScreenState extends ConsumerState<TrackOrderScreen>
                             _statusStep(
                               context,
                               title: 'Out for Delivery',
-                              subtitle: 'Courier will be assigned soon',
+                              subtitle: isReady
+                                  ? 'Your order is ready and will be dispatched soon'
+                                  : 'Courier will be assigned soon',
                               time: null,
                               isDone: isDelivered,
                               isActive: isReady,

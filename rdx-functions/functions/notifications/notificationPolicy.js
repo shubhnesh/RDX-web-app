@@ -201,6 +201,10 @@ function isAdminInitiatedPaymentChange(order = {}) {
   return String(order.settled_by || "").trim() !== "";
 }
 
+function orderStatusNotificationUserId(order = {}) {
+  return String(order.customer_id || "").trim();
+}
+
 function isMenuItemVisible(data = {}) {
   const isAvailable = data.is_available ?? data.available;
   const showOnMobile = data.show_on_mobile_app ?? data.showOnMobileApp;
@@ -292,6 +296,7 @@ module.exports = {
   buildOrderStatusNotificationCopy,
   isAdminInitiatedOrderStatusChange,
   isAdminInitiatedPaymentChange,
+  orderStatusNotificationUserId,
   createFcmMessage,
   customerNotificationTarget,
   isMenuItemVisible,

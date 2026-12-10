@@ -13,6 +13,7 @@ const {
   buildOrderStatusNotificationCopy,
   isAdminInitiatedOrderStatusChange,
   isAdminInitiatedPaymentChange,
+  orderStatusNotificationUserId,
   createFcmMessage,
   customerNotificationTarget,
   isMenuItemVisible,
@@ -82,6 +83,17 @@ test("customer notification targets use the owner UID when available", () => {
   assert.deepEqual(customerNotificationTarget(""), {
     audience: "allApp",
   });
+});
+
+test("order status notifications only use the order customer UID", () => {
+  assert.equal(orderStatusNotificationUserId({
+    customer_id: " customer-1 ",
+    user_id: "admin-1",
+  }), "customer-1");
+  assert.equal(orderStatusNotificationUserId({
+    customer_id: null,
+    user_id: "admin-1",
+  }), "");
 });
 
 test("admin FCM messages enable the Android default notification sound", () => {

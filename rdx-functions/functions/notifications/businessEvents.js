@@ -13,6 +13,7 @@ const {
   isAdminInitiatedPaymentChange,
   isLivePosPromotion,
   customerNotificationTarget,
+  orderStatusNotificationUserId,
 } = require("./notificationPolicy");
 const { ADMIN_TOPIC } = require("./notificationPolicy");
 const {
@@ -185,7 +186,7 @@ exports.notifyAppOrderStatusChanged = functions
   .onUpdate(async (change, context) => {
     const before = change.before.data() || {};
     const after = change.after.data() || {};
-    const userId = String(after.customer_id || after.user_id || "").trim();
+    const userId = orderStatusNotificationUserId(after);
     if (
       String(before.status || "").toLowerCase() ===
         String(after.status || "").toLowerCase()
