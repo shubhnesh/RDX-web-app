@@ -239,7 +239,7 @@ class _TrackOrderScreenState extends ConsumerState<TrackOrderScreen>
                                   ? 'Your order is ready and will be dispatched soon'
                                   : 'Courier will be assigned soon',
                               time: null,
-                              isDone: isDelivered,
+                              isDone: isReady || isDelivered,
                               isActive: isReady,
                               icon: Icons.local_shipping_outlined,
                             ),
