@@ -83,6 +83,12 @@ class ReferralController extends StateNotifier<ReferralState> {
   /// - [forceRefresh] bypasses TTL (pull-to-refresh, after applying a code).
   Future<void> load({bool forceRefresh = false}) async {
     if (state.isLoading || state.isRefreshing) return;
+    if (state.overview == null) {
+      final cachedOverview = _service.cachedOverview;
+      if (cachedOverview != null) {
+        state = state.copyWith(overview: cachedOverview);
+      }
+    }
     if (state.overview != null &&
         !forceRefresh &&
         _service.hasFreshOverviewCache) {

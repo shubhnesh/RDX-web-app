@@ -7,6 +7,7 @@ import '../../core/utils/responsive.dart';
 import '../../core/errors/error_handler.dart';
 import '../../services/notification_service.dart';
 import '../../widgets/app_back_button.dart';
+import '../../widgets/rdx_compact_switch.dart';
 
 /// Theme settings screen is temporarily disabled.
 /// Kept as a thin redirect so existing routes still compile.
@@ -82,6 +83,7 @@ class _NotificationPermissionToggleState
   @override
   void initState() {
     super.initState();
+    _notificationsEnabled = _notificationService.cachedNotificationsEnabled;
     _loadNotificationsEnabled();
   }
 
@@ -178,28 +180,46 @@ class _NotificationPermissionToggleState
             borderRadius: BorderRadius.circular(context.w(12)),
             border: Border.all(color: AppColors.border),
           ),
-          child: SwitchListTile.adaptive(
-            value: _notificationsEnabled ?? false,
-            onChanged: _isLoading ||
-                    _isSaving ||
-                    !serviceSupportsNotifications
-                ? null
-                : _updateNotifications,
-            title: Text(
-              'Notifications',
-              style: AppTextStyles.bodyLarge(context),
+          child: Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: context.w(16),
+              vertical: context.h(10),
             ),
-            subtitle: Text(
-              serviceSupportsNotifications
-                  ? 'Receive order updates and other important alerts.'
-                  : 'Notifications are not available on this device.',
-              style: AppTextStyles.bodySmall(context).copyWith(
-                color: AppColors.textMuted,
-              ),
-            ),
-            secondary: const Icon(
-              Icons.notifications_active_outlined,
-              color: AppColors.primaryRed,
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.notifications_active_outlined,
+                  color: AppColors.primaryRed,
+                ),
+                SizedBox(width: context.w(12)),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Notifications',
+                        style: AppTextStyles.bodyLarge(context),
+                      ),
+                      SizedBox(height: context.h(2)),
+                      Text(
+                        serviceSupportsNotifications
+                            ? 'Receive order updates and other important alerts.'
+                            : 'Notifications are not available on this device.',
+                        style: AppTextStyles.bodySmall(context).copyWith(
+                          color: AppColors.textMuted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                RdxCompactSwitch(
+                  value: _notificationsEnabled ?? false,
+                  onChanged:
+                      _isLoading || _isSaving || !serviceSupportsNotifications
+                          ? null
+                          : _updateNotifications,
+                ),
+              ],
             ),
           ),
         ),

@@ -300,7 +300,7 @@ exports.getCartOfferProgress = functions
 
     const featuredOffer = unlocked || upcoming;
     const heading = unlocked
-      ? `You unlocked ₹${formatAmount(unlocked.discount)} off`
+      ? `You have unlocked ₹${formatAmount(unlocked.discount)} off`
       : `Unlock ${upcoming.discountLabel}`;
     const subtitle = upcoming
       ? `Add ₹${formatAmount(upcoming.remaining)} to unlock ${upcoming.discountLabel}`

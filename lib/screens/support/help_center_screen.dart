@@ -317,11 +317,18 @@ class _TopicCard extends StatelessWidget {
   }
 }
 
-class _FaqTile extends StatelessWidget {
+class _FaqTile extends StatefulWidget {
   const _FaqTile({required this.question, required this.answer});
 
   final String question;
   final String answer;
+
+  @override
+  State<_FaqTile> createState() => _FaqTileState();
+}
+
+class _FaqTileState extends State<_FaqTile> {
+  bool _isExpanded = false;
 
   @override
   Widget build(BuildContext context) {
@@ -335,6 +342,13 @@ class _FaqTile extends StatelessWidget {
       child: Theme(
         data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
         child: ExpansionTile(
+          onExpansionChanged: (expanded) {
+            setState(() => _isExpanded = expanded);
+          },
+          trailing: Icon(
+            _isExpanded ? Icons.expand_less_rounded : Icons.expand_more_rounded,
+            color: _isExpanded ? AppColors.primaryRed : AppColors.textMuted,
+          ),
           tilePadding: EdgeInsets.symmetric(
             horizontal: context.w(14),
             vertical: context.h(2),
@@ -345,10 +359,8 @@ class _FaqTile extends StatelessWidget {
             context.w(14),
             context.h(14),
           ),
-          iconColor: AppColors.primaryRed,
-          collapsedIconColor: AppColors.textMuted,
           title: Text(
-            question,
+            widget.question,
             style: AppTextStyles.bodyLargeSemi(context)
                 .copyWith(color: AppColors.textPrimary),
           ),
@@ -356,7 +368,7 @@ class _FaqTile extends StatelessWidget {
             Align(
               alignment: Alignment.centerLeft,
               child: Text(
-                answer,
+                widget.answer,
                 style: AppTextStyles.body(context).copyWith(
                   color: AppColors.textSecondary,
                   height: 1.5,

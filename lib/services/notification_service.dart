@@ -129,6 +129,9 @@ class NotificationService {
 
   bool get supportsNotifications => _isSupportedPlatform;
 
+  bool get cachedNotificationsEnabled =>
+      _isSupportedPlatform && _inAppNotificationsEnabled;
+
   bool get _inAppNotificationsEnabled =>
       Hive.box<bool>(StorageKeys.preferencesBox)
           .get(StorageKeys.notificationsEnabled, defaultValue: true) ??

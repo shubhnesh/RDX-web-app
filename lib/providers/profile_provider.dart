@@ -8,6 +8,8 @@ class ProfileController extends StateNotifier<AsyncValue<UserProfileModel>> {
   final UserService _service;
 
   ProfileController(this._service) : super(const AsyncValue.loading()) {
+    final cachedProfile = _service.readCachedProfile();
+    if (cachedProfile != null) state = AsyncData(cachedProfile);
     load();
   }
 

@@ -23,6 +23,17 @@ class RewardWallet {
 
   double get redemptionValue => balance * pointsToRupee;
 
+  Map<String, Object?> toJson() => {
+        'enabled': enabled,
+        'balance': balance,
+        'total_earned': totalEarned,
+        'total_redeemed': totalRedeemed,
+        'max_redeemable_for_order': maxRedeemableForOrder,
+        'minimum_redeem_points': minimumRedeemPoints,
+        'max_points_per_order': maxPointsPerOrder,
+        'points_to_rupee': pointsToRupee,
+      };
+
   RewardWallet withLiveBalance({
     required int balance,
     required int totalEarned,
@@ -101,20 +112,37 @@ class RewardTransaction {
     DocumentSnapshot<Map<String, dynamic>> document,
   ) {
     final data = document.data() ?? const <String, dynamic>{};
+    return RewardTransaction.fromJson({
+      ...data,
+      'id': document.id,
+    });
+  }
+
+  factory RewardTransaction.fromJson(Map<String, dynamic> json) {
     return RewardTransaction(
-      id: document.id,
-      type: data['type']?.toString() ?? 'activity',
-      points: _readInt(data['points']),
-      orderId: _readString(data['order_id']),
-      balanceAfter: data['balance_after'] == null
+      id: json['id']?.toString() ?? '',
+      type: json['type']?.toString() ?? 'activity',
+      points: _readInt(json['points']),
+      orderId: _readString(json['order_id']),
+      balanceAfter: json['balance_after'] == null
           ? null
-          : _readInt(data['balance_after']),
-      discountInr: data['discount_inr'] == null
+          : _readInt(json['balance_after']),
+      discountInr: json['discount_inr'] == null
           ? null
-          : _readDouble(data['discount_inr']),
-      createdAt: _readDateTime(data['created_at']),
+          : _readDouble(json['discount_inr']),
+      createdAt: _readDateTime(json['created_at']),
     );
   }
+
+  Map<String, Object?> toJson() => {
+        'id': id,
+        'type': type,
+        'points': points,
+        'order_id': orderId,
+        'balance_after': balanceAfter,
+        'discount_inr': discountInr,
+        'created_at': createdAt.toIso8601String(),
+      };
 }
 
 int _readInt(Object? value) {

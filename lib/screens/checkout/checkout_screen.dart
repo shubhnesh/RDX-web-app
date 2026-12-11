@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -29,6 +31,7 @@ import '../../services/razorpay_payment_service.dart';
 import '../../widgets/app_back_button.dart';
 import '../../widgets/custom_button.dart';
 import '../../widgets/quantity_pill.dart';
+import '../../widgets/rdx_compact_switch.dart';
 import '../../widgets/screen_loading_shimmers.dart';
 
 enum PaymentMethod {
@@ -50,7 +53,12 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
 
   bool _isPlacingOrder = false;
   bool _useRewards = false;
+  bool _couponExpanded = false;
+  bool? _lastCouponAutoExpansion;
   String? _submissionError;
+  Object? _screenException;
+  StackTrace? _screenExceptionStackTrace;
+  Future<void> Function()? _screenErrorRetry;
 
   @override
   void dispose() {
@@ -102,9 +110,203 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       if (changedItems.isNotEmpty && mounted) {
         _showPriceChangeWarning(changedItems);
       }
-    } catch (e) {
-      // Silently fail – better to continue than block checkout
-      debugPrint('Price refresh failed: $e');
+    } catch (error, stackTrace) {
+      _showScreenException(
+        error,
+        stackTrace,
+        operation: 'refresh cart prices',
+        retry: _refreshCartPrices,
+      );
+    }
+  }
+
+  void _showScreenException(
+    Object error,
+    StackTrace stackTrace, {
+    required String operation,
+    required Future<void> Function() retry,
+  }) {
+    final exception = ErrorHandler.handle(
+      error,
+      stackTrace: stackTrace,
+      context: 'Checkout',
+      operation: operation,
+    );
+    if (!mounted) return;
+    setState(() {
+      _isPlacingOrder = false;
+      _screenException = exception;
+      _screenExceptionStackTrace = stackTrace;
+      _screenErrorRetry = retry;
+    });
+  }
+
+  void _retryScreenException() {
+    final retry = _screenErrorRetry;
+    setState(() {
+      _screenException = null;
+      _screenExceptionStackTrace = null;
+      _screenErrorRetry = null;
+    });
+    if (retry != null) unawaited(retry());
+  }
+
+  Future<void> _runCartAction({
+    required String operation,
+    required Future<void> Function() action,
+    required Future<void> Function() retry,
+  }) async {
+    try {
+      await action();
+    } catch (error, stackTrace) {
+      _showScreenException(
+        error,
+        stackTrace,
+        operation: operation,
+        retry: retry,
+      );
+    }
+  }
+
+  Future<void> _retryCartLoad() async {
+    try {
+      await ref.read(cartControllerProvider.notifier).reloadFromBackend();
+    } catch (error, stackTrace) {
+      ErrorHandler.handle(
+        error,
+        stackTrace: stackTrace,
+        context: 'Checkout',
+        operation: 'load cart',
+      );
+    }
+  }
+
+  Future<void> _removeCartItem(String lineKey) => _runCartAction(
+        operation: 'remove item from cart',
+        action: () =>
+            ref.read(cartControllerProvider.notifier).removeProduct(lineKey),
+        retry: () => _removeCartItem(lineKey),
+      );
+
+  Future<void> _adjustCartItemQuantity(String lineKey, int change) =>
+      _runCartAction(
+        operation: 'update cart quantity',
+        action: () => ref
+            .read(cartControllerProvider.notifier)
+            .adjustQuantity(lineKey, change),
+        retry: () => _adjustCartItemQuantity(lineKey, change),
+      );
+
+  Future<void> _placeOrder({
+    required AddressModel address,
+    required PaymentMethod paymentMethod,
+    required List<CartItemModel> cart,
+    required String? couponCode,
+    required String? offerId,
+    required int rewardPointsToUse,
+  }) async {
+    setState(() {
+      _isPlacingOrder = true;
+      _submissionError = null;
+    });
+    if (kDebugMode) {
+      debugPrint(
+        '[Checkout] Starting order submission '
+        '(payment method: ${paymentMethod.name}).',
+      );
+    }
+
+    try {
+      final profile = ref.read(profileControllerProvider).valueOrNull;
+      final itemsWithImage = cart
+          .map(
+            (item) => {
+              'product_id': item.product.id,
+              'quantity': item.quantity,
+              'size': item.selectedSize,
+              'notes': item.notes,
+              if (item.extraForProductId != null)
+                'extra_for_product_id': item.extraForProductId,
+            },
+          )
+          .toList();
+
+      if (kDebugMode) {
+        debugPrint('[Checkout] Calling createUserOrder.');
+      }
+      final order = await ref.read(orderControllerProvider.notifier).placeOrder(
+            items: itemsWithImage,
+            couponCode: couponCode,
+            offerId: offerId,
+            deliveryAddress: address.addressLine,
+            deliverySubAddress: address.tag,
+            paymentMethod: paymentMethod == PaymentMethod.onlinePayment
+                ? 'online'
+                : 'cash',
+            customerName: profile?.fullName,
+            customerPhone: profile?.phone,
+            rewardPointsToUse: rewardPointsToUse,
+          );
+      if (kDebugMode) {
+        debugPrint('[Checkout] Order creation succeeded.');
+      }
+
+      if (paymentMethod == PaymentMethod.onlinePayment) {
+        if (kDebugMode) {
+          debugPrint('[Checkout] Starting Razorpay payment.');
+        }
+        final paidOrder =
+            await ref.read(razorpayPaymentServiceProvider).payForOrder(
+                  orderId: order.id,
+                  customerName: profile?.fullName,
+                  customerPhone: profile?.phone,
+                );
+        ref.read(orderControllerProvider.notifier).setCurrentOrder(paidOrder);
+      }
+
+      if (!mounted) return;
+
+      ref.read(appliedCouponProvider.notifier).state = null;
+      ref.read(selectedOfferProvider.notifier).state = null;
+      ref.read(promoApplyControllerProvider.notifier).remove();
+      _couponController.clear();
+
+      try {
+        await ref.read(cartControllerProvider.notifier).reloadFromBackend();
+      } catch (error, stackTrace) {
+        ErrorHandler.handle(
+          error,
+          stackTrace: stackTrace,
+          context: 'Checkout',
+          operation: 'refresh cart after order',
+        );
+      }
+
+      if (kDebugMode) {
+        debugPrint('[Checkout] Order/payment flow completed.');
+      }
+      if (!mounted) return;
+
+      setState(() => _isPlacingOrder = false);
+      context.go(AppRoutes.orderSuccess);
+    } catch (error, stackTrace) {
+      if (kDebugMode) {
+        debugPrint('[Checkout] Order/payment flow failed: $error');
+        debugPrintStack(stackTrace: stackTrace);
+      }
+      _showScreenException(
+        error,
+        stackTrace,
+        operation: 'place order',
+        retry: () => _placeOrder(
+          address: address,
+          paymentMethod: paymentMethod,
+          cart: cart,
+          couponCode: couponCode,
+          offerId: offerId,
+          rewardPointsToUse: rewardPointsToUse,
+        ),
+      );
     }
   }
 
@@ -190,7 +392,9 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     });
 
     final cart = ref.watch(cartControllerProvider);
-    final cartIsHydrated = ref.read(cartControllerProvider.notifier).isHydrated;
+    final cartController = ref.read(cartControllerProvider.notifier);
+    final cartIsHydrated = cartController.isHydrated;
+    final cartLoadFailure = cartController.loadFailure;
     final supportsRazorpay = !kIsWeb &&
         (defaultTargetPlatform == TargetPlatform.android ||
             defaultTargetPlatform == TargetPlatform.iOS);
@@ -224,6 +428,11 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         rewardWalletAsync,
       ],
       onRetry: () {
+        setState(() {
+          _screenException = null;
+          _screenExceptionStackTrace = null;
+          _screenErrorRetry = null;
+        });
         ref.invalidate(checkoutFeesProvider);
         ref.invalidate(addressControllerProvider);
         ref.invalidate(couponsProvider);
@@ -231,6 +440,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         ref.invalidate(productsProvider);
         ref.invalidate(profileControllerProvider);
         ref.invalidate(rewardWalletProvider(0));
+        unawaited(_retryCartLoad());
+        unawaited(_refreshCartPrices());
       },
       onBack: context.canPop() ? () => context.pop() : null,
     );
@@ -238,6 +449,28 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       return Scaffold(
         backgroundColor: AppColors.background,
         body: screenError,
+      );
+    }
+    if (cartLoadFailure case final failure?) {
+      return Scaffold(
+        backgroundColor: AppColors.background,
+        body: screenErrorView(
+          failure.error,
+          stackTrace: failure.stackTrace,
+          onRetry: () => unawaited(_retryCartLoad()),
+          onBack: context.canPop() ? () => context.pop() : null,
+        ),
+      );
+    }
+    if (_screenException case final exception?) {
+      return Scaffold(
+        backgroundColor: AppColors.background,
+        body: screenErrorView(
+          exception,
+          stackTrace: _screenExceptionStackTrace,
+          onRetry: _retryScreenException,
+          onBack: context.canPop() ? () => context.pop() : null,
+        ),
       );
     }
     if (promoState.exception case final exception?) {
@@ -265,6 +498,27 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
 
     final appliedCoupon = ref.watch(appliedCouponProvider);
     final selectedOffer = ref.watch(selectedOfferProvider);
+    final offers = offersAsync.asData?.value.offers ?? const <OfferModel>[];
+    final hasEligibleOffer = selectedOffer != null ||
+        offers.any((offer) {
+          if (offer.isFreebie) {
+            return OfferService.isFreebieEligible(
+              offer: offer,
+              cart: cart,
+              cartSubtotal: itemTotal,
+            );
+          }
+          final eligibleSubtotal = OfferService.determineEligibleSubtotal(
+            offer: offer,
+            cart: cart,
+          );
+          return offer.remainingForCart(eligibleSubtotal) <= 0;
+        });
+    final shouldExpandCoupons = appliedCoupon != null || hasEligibleOffer;
+    if (_lastCouponAutoExpansion != shouldExpandCoupons) {
+      _lastCouponAutoExpansion = shouldExpandCoupons;
+      _couponExpanded = shouldExpandCoupons;
+    }
 
     // ---------- ESTIMATED TOTAL ONLY (server calculates the real one) ----------
     final offerDiscount = selectedOffer != null
@@ -474,39 +728,9 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                                                 child: InkWell(
                                                   customBorder:
                                                       const CircleBorder(),
-                                                  onTap: () async {
-                                                    try {
-                                                      await ref
-                                                          .read(
-                                                            cartControllerProvider
-                                                                .notifier,
-                                                          )
-                                                          .removeProduct(
-                                                            item.lineKey,
-                                                          );
-                                                    } catch (error, stackTrace) {
-                                                      if (context.mounted) {
-                                                        final exception =
-                                                            ErrorHandler.handle(
-                                                          error,
-                                                          stackTrace:
-                                                              stackTrace,
-                                                          context: 'Cart',
-                                                          operation:
-                                                              'remove item at checkout',
-                                                        );
-                                                        ScaffoldMessenger.of(
-                                                          context,
-                                                        ).showSnackBar(
-                                                          SnackBar(
-                                                            content: Text(
-                                                              exception.message,
-                                                            ),
-                                                          ),
-                                                        );
-                                                      }
-                                                    }
-                                                  },
+                                                  onTap: () => _removeCartItem(
+                                                    item.lineKey,
+                                                  ),
                                                   child: Padding(
                                                     padding: EdgeInsets.all(
                                                       context.w(8),
@@ -558,6 +782,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                           dividerColor: Colors.transparent,
                         ),
                         child: ExpansionTile(
+                          key: ValueKey<bool>(shouldExpandCoupons),
                           tilePadding: EdgeInsets.symmetric(
                             horizontal: context.w(4),
                             vertical: context.h(2),
@@ -565,9 +790,18 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                           childrenPadding: EdgeInsets.only(
                             bottom: context.h(8),
                           ),
-                          iconColor: AppColors.primaryRed,
-                          collapsedIconColor: AppColors.textMuted,
-                          initiallyExpanded: true,
+                          initiallyExpanded: _couponExpanded,
+                          onExpansionChanged: (expanded) {
+                            setState(() => _couponExpanded = expanded);
+                          },
+                          trailing: Icon(
+                            _couponExpanded
+                                ? Icons.expand_less_rounded
+                                : Icons.expand_more_rounded,
+                            color: _couponExpanded
+                                ? AppColors.primaryRed
+                                : AppColors.textMuted,
+                          ),
                           title: _couponHeading(context),
                           children: [
                             _couponSection(
@@ -591,24 +825,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                           SizedBox(height: context.h(12)),
                           rewardWalletAsync.when(
                             loading: () => const SizedBox.shrink(),
-                            error: (error, _) => Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    'Rewards are unavailable: $error',
-                                    style: AppTextStyles.bodySmall(context)
-                                        .copyWith(color: AppColors.warning),
-                                  ),
-                                ),
-                                IconButton(
-                                  tooltip: 'Retry rewards',
-                                  onPressed: () => ref.invalidate(
-                                    rewardWalletProvider(0),
-                                  ),
-                                  icon: const Icon(Icons.refresh),
-                                ),
-                              ],
-                            ),
+                            error: (_, __) => const SizedBox.shrink(),
                             data: (_) {
                               final wallet = orderRewardWallet;
                               if (wallet == null) {
@@ -622,36 +839,56 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                                 );
                               }
 
-                              final maxPoints = wallet.maxRedeemableForOrder;
-                              final isAvailable = maxPoints > 0;
+                              final availableForOrder =
+                                  wallet.maxRedeemableForOrder;
+                              final isAvailable = availableForOrder > 0;
+                              final detailsStyle =
+                                  AppTextStyles.bodySmall(context).copyWith(
+                                color: AppColors.textSecondary,
+                              );
                               return Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Expanded(
-                                    child: Text(
-                                      'Usable limit: $maxPoints points '
-                                      '(₹${(maxPoints * wallet.pointsToRupee).toStringAsFixed(2)})',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: AppTextStyles.bodySmall(context)
-                                          .copyWith(
-                                        color: AppColors.textSecondary,
-                                      ),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          'Total points: ${wallet.balance}',
+                                          style: detailsStyle,
+                                        ),
+                                        SizedBox(height: context.h(3)),
+                                        Text(
+                                          'Usage limit: '
+                                          '${wallet.maxPointsPerOrder} points per order',
+                                          style: detailsStyle,
+                                        ),
+                                        SizedBox(height: context.h(3)),
+                                        Text(
+                                          'Available for this order: '
+                                          '$availableForOrder points '
+                                          '(₹${(availableForOrder * wallet.pointsToRupee).toStringAsFixed(2)})',
+                                          style: detailsStyle,
+                                        ),
+                                        if (rewardPointsToUse > 0) ...[
+                                          SizedBox(height: context.h(3)),
+                                          Text(
+                                            'Using $rewardPointsToUse points',
+                                            style: detailsStyle.copyWith(
+                                              color: AppColors.success,
+                                            ),
+                                          ),
+                                        ],
+                                      ],
                                     ),
                                   ),
-                                  Transform.scale(
-                                    scale: 0.85,
-                                    alignment: Alignment.centerRight,
-                                    child: Switch.adaptive(
-                                      value: _useRewards && isAvailable,
-                                      onChanged: isAvailable
-                                          ? (value) => setState(
-                                                () => _useRewards = value,
-                                              )
-                                          : null,
-                                      activeTrackColor: AppColors.primaryRed,
-                                      materialTapTargetSize:
-                                          MaterialTapTargetSize.shrinkWrap,
-                                    ),
+                                  RdxCompactSwitch(
+                                    value: _useRewards && isAvailable,
+                                    onChanged: isAvailable
+                                        ? (value) =>
+                                            setState(() => _useRewards = value)
+                                        : null,
                                   ),
                                 ],
                               );
@@ -763,15 +1000,6 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                               estimatedGst,
                               isAddition: true,
                             ),
-                          if (checkoutFeesAsync.hasError)
-                            Align(
-                              alignment: Alignment.centerRight,
-                              child: TextButton(
-                                onPressed: () =>
-                                    ref.invalidate(checkoutFeesProvider),
-                                child: const Text('Unable to load GST. Retry'),
-                              ),
-                            ),
                           Padding(
                             padding: EdgeInsets.symmetric(
                               vertical: context.h(20),
@@ -790,9 +1018,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                               Text(
                                 checkoutFeesAsync.hasValue
                                     ? '₹${estimatedTotal.toStringAsFixed(2)}'
-                                    : checkoutFeesAsync.hasError
-                                        ? 'Unavailable'
-                                        : 'Calculating…',
+                                    : 'Calculating…',
                                 style: AppTextStyles.h2(context)
                                     .copyWith(color: AppColors.primaryRed),
                               ),
@@ -850,152 +1076,25 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                       disabledTextColor: AppColors.textSecondary,
                       onPressed: _isPlacingOrder || !checkoutReady
                           ? null
-                          : () async {
+                          : () {
                               if (!_validateCheckoutRequirements(
                                 address: selectedAddress,
                                 paymentMethod: selectedPayment,
                               )) {
                                 return;
                               }
-                              final address = selectedAddress;
-                              final paymentMethod = selectedPayment;
-
-                              setState(() {
-                                _isPlacingOrder = true;
-                                _submissionError = null;
-                              });
-                              if (kDebugMode) {
-                                debugPrint(
-                                  '[Checkout] Starting order submission '
-                                  '(payment method: ${paymentMethod.name}).',
-                                );
-                              }
-
-                              try {
-                                final profile = ref
-                                    .read(profileControllerProvider)
-                                    .valueOrNull;
-
-                                final itemsWithImage = cart
-                                    .map(
-                                      (item) => {
-                                        'product_id': item.product.id,
-                                        'quantity': item.quantity,
-                                        'size': item.selectedSize,
-                                        'notes': item.notes,
-                                        if (item.extraForProductId != null)
-                                          'extra_for_product_id':
-                                              item.extraForProductId,
-                                      },
-                                    )
-                                    .toList();
-
-                                if (kDebugMode) {
-                                  debugPrint(
-                                    '[Checkout] Calling createUserOrder.',
-                                  );
-                                }
-                                final order = await ref
-                                    .read(orderControllerProvider.notifier)
-                                    .placeOrder(
-                                      items: itemsWithImage,
-                                      couponCode: selectedOffer == null &&
-                                              appliedCoupon != null &&
-                                              activeDiscount > 0
-                                          ? appliedCoupon.code
-                                          : null,
-                                      offerId: selectedOffer?.id,
-                                      deliveryAddress: address.addressLine,
-                                      deliverySubAddress: address.tag,
-                                      paymentMethod: paymentMethod ==
-                                              PaymentMethod.onlinePayment
-                                          ? 'online'
-                                          : 'cash',
-                                      customerName: profile?.fullName,
-                                      customerPhone: profile?.phone,
-                                      rewardPointsToUse: rewardPointsToUse,
-                                    );
-                                if (kDebugMode) {
-                                  debugPrint(
-                                    '[Checkout] Order creation succeeded.',
-                                  );
-                                }
-
-                                if (paymentMethod ==
-                                    PaymentMethod.onlinePayment) {
-                                  if (kDebugMode) {
-                                    debugPrint(
-                                      '[Checkout] Starting Razorpay payment.',
-                                    );
-                                  }
-                                  final paidOrder = await ref
-                                      .read(razorpayPaymentServiceProvider)
-                                      .payForOrder(
-                                        orderId: order.id,
-                                        customerName: profile?.fullName,
-                                        customerPhone: profile?.phone,
-                                      );
-                                  ref
-                                      .read(orderControllerProvider.notifier)
-                                      .setCurrentOrder(paidOrder);
-                                }
-
-                                if (!mounted) return;
-
-                                // Clear coupon after successful order placement.
-                                ref.read(appliedCouponProvider.notifier).state =
-                                    null;
-                                ref.read(selectedOfferProvider.notifier).state =
-                                    null;
-                                ref
-                                    .read(promoApplyControllerProvider.notifier)
-                                    .remove();
-                                _couponController.clear();
-
-                                try {
-                                  await ref
-                                      .read(cartControllerProvider.notifier)
-                                      .reloadFromBackend();
-                                } catch (error) {
-                                  debugPrint(
-                                    'Order placed, but the updated cart could not '
-                                    'be refreshed: $error',
-                                  );
-                                }
-
-                                if (kDebugMode) {
-                                  debugPrint(
-                                    '[Checkout] Order/payment flow completed.',
-                                  );
-                                }
-
-                                if (!context.mounted) return;
-
-                                setState(() {
-                                  _isPlacingOrder = false;
-                                });
-
-                                context.go(AppRoutes.orderSuccess);
-                              } catch (error, stackTrace) {
-                                final exception = ErrorHandler.handle(
-                                  error,
-                                  stackTrace: stackTrace,
-                                  context: 'Checkout',
-                                  operation: 'place order',
-                                );
-                                if (kDebugMode) {
-                                  debugPrint(
-                                    '[Checkout] Order/payment flow failed: $error',
-                                  );
-                                  debugPrintStack(stackTrace: stackTrace);
-                                }
-                                if (!mounted) return;
-
-                                setState(() {
-                                  _isPlacingOrder = false;
-                                  _submissionError = exception.message;
-                                });
-                              }
+                              unawaited(_placeOrder(
+                                address: selectedAddress,
+                                paymentMethod: selectedPayment,
+                                cart: cart,
+                                couponCode: selectedOffer == null &&
+                                        appliedCoupon != null &&
+                                        activeDiscount > 0
+                                    ? appliedCoupon.code
+                                    : null,
+                                offerId: selectedOffer?.id,
+                                rewardPointsToUse: rewardPointsToUse,
+                              ));
                             },
                     ),
                     SizedBox(height: context.h(20)),
@@ -1446,7 +1545,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       final eligibilityMessage = !hasValidRequirements
           ? 'This freebie is currently unavailable.'
           : isEligible
-              ? "You're eligible! You'll get $freeRewardDescription."
+              ? 'You have unlocked $freeRewardDescription.'
               : 'Add ${missingRequirements.join(' and ')} to get '
                   '$freeRewardDescription.';
 
@@ -1457,13 +1556,39 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       }
     }
 
-    Widget eligibilityText(String message, Color color) {
+    Widget eligibilityText(
+      String message,
+      Color color, {
+      String? trailing,
+    }) {
       return Padding(
         padding: EdgeInsets.only(bottom: context.h(10)),
-        child: Text(
-          message,
-          style: AppTextStyles.bodySmallSemi(context).copyWith(color: color),
-        ),
+        child: trailing == null
+            ? Text(
+                message,
+                style:
+                    AppTextStyles.bodySmallSemi(context).copyWith(color: color),
+              )
+            : Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      message,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.bodySmallSemi(context)
+                          .copyWith(color: color),
+                    ),
+                  ),
+                  SizedBox(width: context.w(6)),
+                  Text(
+                    trailing,
+                    maxLines: 1,
+                    style: AppTextStyles.bodySmallSemi(context)
+                        .copyWith(color: color),
+                  ),
+                ],
+              ),
       );
     }
 
@@ -1479,15 +1604,15 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     return [
       SizedBox(height: context.h(18)),
       if (newestEligibleMessage != null)
-        eligibilityText(newestEligibleMessage, AppColors.success),
-      if (additionalEligibilityLabel != null)
         eligibilityText(
-          additionalEligibilityLabel,
+          newestEligibleMessage,
           AppColors.success,
+          trailing: additionalEligibilityLabel,
         ),
-      ...ineligibleMessages.map(
-        (message) => eligibilityText(message, AppColors.textSecondary),
-      ),
+      if (newestEligibleMessage == null)
+        ...ineligibleMessages.map(
+          (message) => eligibilityText(message, AppColors.textSecondary),
+        ),
     ];
   }
 
@@ -1612,13 +1737,9 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     return QuantityPill(
       quantity: quantity,
       backgroundColor: AppColors.border,
-      onDecrease: quantity > 1
-          ? () => ref
-              .read(cartControllerProvider.notifier)
-              .adjustQuantity(lineKey, -1)
-          : null,
-      onIncrease: () =>
-          ref.read(cartControllerProvider.notifier).adjustQuantity(lineKey, 1),
+      onDecrease:
+          quantity > 1 ? () => _adjustCartItemQuantity(lineKey, -1) : null,
+      onIncrease: () => _adjustCartItemQuantity(lineKey, 1),
     );
   }
 

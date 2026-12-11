@@ -15,6 +15,7 @@ class _MemoryCartService implements CartService {
   Completer<void>? saveStarted;
   Completer<void>? nextFetchGate;
   Completer<void>? fetchStarted;
+  Object? fetchFailure;
 
   @override
   String? get currentUserId => 'test-user';
@@ -24,10 +25,11 @@ class _MemoryCartService implements CartService {
 
   @override
   Future<List<CartItemModel>> fetchCart({String? userId}) async {
+    if (fetchStarted?.isCompleted == false) fetchStarted!.complete();
+    if (fetchFailure != null) throw fetchFailure!;
     final gate = nextFetchGate;
     if (gate != null) {
       nextFetchGate = null;
-      fetchStarted?.complete();
       await gate.future;
     }
     return List<CartItemModel>.of(savedItems);
@@ -132,6 +134,21 @@ void main() {
 
     expect(controller.state, isEmpty);
     expect(service.savedItems, isEmpty);
+    controller.dispose();
+  });
+
+  test('exposes cart load failures so checkout can show a full-screen error',
+      () async {
+    final service = _MemoryCartService([])
+      ..fetchFailure = StateError('cart unavailable')
+      ..fetchStarted = Completer<void>();
+    final controller = CartController(service);
+
+    await service.fetchStarted!.future;
+    await Future<void>.delayed(Duration.zero);
+
+    expect(controller.loadFailure?.error, isA<StateError>());
+    expect(controller.isHydrated, isFalse);
     controller.dispose();
   });
 }

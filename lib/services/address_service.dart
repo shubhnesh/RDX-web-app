@@ -29,6 +29,23 @@ class AddressService {
 
   String? get _uid => _auth.currentUser?.uid;
 
+  List<AddressModel>? readCachedAddresses() {
+    final uid = _uid;
+    if (uid == null) return null;
+    final payload = _cache.getPayload(CacheKeys.addresses(uid));
+    if (payload is! List) return null;
+    try {
+      return payload.whereType<Map>().map((entry) {
+        final map = Map<String, dynamic>.from(entry);
+        return AddressModel.fromMap(map, map['id']?.toString() ?? '');
+      }).toList();
+    } on FormatException {
+      return null;
+    } on TypeError {
+      return null;
+    }
+  }
+
   CollectionReference<Map<String, dynamic>>? get _col {
     final uid = _uid;
     if (uid == null) return null;

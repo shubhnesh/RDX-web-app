@@ -79,7 +79,7 @@ void main() {
       ),
     );
 
-    expect(find.text('You unlocked ₹75 off'), findsOneWidget);
+    expect(find.text('You have unlocked ₹75 off'), findsOneWidget);
     expect(find.text('Your offer is ready to use'), findsOneWidget);
     expect(find.byIcon(Icons.check_rounded), findsOneWidget);
     expect(find.byIcon(Icons.percent_rounded), findsNothing);
@@ -117,7 +117,7 @@ void main() {
     expect(check.color, Colors.white);
     expect(find.byIcon(Icons.percent_rounded), findsNothing);
     final unlockedHeading = tester.widget<Text>(
-      find.text('You unlocked ₹75 off'),
+      find.text('You have unlocked ₹75 off'),
     );
     expect(unlockedHeading.style?.color, const Color(0xFF16834A));
     final circle = tester.widget<Container>(
@@ -222,7 +222,7 @@ void main() {
       (tester) async {
     const progress = CartOfferProgress(
       isUnlocked: true,
-      heading: 'You unlocked ₹75 off',
+      heading: 'You have unlocked ₹75 off',
       subtitle: 'Add ₹25 to unlock ₹100 OFF',
       progress: 1,
     );
@@ -251,7 +251,7 @@ void main() {
     final border = decoration.border! as Border;
     expect(decoration.color, const Color(0xFF3FA879));
     expect(border.top.color, const Color(0xFF3FA879));
-    expect(find.text('You unlocked ₹75 off'), findsOneWidget);
+    expect(find.text('You have unlocked ₹75 off'), findsOneWidget);
     expect(find.text('Add ₹25 to unlock ₹100 OFF'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -260,7 +260,7 @@ void main() {
       (tester) async {
     const progress = CartOfferProgress(
       isUnlocked: true,
-      heading: 'You unlocked ₹75 off',
+      heading: 'You have unlocked ₹75 off',
       subtitle: 'Your offer is ready to use',
       progress: 1,
     );

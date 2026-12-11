@@ -22,6 +22,21 @@ class UserService {
 
   String? get _uid => _auth.currentUser?.uid;
 
+  UserProfileModel? readCachedProfile() {
+    final uid = _uid;
+    if (uid == null) return null;
+    final payload = _cache.getPayload(CacheKeys.profile(uid));
+    if (payload is! Map) return null;
+    try {
+      final map = Map<String, dynamic>.from(payload);
+      return UserProfileModel.fromMap(map, map['uid']?.toString() ?? uid);
+    } on FormatException {
+      return null;
+    } on TypeError {
+      return null;
+    }
+  }
+
   Future<UserProfileModel> fetchProfile({bool forceRefresh = false}) async {
     final uid = _uid;
     final user = _auth.currentUser;

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
@@ -47,11 +48,13 @@ class _OnboardingScreenState extends State<OnboardingScreen>
   late final AnimationController _buttonFadeController;
   late final Animation<double> _buttonFade;
   int _currentPage = 0;
+  Timer? _initialRevealTimer;
   Timer? _autoSlideTimer;
   bool _lockedOnLast = false;
   bool _isAnimating = true;
   bool _initialEntranceFinished = false;
-  bool _pageChangedDuringScroll = false;
+  bool _initialTextRevealFinished = false;
+  bool _pageTransitionActive = false;
 
   static const _pages = [
     _OnboardingPage(
@@ -74,11 +77,13 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     ),
   ];
 
-  static const _pageDuration = Duration(milliseconds: 1600);
+  static const _pageDurationMilliseconds = 2400;
+  static const _pageDuration =
+      Duration(milliseconds: _pageDurationMilliseconds);
   static const _pageCurve = Curves.easeInOutCubic;
-  static const _initialTextFadeDuration = Duration(milliseconds: 1300);
-  static const _buttonFadeOutDuration = Duration(milliseconds: 220);
-  static const _buttonFadeInDuration = Duration(milliseconds: 520);
+  static const _initialRevealDelay = Duration(
+    milliseconds: _pageDurationMilliseconds * 3 ~/ 4,
+  );
 
   int get _lastIndex => _pages.length - 1;
   bool get _isLast => _currentPage >= _lastIndex;
@@ -102,41 +107,56 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     );
     _initialTextController = AnimationController(
       vsync: this,
-      duration: _initialTextFadeDuration,
+      duration: _pageDuration,
     );
     _initialTextFade = CurvedAnimation(
       parent: _initialTextController,
-      curve: Curves.easeOutCubic,
+      curve: _pageCurve,
     );
     _buttonFadeController = AnimationController(
       vsync: this,
-      duration: _buttonFadeInDuration,
-      reverseDuration: _buttonFadeOutDuration,
-      value: 1,
+      duration: _pageDuration,
+      reverseDuration: _pageDuration,
+      value: 0,
     );
     _buttonFade = CurvedAnimation(
       parent: _buttonFadeController,
-      curve: Curves.easeOutCubic,
+      curve: _pageCurve,
     );
+    _buttonFadeController.addStatusListener(_onButtonFadeStatus);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _screenEntranceController.addStatusListener(_onScreenEntranceStatus);
       _screenEntranceController.forward();
-      _initialTextController.forward();
+      _initialRevealTimer = Timer(_initialRevealDelay, _showInitialContent);
     });
+  }
+
+  void _showInitialContent() {
+    if (!mounted) return;
+    _initialTextController.forward().whenComplete(() {
+      if (!mounted) return;
+      setState(() => _initialTextRevealFinished = true);
+    });
+    _buttonFadeController.forward();
+  }
+
+  void _onButtonFadeStatus(AnimationStatus status) {
+    if (status != AnimationStatus.completed || !_isAnimating || !mounted) {
+      return;
+    }
+    setState(() => _isAnimating = false);
+    _startAutoSlide();
   }
 
   void _onScreenEntranceStatus(AnimationStatus status) {
     if (status != AnimationStatus.completed || !mounted) return;
-    setState(() {
-      _initialEntranceFinished = true;
-      _isAnimating = false;
-    });
-    _startAutoSlide();
+    setState(() => _initialEntranceFinished = true);
   }
 
   @override
   void dispose() {
+    _initialRevealTimer?.cancel();
     _autoSlideTimer?.cancel();
     _controller.dispose();
     _screenEntranceController.dispose();
@@ -174,7 +194,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
 
     if (target == (_controller.page?.round() ?? _currentPage)) return;
 
-    _isAnimating = true;
+    _beginPageTransition();
     await _controller.animateToPage(
       target,
       duration: _pageDuration,
@@ -183,10 +203,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
   }
 
   void _onPageChanged(int index) {
-    _stopAutoSlide();
-    _isAnimating = true;
-    _pageChangedDuringScroll = true;
-    _buttonFadeController.reverse();
+    _beginPageTransition();
     setState(() => _currentPage = index);
 
     if (index >= _lastIndex) {
@@ -195,21 +212,27 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     }
   }
 
-  void _showCurrentPageContent() {
-    _buttonFadeController.forward(from: 0).whenComplete(() {
-      if (!mounted) return;
-      setState(() => _isAnimating = false);
-      _startAutoSlide();
-    });
+  void _beginPageTransition() {
+    if (_pageTransitionActive || !_initialTextRevealFinished) return;
+    _pageTransitionActive = true;
+    _stopAutoSlide();
+    setState(() => _isAnimating = true);
+    _buttonFadeController.reverse();
+  }
+
+  void _showCurrentPageControls() {
+    _pageTransitionActive = false;
+    _buttonFadeController.forward();
   }
 
   bool _onScrollNotification(ScrollNotification notification) {
-    if (notification is ScrollUpdateNotification) {
+    if (notification is UserScrollNotification &&
+        notification.direction != ScrollDirection.idle) {
+      _beginPageTransition();
+    } else if (notification is ScrollUpdateNotification) {
       setState(() {});
-    } else if (notification is ScrollEndNotification &&
-        _pageChangedDuringScroll) {
-      _pageChangedDuringScroll = false;
-      _showCurrentPageContent();
+    } else if (notification is ScrollEndNotification && _isAnimating) {
+      _showCurrentPageControls();
     }
     return false;
   }
@@ -255,7 +278,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
               child: PageView.builder(
                 controller: _controller,
                 itemCount: _pages.length,
-                physics: _lockedOnLast || !_initialEntranceFinished
+                physics: _lockedOnLast || !_initialTextRevealFinished
                     ? const NeverScrollableScrollPhysics()
                     : const BouncingScrollPhysics(
                         parent: PageScrollPhysics(),
@@ -264,7 +287,11 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                 itemBuilder: (context, index) {
                   return AnimatedBuilder(
                     animation: Listenable.merge(
-                      [_controller, _initialTextController],
+                      [
+                        _controller,
+                        _initialTextController,
+                        _screenEntranceController,
+                      ],
                     ),
                     builder: (context, child) {
                       double page = _currentPage.toDouble();
@@ -276,11 +303,15 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                       final distance = (page - index).abs();
                       final proximity = (1.0 - distance).clamp(0.0, 1.0);
                       final scale = 0.94 + (0.06 * proximity);
-                      final pageReveal =
-                          Curves.easeOutCubic.transform(proximity);
-                      final textReveal = index == 0 && !_initialEntranceFinished
-                          ? _initialTextFade.value
-                          : pageReveal;
+                      final pageReveal = _pageCurve.transform(proximity);
+                      final textReveal =
+                          index == 0 && !_initialTextRevealFinished
+                              ? _initialTextFade.value
+                              : pageReveal;
+                      final imageReveal =
+                          index == 0 && !_initialEntranceFinished
+                              ? 1 - _screenEntrance.value.dx
+                              : pageReveal;
 
                       return Transform.scale(
                         scale: scale,
@@ -288,7 +319,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                         child: _OnboardingPageContent(
                           page: _pages[index],
                           textReveal: textReveal,
-                          imageReveal: pageReveal,
+                          imageReveal: imageReveal,
                           textComesFromRight: page <= index,
                         ),
                       );

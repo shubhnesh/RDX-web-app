@@ -34,8 +34,8 @@ class CartOfferProgressBanner extends StatelessWidget {
 
     final discountValue = offer.calculateDiscount(eligibleSubtotal);
     return discountValue > 0
-        ? 'You unlocked ₹${discountValue.toStringAsFixed(0)} off'
-        : 'Discount unlocked';
+        ? 'You have unlocked ₹${discountValue.toStringAsFixed(0)} off'
+        : 'You have unlocked ${offer.unlockedHeading()}';
   }
 
   @override

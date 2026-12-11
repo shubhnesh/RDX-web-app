@@ -9,6 +9,8 @@ class AddressController extends StateNotifier<AsyncValue<List<AddressModel>>> {
   final AddressService _service;
 
   AddressController(this._service) : super(const AsyncValue.loading()) {
+    final cachedAddresses = _service.readCachedAddresses();
+    if (cachedAddresses != null) state = AsyncData(cachedAddresses);
     load();
   }
 

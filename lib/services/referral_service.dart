@@ -33,6 +33,20 @@ class ReferralService {
         );
   }
 
+  ReferralOverview? get cachedOverview {
+    final uid = _auth.currentUser?.uid;
+    if (uid == null) return null;
+    final payload = _cache.getPayload(CacheKeys.referralOverview(uid));
+    if (payload is! Map) return null;
+    try {
+      return ReferralOverview.fromJson(Map<String, dynamic>.from(payload));
+    } on FormatException {
+      return null;
+    } on TypeError {
+      return null;
+    }
+  }
+
   Future<ReferralOverview> getOverview({
     String? cursor,
     int pageSize = defaultPageSize,

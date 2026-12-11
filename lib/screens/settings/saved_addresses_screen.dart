@@ -75,7 +75,7 @@ class _SavedAddressesScreenState extends ConsumerState<SavedAddressesScreen> {
       body: Column(
         children: [
           Expanded(
-            child: addressesAsync.isLoading
+            child: addressesAsync.isLoading && !addressesAsync.hasValue
                 ? const SavedAddressesLoadingShimmer()
                 : Stack(
                     children: [

@@ -98,5 +98,44 @@ void main() {
       expect(updated.balance, 0);
       expect(updated.maxRedeemableForOrder, 0);
     });
+
+    test('round-trips wallet settings for persistent caching', () {
+      const wallet = RewardWallet(
+        enabled: true,
+        balance: 42,
+        totalEarned: 50,
+        totalRedeemed: 8,
+        maxRedeemableForOrder: 25,
+        minimumRedeemPoints: 5,
+        maxPointsPerOrder: 30,
+        pointsToRupee: 0.5,
+      );
+
+      final restored = RewardWallet.fromJson(wallet.toJson());
+
+      expect(restored.toJson(), wallet.toJson());
+    });
+
+    test('round-trips reward transactions for persistent caching', () {
+      final transaction = RewardTransaction(
+        id: 'txn-1',
+        type: 'earned',
+        points: 12,
+        orderId: 'order-1',
+        balanceAfter: 34,
+        discountInr: null,
+        createdAt: DateTime.utc(2025, 5, 10, 12),
+      );
+
+      final restored = RewardTransaction.fromJson(transaction.toJson());
+
+      expect(restored.id, transaction.id);
+      expect(restored.type, transaction.type);
+      expect(restored.points, transaction.points);
+      expect(restored.orderId, transaction.orderId);
+      expect(restored.balanceAfter, transaction.balanceAfter);
+      expect(restored.discountInr, transaction.discountInr);
+      expect(restored.createdAt, transaction.createdAt);
+    });
   });
 }

@@ -5,6 +5,13 @@ import '../services/cart_service.dart';
 import '../models/cart_item_model.dart';
 import '../models/product_model.dart';
 
+class CartLoadFailure {
+  const CartLoadFailure(this.error, this.stackTrace);
+
+  final Object error;
+  final StackTrace stackTrace;
+}
+
 /// Holds the current shopping cart as a StateNotifier so any screen can
 /// react to changes (badge counts, checkout totals, etc.)
 class CartController extends StateNotifier<List<CartItemModel>> {
@@ -18,6 +25,7 @@ class CartController extends StateNotifier<List<CartItemModel>> {
       _activeUserId = userId;
       _loadGeneration++;
       _isHydrated = false;
+      _loadFailure = null;
       state = [];
       unawaited(_load().catchError((Object error, StackTrace stackTrace) {
         debugPrint('Failed to load cart: $error');
@@ -38,7 +46,9 @@ class CartController extends StateNotifier<List<CartItemModel>> {
   int _loadGeneration = 0;
 
   bool get isHydrated => _isHydrated;
+  CartLoadFailure? get loadFailure => _loadFailure;
 
+  CartLoadFailure? _loadFailure;
   void _setHydrated(bool value) {
     if (_isHydrated == value) return;
     _isHydrated = value;
@@ -98,6 +108,7 @@ class CartController extends StateNotifier<List<CartItemModel>> {
   Future<void> _load() {
     final userId = _service.currentUserId;
     if (userId == null) {
+      _loadFailure = null;
       state = [];
       _setHydrated(true);
       return Future<void>.value();
@@ -121,6 +132,8 @@ class CartController extends StateNotifier<List<CartItemModel>> {
 
   Future<void> _performLoad(String userId, int generation) async {
     _isHydrated = false;
+    _loadFailure = null;
+    state = List<CartItemModel>.of(state);
     try {
       final savedCart = await _service.fetchCart(userId: userId);
       if (_service.currentUserId != userId || generation != _loadGeneration) {
@@ -130,6 +143,8 @@ class CartController extends StateNotifier<List<CartItemModel>> {
       _setHydrated(true);
     } catch (error, stackTrace) {
       if (generation == _loadGeneration) {
+        _loadFailure = CartLoadFailure(error, stackTrace);
+        state = List<CartItemModel>.of(state);
         debugPrint('Failed to fetch cart for user $userId: $error');
         debugPrintStack(stackTrace: stackTrace);
       }

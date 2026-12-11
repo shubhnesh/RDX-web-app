@@ -17,6 +17,8 @@ class CacheKeys {
   static const addressesPrefix = 'addresses_';
   static const menuFilterResultsPrefix = 'menu_filter_results_';
   static const referralOverviewPrefix = 'referral_overview_';
+  static const rewardWalletPrefix = 'reward_wallet_';
+  static const rewardTransactionsPrefix = 'reward_transactions_';
 
   static String productsPage(int page) => '$productsPagePrefix$page';
   static String userOrders(String uid) => '$userOrdersPrefix$uid';
@@ -25,6 +27,10 @@ class CacheKeys {
       '$profileSetupCompletedPrefix$uid';
   static String addresses(String uid) => '$addressesPrefix$uid';
   static String referralOverview(String uid) => '$referralOverviewPrefix$uid';
+  static String rewardWallet(String uid, double orderTotal) =>
+      '$rewardWalletPrefix${uid}_${orderTotal.toStringAsFixed(2)}';
+  static String rewardTransactions(String uid) =>
+      '$rewardTransactionsPrefix$uid';
   static String menuFilterResults(
     String filterType,
     String? filterValue,
@@ -55,4 +61,5 @@ class CacheTtl {
   static const profile = Duration(hours: 1);
   static const addresses = Duration(hours: 1);
   static const referralOverview = Duration(minutes: 10);
+  static const rewards = Duration(minutes: 10);
 }

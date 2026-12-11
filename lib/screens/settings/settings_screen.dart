@@ -39,7 +39,7 @@ class SettingScreen extends ConsumerWidget {
       backgroundColor: AppColors.background,
       body: SafeArea(
         bottom: false,
-        child: profileAsync.isLoading
+        child: profileAsync.isLoading && !profileAsync.hasValue
             ? const ProfileLoadingShimmer()
             : ListView(
                 padding: context.defaultScreenPadding(
