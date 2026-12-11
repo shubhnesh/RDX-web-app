@@ -23,7 +23,13 @@ service firebase.storage {
       allow delete: if isAdmin();
     }
 
-    // Explicit allow-list for the four promo videos only.
+    // Promo videos under home_vid/ (app cache path). Public read for list + get.
+    match /home_vid/{allPaths=**} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // Legacy root-level allow-list (optional; keep if any old clients still use root files).
     match /{videoFile} {
       allow read: if videoFile == 'vid-1.mp4' ||
           videoFile == 'vid-2.mp4' ||
