@@ -137,6 +137,36 @@ CustomTransitionPage<void> _slowSlideFadePage({
   );
 }
 
+CustomTransitionPage<void> _bottomUpFadePage({
+  required LocalKey key,
+  required Widget child,
+}) {
+  const duration = Duration(milliseconds: 850);
+  return CustomTransitionPage<void>(
+    key: key,
+    child: child,
+    transitionDuration: duration,
+    reverseTransitionDuration: duration,
+    transitionsBuilder: (context, animation, secondaryAnimation, child) {
+      final curved = CurvedAnimation(
+        parent: animation,
+        curve: Curves.easeInOutCubic,
+        reverseCurve: Curves.easeInOutCubic,
+      );
+      return SlideTransition(
+        position: Tween<Offset>(
+          begin: const Offset(0, 1),
+          end: Offset.zero,
+        ).animate(curved),
+        child: FadeTransition(
+          opacity: curved,
+          child: child,
+        ),
+      );
+    },
+  );
+}
+
 /// Global application router.
 final rootNavigatorKey = GlobalKey<NavigatorState>();
 
@@ -171,18 +201,22 @@ final GoRouter appRouter = GoRouter(
 
     GoRoute(
       path: AppRoutes.otp,
-      builder: (context, state) {
+      pageBuilder: (context, state) {
         final phoneNumber = state.extra as String? ?? '';
 
-        return OtpScreen(
-          phoneNumber: phoneNumber,
+        return _slowSlideFadePage(
+          key: state.pageKey,
+          child: OtpScreen(phoneNumber: phoneNumber),
         );
       },
     ),
 
     GoRoute(
       path: AppRoutes.firstLoginSetup,
-      builder: (context, state) => const PersonalInfoScreen(isFirstLogin: true),
+      pageBuilder: (context, state) => _slowSlideFadePage(
+        key: state.pageKey,
+        child: const PersonalInfoScreen(isFirstLogin: true),
+      ),
     ),
     GoRoute(
       path: AppRoutes.firstLoginReferral,
@@ -249,9 +283,10 @@ final GoRouter appRouter = GoRouter(
             GoRoute(
               path: AppRoutes.home,
               name: 'home',
-              builder: (context, state) {
-                return const HomeTab();
-              },
+              pageBuilder: (context, state) => _bottomUpFadePage(
+                key: state.pageKey,
+                child: const HomeTab(),
+              ),
             ),
           ],
         ),

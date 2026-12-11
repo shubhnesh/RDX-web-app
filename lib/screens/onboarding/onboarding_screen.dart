@@ -17,7 +17,7 @@ import '../../widgets/custom_button.dart';
 /// - Auto-advances every 4 seconds until the last page.
 /// - Skip jumps to the final (Get Started) page; Skip is hidden there.
 /// - Once on the last page, user cannot swipe back.
-/// - Pages slide slowly; settled page content then reveals from left to right.
+/// - Pages slide slowly while their text and imagery animate into view.
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
 
@@ -38,12 +38,14 @@ class _OnboardingPage {
 }
 
 class _OnboardingScreenState extends State<OnboardingScreen>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late final PageController _controller;
   late final AnimationController _screenEntranceController;
   late final Animation<Offset> _screenEntrance;
-  late final AnimationController _contentFadeController;
-  late final Animation<double> _contentFade;
+  late final AnimationController _initialTextController;
+  late final Animation<double> _initialTextFade;
+  late final AnimationController _buttonFadeController;
+  late final Animation<double> _buttonFade;
   int _currentPage = 0;
   Timer? _autoSlideTimer;
   bool _lockedOnLast = false;
@@ -74,7 +76,9 @@ class _OnboardingScreenState extends State<OnboardingScreen>
 
   static const _pageDuration = Duration(milliseconds: 1600);
   static const _pageCurve = Curves.easeInOutCubic;
-  static const _contentFadeDuration = Duration(milliseconds: 2000);
+  static const _initialTextFadeDuration = Duration(milliseconds: 1300);
+  static const _buttonFadeOutDuration = Duration(milliseconds: 220);
+  static const _buttonFadeInDuration = Duration(milliseconds: 520);
 
   int get _lastIndex => _pages.length - 1;
   bool get _isLast => _currentPage >= _lastIndex;
@@ -96,22 +100,39 @@ class _OnboardingScreenState extends State<OnboardingScreen>
         curve: _pageCurve,
       ),
     );
-    _contentFadeController = AnimationController(
+    _initialTextController = AnimationController(
       vsync: this,
-      duration: _contentFadeDuration,
+      duration: _initialTextFadeDuration,
     );
-    _contentFade = CurvedAnimation(
-      parent: _contentFadeController,
+    _initialTextFade = CurvedAnimation(
+      parent: _initialTextController,
+      curve: Curves.easeOutCubic,
+    );
+    _buttonFadeController = AnimationController(
+      vsync: this,
+      duration: _buttonFadeInDuration,
+      reverseDuration: _buttonFadeOutDuration,
+      value: 1,
+    );
+    _buttonFade = CurvedAnimation(
+      parent: _buttonFadeController,
       curve: Curves.easeOutCubic,
     );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      _screenEntranceController.forward().whenComplete(() {
-        if (!mounted) return;
-        setState(() => _initialEntranceFinished = true);
-        _showCurrentPageContent();
-      });
+      _screenEntranceController.addStatusListener(_onScreenEntranceStatus);
+      _screenEntranceController.forward();
+      _initialTextController.forward();
     });
+  }
+
+  void _onScreenEntranceStatus(AnimationStatus status) {
+    if (status != AnimationStatus.completed || !mounted) return;
+    setState(() {
+      _initialEntranceFinished = true;
+      _isAnimating = false;
+    });
+    _startAutoSlide();
   }
 
   @override
@@ -119,7 +140,8 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     _autoSlideTimer?.cancel();
     _controller.dispose();
     _screenEntranceController.dispose();
-    _contentFadeController.dispose();
+    _initialTextController.dispose();
+    _buttonFadeController.dispose();
     super.dispose();
   }
 
@@ -164,9 +186,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     _stopAutoSlide();
     _isAnimating = true;
     _pageChangedDuringScroll = true;
-    _contentFadeController
-      ..stop()
-      ..value = 0;
+    _buttonFadeController.reverse();
     setState(() => _currentPage = index);
 
     if (index >= _lastIndex) {
@@ -176,7 +196,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
   }
 
   void _showCurrentPageContent() {
-    _contentFadeController.forward(from: 0).whenComplete(() {
+    _buttonFadeController.forward(from: 0).whenComplete(() {
       if (!mounted) return;
       setState(() => _isAnimating = false);
       _startAutoSlide();
@@ -227,7 +247,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
       body: Stack(
         fit: StackFit.expand,
         children: [
-          // Smooth PageView with per-page fade in/out driven by scroll position.
+          // The text and image reveals are driven by each page's scroll progress.
           SlideTransition(
             position: _screenEntrance,
             child: NotificationListener<ScrollNotification>(
@@ -243,7 +263,9 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                 onPageChanged: _onPageChanged,
                 itemBuilder: (context, index) {
                   return AnimatedBuilder(
-                    animation: _controller,
+                    animation: Listenable.merge(
+                      [_controller, _initialTextController],
+                    ),
                     builder: (context, child) {
                       double page = _currentPage.toDouble();
                       if (_controller.hasClients &&
@@ -254,17 +276,23 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                       final distance = (page - index).abs();
                       final proximity = (1.0 - distance).clamp(0.0, 1.0);
                       final scale = 0.94 + (0.06 * proximity);
+                      final pageReveal =
+                          Curves.easeOutCubic.transform(proximity);
+                      final textReveal = index == 0 && !_initialEntranceFinished
+                          ? _initialTextFade.value
+                          : pageReveal;
 
                       return Transform.scale(
                         scale: scale,
                         alignment: Alignment.center,
-                        child: child,
+                        child: _OnboardingPageContent(
+                          page: _pages[index],
+                          textReveal: textReveal,
+                          imageReveal: pageReveal,
+                          textComesFromRight: page <= index,
+                        ),
                       );
                     },
-                    child: _OnboardingPageContent(
-                      page: _pages[index],
-                      contentFade: _contentFade,
-                    ),
                   );
                 },
               ),
@@ -286,14 +314,18 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                       top: context.h(4),
                       right: context.screenGutter,
                     ),
-                    child: TextButton(
-                      onPressed: _isAnimating ? null : _skipToLast,
-                      child: FadeTransition(
-                        opacity: _contentFade,
-                        child: Text(
-                          'Skip',
-                          style: AppTextStyles.bodySemi(context)
-                              .copyWith(color: AppColors.textOnDark),
+                    child: IgnorePointer(
+                      ignoring: _isAnimating,
+                      child: TextButton(
+                        onPressed: _skipToLast,
+                        child: FadeTransition(
+                          opacity: _buttonFade,
+                          child: Text(
+                            'Skip',
+                            style: AppTextStyles.bodySemi(context).copyWith(
+                              color: AppColors.primaryRedDark,
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -372,23 +404,29 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                       );
                     },
                   ),
-                  CustomButton(
-                    label: _isLast ? 'Get Started' : 'Continue',
-                    isEnabled: !_isAnimating,
-                    labelChild: AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 700),
-                      switchInCurve: Curves.easeOutCubic,
-                      switchOutCurve: Curves.easeInCubic,
-                      child: Text(
-                        _isLast ? 'Get Started' : 'Continue',
-                        key: ValueKey(_isLast),
-                        style: AppTextStyles.bodySemi(context).copyWith(
-                          color: AppColors.textPrimary,
+                  FadeTransition(
+                    opacity: _buttonFade,
+                    child: IgnorePointer(
+                      ignoring: _isAnimating,
+                      child: CustomButton(
+                        label: _isLast ? 'Get Started' : 'Continue',
+                        color: AppColors.primaryRedDark,
+                        labelChild: AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 700),
+                          switchInCurve: Curves.easeOutCubic,
+                          switchOutCurve: Curves.easeInCubic,
+                          child: Text(
+                            _isLast ? 'Get Started' : 'Continue',
+                            key: ValueKey(_isLast),
+                            style: AppTextStyles.bodySemi(context).copyWith(
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
                         ),
+                        trailingIcon: Icons.arrow_forward,
+                        onPressed: _next,
                       ),
                     ),
-                    trailingIcon: Icons.arrow_forward,
-                    onPressed: _next,
                   ),
                 ],
               ),
@@ -402,11 +440,15 @@ class _OnboardingScreenState extends State<OnboardingScreen>
 
 class _OnboardingPageContent extends StatelessWidget {
   final _OnboardingPage page;
-  final Animation<double> contentFade;
+  final double textReveal;
+  final double imageReveal;
+  final bool textComesFromRight;
 
   const _OnboardingPageContent({
     required this.page,
-    required this.contentFade,
+    required this.textReveal,
+    required this.imageReveal,
+    required this.textComesFromRight,
   });
 
   @override
@@ -418,12 +460,20 @@ class _OnboardingPageContent extends StatelessWidget {
       fit: StackFit.expand,
       children: [
         if (hasAsset)
-          Image.asset(
-            page.assetImage!,
-            fit: BoxFit.cover,
-            width: double.infinity,
-            height: double.infinity,
-            errorBuilder: (_, __, ___) => _fallbackBackground(),
+          ClipRect(
+            child: Opacity(
+              opacity: imageReveal,
+              child: Transform.scale(
+                scale: 1.1 - (0.1 * imageReveal),
+                child: Image.asset(
+                  page.assetImage!,
+                  fit: BoxFit.cover,
+                  width: double.infinity,
+                  height: double.infinity,
+                  errorBuilder: (_, __, ___) => _fallbackBackground(),
+                ),
+              ),
+            ),
           )
         else
           _fallbackBackground(),
@@ -451,40 +501,36 @@ class _OnboardingPageContent extends StatelessWidget {
             alignment: Alignment.centerLeft,
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 560),
-              child: AnimatedBuilder(
-                animation: contentFade,
-                builder: (context, child) => ClipRect(
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    widthFactor: contentFade.value,
-                    child: Opacity(
-                      opacity: contentFade.value,
-                      child: child,
-                    ),
+              child: Opacity(
+                opacity: textReveal,
+                child: Transform.translate(
+                  offset: Offset(
+                    textComesFromRight ? 18 * (1 - textReveal) : 0,
+                    0,
                   ),
-                ),
-                child: SizedBox(
-                  width: double.infinity,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        page.title,
-                        style: AppTextStyles.h1(context).copyWith(
-                          color: AppColors.textPrimary,
-                          height: 1.15,
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          page.title,
+                          style: AppTextStyles.h1(context).copyWith(
+                            color: AppColors.textPrimary,
+                            height: 1.15,
+                          ),
                         ),
-                      ),
-                      SizedBox(height: context.h(10)),
-                      Text(
-                        page.subtitle,
-                        style: AppTextStyles.bodyLarge(context).copyWith(
-                          color: AppColors.textOnDark,
-                          height: 1.45,
+                        SizedBox(height: context.h(10)),
+                        Text(
+                          page.subtitle,
+                          style: AppTextStyles.bodyLarge(context).copyWith(
+                            color: AppColors.textOnDark,
+                            height: 1.45,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),

@@ -123,23 +123,23 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         body: SafeArea(
           child: LayoutBuilder(
             builder: (context, constraints) {
-              return SingleChildScrollView(
-                keyboardDismissBehavior:
-                    ScrollViewKeyboardDismissBehavior.onDrag,
-                padding: context.defaultScreenPadding(
-                    top: context.h(40), bottom: context.h(14)),
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    minHeight: constraints.maxHeight - context.h(54),
-                  ),
-                  child: IntrinsicHeight(
-                    child: Column(
-                      children: [
-                        SizedBox(height: context.h(30)),
+              return _FadeSlide(
+                child: SingleChildScrollView(
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: context.defaultScreenPadding(
+                      top: context.h(40), bottom: context.h(14)),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minHeight: constraints.maxHeight - context.h(54),
+                    ),
+                    child: IntrinsicHeight(
+                      child: Column(
+                        children: [
+                          SizedBox(height: context.h(30)),
 
-                        // ─── Logo with soft red glow ───
-                        _FadeSlide(
-                          child: Column(
+                          // ─── Logo with soft red glow ───
+                          Column(
                             children: [
                               Container(
                                 padding: EdgeInsets.all(context.w(28)),
@@ -153,7 +153,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                   ),
                                 ),
                                 child: Image.asset(
-                                  'assets/images/logo/rdx_auth_logo.png',
+                                  'assets/images/logo/rdx_icon.png',
                                   height: context.h(80),
                                   fit: BoxFit.contain,
                                 ),
@@ -164,13 +164,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               ),
                             ],
                           ),
-                        ),
-                        SizedBox(height: context.h(40)),
+                          SizedBox(height: context.h(40)),
 
-                        // ─── Login card ───
-                        _FadeSlide(
-                          delay: const Duration(milliseconds: 150),
-                          child: Container(
+                          // ─── Login card ───
+                          Container(
                             width: double.infinity,
                             padding: EdgeInsets.all(context.w(22)),
                             decoration: BoxDecoration(
@@ -336,35 +333,35 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               ],
                             ),
                           ),
-                        ),
 
-                        const Spacer(),
-                        SizedBox(height: context.h(20)),
+                          const Spacer(),
+                          SizedBox(height: context.h(20)),
 
-                        Padding(
-                          padding: EdgeInsets.only(bottom: context.h(4)),
-                          child: Text.rich(
-                            TextSpan(
-                              text: 'By continuing, you agree to our ',
-                              style: AppTextStyles.overline(context),
-                              children: [
-                                TextSpan(
-                                  text: 'Terms of Service',
-                                  style: AppTextStyles.overline(context)
-                                      .copyWith(color: AppColors.primaryRed),
-                                ),
-                                const TextSpan(text: ' and '),
-                                TextSpan(
-                                  text: 'Privacy Policy',
-                                  style: AppTextStyles.overline(context)
-                                      .copyWith(color: AppColors.primaryRed),
-                                ),
-                              ],
+                          Padding(
+                            padding: EdgeInsets.only(bottom: context.h(4)),
+                            child: Text.rich(
+                              TextSpan(
+                                text: 'By continuing, you agree to our ',
+                                style: AppTextStyles.overline(context),
+                                children: [
+                                  TextSpan(
+                                    text: 'Terms of Service',
+                                    style: AppTextStyles.overline(context)
+                                        .copyWith(color: AppColors.primaryRed),
+                                  ),
+                                  const TextSpan(text: ' and '),
+                                  TextSpan(
+                                    text: 'Privacy Policy',
+                                    style: AppTextStyles.overline(context)
+                                        .copyWith(color: AppColors.primaryRed),
+                                  ),
+                                ],
+                              ),
+                              textAlign: TextAlign.center,
                             ),
-                            textAlign: TextAlign.center,
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -379,19 +376,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
 /// Subtle fade + upward slide on first build.
 class _FadeSlide extends StatelessWidget {
-  const _FadeSlide({required this.child, this.delay = Duration.zero});
+  const _FadeSlide({required this.child});
 
   final Widget child;
-  final Duration delay;
 
   @override
   Widget build(BuildContext context) {
-    final total = const Duration(milliseconds: 600) + delay;
-    final start = delay.inMilliseconds / total.inMilliseconds;
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
-      duration: total,
-      curve: Interval(start, 1, curve: Curves.easeOutCubic),
+      duration: const Duration(milliseconds: 600),
+      curve: Curves.easeOutCubic,
       builder: (context, t, child) => Opacity(
         opacity: t,
         child:
