@@ -180,7 +180,7 @@ class CartScreen extends ConsumerWidget {
                           context.screenGutter,
                           context.h(12),
                           context.screenGutter,
-                          context.h(16) +
+                          context.h(4) +
                               MainBottomNav.contentClearance(context),
                         ),
                         decoration: const BoxDecoration(
@@ -215,8 +215,8 @@ class CartScreen extends ConsumerWidget {
                                 ),
                                 Text(
                                   '₹${total.toStringAsFixed(0)}',
-                                  style: AppTextStyles.h3Bold(context)
-                                      .copyWith(color: AppColors.primaryRed),
+                                  style: AppTextStyles.h3Bold(context).copyWith(
+                                      color: AppColors.primaryRedDark),
                                 ),
                               ],
                             ),
@@ -711,7 +711,7 @@ class _AddOnCard extends ConsumerWidget {
             visualDensity: VisualDensity.compact,
             constraints: const BoxConstraints.tightFor(width: 34, height: 34),
             padding: EdgeInsets.zero,
-            icon: const Icon(Icons.add_circle, color: AppColors.primaryRed),
+            icon: const Icon(Icons.add_circle, color: AppColors.primaryRedDark),
           ),
         ),
       ),
@@ -816,13 +816,14 @@ class _EmptyCart extends StatelessWidget {
                         color: AppColors.surfaceLight,
                         shape: BoxShape.circle,
                         border: Border.all(
-                          color: AppColors.primaryRed.withValues(alpha: 0.3),
+                          color:
+                              AppColors.primaryRedDark.withValues(alpha: 0.3),
                         ),
                       ),
                       child: Icon(
                         Icons.shopping_cart_outlined,
                         size: context.h(28),
-                        color: AppColors.primaryRed,
+                        color: AppColors.primaryRedDark,
                       ),
                     ),
                     SizedBox(height: context.h(14)),

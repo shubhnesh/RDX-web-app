@@ -28,7 +28,7 @@ class CartQuantityControl extends StatelessWidget {
       height: addButtonHeight,
       child: Container(
         decoration: BoxDecoration(
-          color: AppColors.primaryRed,
+          color: AppColors.primaryRedDark,
           borderRadius: BorderRadius.circular(context.w(30)),
         ),
         child: AnimatedSwitcher(
@@ -58,7 +58,8 @@ class CartQuantityControl extends StatelessWidget {
                             fit: BoxFit.scaleDown,
                             child: Text(
                               '$quantity',
-                              style: AppTextStyles.bodySmallSemi(context).copyWith(color: AppColors.textPrimary),
+                              style: AppTextStyles.bodySmallSemi(context)
+                                  .copyWith(color: AppColors.textPrimary),
                             ),
                           ),
                         ),
@@ -82,7 +83,8 @@ class CartQuantityControl extends StatelessWidget {
                     child: Center(
                       child: Text(
                         'Add',
-                        style: AppTextStyles.bodySmall(context).copyWith(color: AppColors.textPrimary),
+                        style: AppTextStyles.bodySmall(context)
+                            .copyWith(color: AppColors.textPrimary),
                       ),
                     ),
                   ),

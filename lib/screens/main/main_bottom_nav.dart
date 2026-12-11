@@ -57,7 +57,7 @@
 //             final isSelected = selectedIndex == index;
 
 //             final color = isSelected
-//                 ? AppColors.primaryRed
+//                 ? AppColors.primaryRedDark
 //                 : AppColors.textMuted;
 
 //             return Expanded(
@@ -182,8 +182,9 @@ class MainBottomNav extends StatelessWidget {
                 final branchIndex = item['index'] as int;
                 final isSelected = selectedIndex == branchIndex;
 
-                final color =
-                    isSelected ? AppColors.primaryRed : AppColors.textOnDark;
+                final color = isSelected
+                    ? AppColors.primaryRedDark
+                    : AppColors.textOnDark;
                 final isProfile = branchIndex == 4;
 
                 return Expanded(
@@ -211,7 +212,7 @@ class MainBottomNav extends StatelessWidget {
                                   shape: BoxShape.circle,
                                   border: Border.all(
                                     color: isSelected
-                                        ? AppColors.primaryRed
+                                        ? AppColors.primaryRedDark
                                         : AppColors.borderStrong,
                                   ),
                                 ),
@@ -221,14 +222,14 @@ class MainBottomNav extends StatelessWidget {
                                           Icons.person,
                                           size: context.h(14),
                                           color: isSelected
-                                              ? AppColors.primaryRed
+                                              ? AppColors.primaryRedDark
                                               : AppColors.textPrimary,
                                         )
                                       : Text(
                                           profileInitial!,
                                           style: TextStyle(
                                             color: isSelected
-                                                ? AppColors.primaryRed
+                                                ? AppColors.primaryRedDark
                                                 : AppColors.textPrimary,
                                             fontSize: context.w(12),
                                             fontWeight: FontWeight.w700,

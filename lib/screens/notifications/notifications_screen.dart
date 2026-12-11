@@ -72,7 +72,8 @@ class NotificationsScreen extends ConsumerWidget {
       body: notificationsAsync.when(
         loading: () => initialNotification == null
             ? const Center(
-                child: CircularProgressIndicator(color: AppColors.primaryRed),
+                child:
+                    CircularProgressIndicator(color: AppColors.primaryRedDark),
               )
             : _NotificationContent(notifications: [initialNotification!]),
         error: (_, __) => initialNotification == null
@@ -233,12 +234,12 @@ class _NotificationCard extends StatelessWidget {
                 height: context.w(42),
                 width: context.w(42),
                 decoration: BoxDecoration(
-                  color: AppColors.primaryRed.withValues(alpha: 0.14),
+                  color: AppColors.primaryRedDark.withValues(alpha: 0.14),
                   shape: BoxShape.circle,
                 ),
                 child: Icon(
                   Icons.notifications_active_outlined,
-                  color: AppColors.primaryRed,
+                  color: AppColors.primaryRedDark,
                   size: context.w(22),
                 ),
               ),

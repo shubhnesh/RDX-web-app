@@ -21,13 +21,13 @@ class AppTheme {
       scaffoldBackgroundColor: colors.background,
       colorScheme: ColorScheme(
         brightness: brightness,
-        primary: colors.primaryRed,
+        primary: colors.primaryRedDark,
         onPrimary: brightness == Brightness.dark
             ? colors.textPrimary
             : const Color(0xFFFFFFFF),
         secondary: colors.primaryRedDark,
         onSecondary: const Color(0xFFFFFFFF),
-        error: colors.primaryRed,
+        error: colors.primaryRedDark,
         onError: const Color(0xFFFFFFFF),
         surface: colors.surface,
         onSurface: colors.textPrimary,
@@ -60,19 +60,19 @@ class AppTheme {
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
-            return colors.primaryRed;
+            return colors.primaryRedDark;
           }
           return colors.textMuted;
         }),
         trackColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
-            return colors.primaryRed.withValues(alpha: 0.45);
+            return colors.primaryRedDark.withValues(alpha: 0.45);
           }
           return colors.border;
         }),
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(
-        color: colors.primaryRed,
+        color: colors.primaryRedDark,
       ),
       textTheme: GoogleFonts.poppinsTextTheme(
         brightness == Brightness.dark

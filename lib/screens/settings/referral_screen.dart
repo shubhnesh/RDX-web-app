@@ -285,7 +285,7 @@ class _ReferralScreenState extends ConsumerState<ReferralScreen> {
                   width: context.h(18),
                   child: const CircularProgressIndicator(
                     strokeWidth: 2,
-                    color: AppColors.primaryRed,
+                    color: AppColors.primaryRedDark,
                   ),
                 ),
                 SizedBox(width: context.w(8)),
@@ -452,7 +452,7 @@ class _ReferralScreenState extends ConsumerState<ReferralScreen> {
             children: [
               Icon(
                 Icons.local_mall_outlined,
-                color: AppColors.primaryRed,
+                color: AppColors.primaryRedDark,
                 size: context.w(20),
               ),
               SizedBox(width: context.w(8)),
@@ -467,7 +467,7 @@ class _ReferralScreenState extends ConsumerState<ReferralScreen> {
                 Text(
                   '${index + 1}.',
                   style: AppTextStyles.bodyLargeSemi(context)
-                      .copyWith(color: AppColors.primaryRed),
+                      .copyWith(color: AppColors.primaryRedDark),
                 ),
                 SizedBox(width: context.w(10)),
                 Expanded(
@@ -520,7 +520,7 @@ class _ReferralScreenState extends ConsumerState<ReferralScreen> {
                   child: SelectableText(
                     code ?? 'Unavailable',
                     style: AppTextStyles.h2(context).copyWith(
-                      color: AppColors.primaryRed,
+                      color: AppColors.primaryRedDark,
                       letterSpacing: 2,
                     ),
                   ),
@@ -550,7 +550,7 @@ class _ReferralScreenState extends ConsumerState<ReferralScreen> {
                   icon: const Icon(Icons.ios_share),
                   label: const Text('Share invite'),
                   style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.primaryRed,
+                    backgroundColor: AppColors.primaryRedDark,
                     foregroundColor: AppColors.textPrimary,
                     padding: EdgeInsets.symmetric(vertical: context.h(12)),
                   ),
@@ -573,7 +573,7 @@ class _ReferralScreenState extends ConsumerState<ReferralScreen> {
             children: [
               Icon(
                 Icons.redeem_outlined,
-                color: AppColors.primaryRed,
+                color: AppColors.primaryRedDark,
                 size: context.w(22),
               ),
               SizedBox(width: context.w(8)),
@@ -897,12 +897,12 @@ class _ReferralScreenState extends ConsumerState<ReferralScreen> {
             width: context.w(52),
             height: context.w(52),
             decoration: BoxDecoration(
-              color: AppColors.primaryRed.withValues(alpha: 0.12),
+              color: AppColors.primaryRedDark.withValues(alpha: 0.12),
               shape: BoxShape.circle,
             ),
             child: Icon(
               Icons.group_add_outlined,
-              color: AppColors.primaryRed,
+              color: AppColors.primaryRedDark,
               size: context.w(26),
             ),
           ),
@@ -939,14 +939,14 @@ class _ReferralScreenState extends ConsumerState<ReferralScreen> {
               width: context.w(72),
               height: context.w(72),
               decoration: BoxDecoration(
-                color: AppColors.primaryRed.withValues(alpha: 0.12),
+                color: AppColors.primaryRedDark.withValues(alpha: 0.12),
                 shape: BoxShape.circle,
               ),
               child: Icon(
                 actionLabel == 'Sign in'
                     ? Icons.restaurant_menu
                     : Icons.delivery_dining,
-                color: AppColors.primaryRed,
+                color: AppColors.primaryRedDark,
                 size: context.w(34),
               ),
             ),
@@ -963,7 +963,7 @@ class _ReferralScreenState extends ConsumerState<ReferralScreen> {
                   Icon(actionLabel == 'Sign in' ? Icons.login : Icons.refresh),
               label: Text(actionLabel),
               style: FilledButton.styleFrom(
-                backgroundColor: AppColors.primaryRed,
+                backgroundColor: AppColors.primaryRedDark,
                 foregroundColor: AppColors.textPrimary,
                 padding: EdgeInsets.symmetric(
                   horizontal: context.w(20),

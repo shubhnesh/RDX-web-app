@@ -333,7 +333,7 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
                                 color: filterType == MenuFilterType.category &&
                                         sortOrder == MenuSortOrder.none
                                     ? AppColors.textPrimary
-                                    : AppColors.primaryRed,
+                                    : AppColors.primaryRedDark,
                                 size: context.w(24),
                               ),
                             ),
@@ -564,10 +564,11 @@ class _FilterTypeSheetState extends ConsumerState<_FilterTypeSheet> {
           ),
           decoration: BoxDecoration(
             color: isSelected
-                ? AppColors.primaryRed.withValues(alpha: 0.12)
+                ? AppColors.primaryRedDark.withValues(alpha: 0.12)
                 : AppColors.surfaceLight,
             borderRadius: BorderRadius.circular(context.w(10)),
-            border: isSelected ? Border.all(color: AppColors.primaryRed) : null,
+            border:
+                isSelected ? Border.all(color: AppColors.primaryRedDark) : null,
           ),
           child: Row(
             children: [
@@ -578,7 +579,7 @@ class _FilterTypeSheetState extends ConsumerState<_FilterTypeSheet> {
                   overflow: TextOverflow.ellipsis,
                   style: isSelected
                       ? AppTextStyles.bodySmallSemi(context)
-                          .copyWith(color: AppColors.primaryRed)
+                          .copyWith(color: AppColors.primaryRedDark)
                       : AppTextStyles.bodySmall(context)
                           .copyWith(color: AppColors.textPrimary),
                 ),
@@ -587,7 +588,7 @@ class _FilterTypeSheetState extends ConsumerState<_FilterTypeSheet> {
                 SizedBox(width: context.w(3)),
                 Icon(
                   Icons.check,
-                  color: AppColors.primaryRed,
+                  color: AppColors.primaryRedDark,
                   size: context.w(15),
                 ),
               ],

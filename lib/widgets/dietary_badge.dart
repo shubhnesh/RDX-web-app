@@ -24,7 +24,7 @@ class DietaryBadge extends StatelessWidget {
         ? AppColors.success
         : type == DietaryType.egg
             ? AppColors.warning
-            : AppColors.primaryRed;
+            : AppColors.primaryRedDark;
     final label = switch (type) {
       DietaryType.veg => 'veg',
       DietaryType.egg => 'egg',

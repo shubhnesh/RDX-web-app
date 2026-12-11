@@ -181,7 +181,8 @@ class CouponDetailScreen extends ConsumerWidget {
                                     : coupon.title,
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
-                                style: AppTextStyles.h1(context).copyWith(color: AppColors.textPrimary),
+                                style: AppTextStyles.h1(context)
+                                    .copyWith(color: AppColors.textPrimary),
                               ),
                             ],
                           ),
@@ -211,7 +212,8 @@ class CouponDetailScreen extends ConsumerWidget {
                           coupon.description?.trim().isNotEmpty == true
                               ? coupon.description!
                               : _defaultDescription(coupon),
-                          style: AppTextStyles.body(context).copyWith(color: AppColors.textMuted, height: 1.45),
+                          style: AppTextStyles.body(context).copyWith(
+                              color: AppColors.textMuted, height: 1.45),
                         ),
                         SizedBox(height: context.h(20)),
                         const Divider(color: AppColors.border, height: 1),
@@ -304,7 +306,7 @@ class CouponDetailScreen extends ConsumerWidget {
               width: 6,
               height: 6,
               decoration: const BoxDecoration(
-                color: AppColors.primaryRed,
+                color: AppColors.primaryRedDark,
                 shape: BoxShape.circle,
               ),
             ),
@@ -313,7 +315,8 @@ class CouponDetailScreen extends ConsumerWidget {
           Expanded(
             child: Text(
               text,
-              style: AppTextStyles.body(context).copyWith(color: AppColors.textMuted, height: 1.4),
+              style: AppTextStyles.body(context)
+                  .copyWith(color: AppColors.textMuted, height: 1.4),
             ),
           ),
         ],
@@ -329,7 +332,8 @@ class CouponDetailScreen extends ConsumerWidget {
         children: [
           Text(
             label,
-            style: AppTextStyles.body(context).copyWith(color: AppColors.textMuted),
+            style: AppTextStyles.body(context)
+                .copyWith(color: AppColors.textMuted),
           ),
           Flexible(
             child: Text(
@@ -350,8 +354,8 @@ class CouponDetailScreen extends ConsumerWidget {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            AppColors.primaryRed.withOpacity(0.85),
-            AppColors.primaryRed.withOpacity(0.45),
+            AppColors.primaryRedDark.withOpacity(0.85),
+            AppColors.primaryRedDark.withOpacity(0.45),
             AppColors.surfaceLight,
           ],
         ),

@@ -20,7 +20,7 @@ class RdxCompactSwitch extends StatelessWidget {
       child: Switch.adaptive(
         value: value,
         onChanged: onChanged,
-        activeTrackColor: AppColors.primaryRed,
+        activeTrackColor: AppColors.primaryRedDark,
         materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
       ),
     );

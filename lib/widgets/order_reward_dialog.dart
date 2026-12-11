@@ -26,7 +26,7 @@ Future<void> showOrderRewardDialog(
             ),
             borderRadius: BorderRadius.circular(context.w(24)),
             border: Border.all(
-              color: AppColors.primaryRed.withValues(alpha: 0.45),
+              color: AppColors.primaryRedDark.withValues(alpha: 0.45),
             ),
           ),
           child: Stack(
@@ -39,7 +39,7 @@ Future<void> showOrderRewardDialog(
                   width: context.w(130),
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: AppColors.primaryRed.withValues(alpha: 0.12),
+                    color: AppColors.primaryRedDark.withValues(alpha: 0.12),
                   ),
                 ),
               ),

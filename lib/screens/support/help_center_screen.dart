@@ -347,7 +347,7 @@ class _FaqTileState extends State<_FaqTile> {
           },
           trailing: Icon(
             _isExpanded ? Icons.expand_less_rounded : Icons.expand_more_rounded,
-            color: _isExpanded ? AppColors.primaryRed : AppColors.textMuted,
+            color: _isExpanded ? AppColors.primaryRedDark : AppColors.textMuted,
           ),
           tilePadding: EdgeInsets.symmetric(
             horizontal: context.w(14),

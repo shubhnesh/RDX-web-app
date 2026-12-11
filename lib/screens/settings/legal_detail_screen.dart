@@ -59,7 +59,7 @@ class LegalDetailScreen extends StatelessWidget {
                   child: Text(
                     'Go back',
                     style: AppTextStyles.bodySemi(context)
-                        .copyWith(color: AppColors.primaryRed),
+                        .copyWith(color: AppColors.primaryRedDark),
                   ),
                 ),
               ],
@@ -131,12 +131,12 @@ class _DocumentHeader extends StatelessWidget {
                 width: context.w(40),
                 height: context.w(40),
                 decoration: BoxDecoration(
-                  color: AppColors.primaryRed.withValues(alpha: 0.12),
+                  color: AppColors.primaryRedDark.withValues(alpha: 0.12),
                   shape: BoxShape.circle,
                 ),
                 child: Icon(
                   document.icon,
-                  color: AppColors.primaryRed,
+                  color: AppColors.primaryRedDark,
                   size: context.w(20),
                 ),
               ),

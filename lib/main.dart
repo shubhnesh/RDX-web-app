@@ -92,9 +92,9 @@ class RdxApp extends StatelessWidget {
         useMaterial3: true,
         brightness: Brightness.dark,
         scaffoldBackgroundColor: AppColors.background,
-        primaryColor: AppColors.primaryRed,
+        primaryColor: AppColors.primaryRedDark,
         colorScheme: const ColorScheme.dark(
-          primary: AppColors.primaryRed,
+          primary: AppColors.primaryRedDark,
           surface: AppColors.surface,
         ),
         fontFamily: 'Poppins',

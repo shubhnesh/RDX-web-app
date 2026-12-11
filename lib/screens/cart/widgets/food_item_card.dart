@@ -111,7 +111,7 @@ class FoodItemCard extends StatelessWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: AppTextStyles.bodySmallSemi(context)
-                                  .copyWith(color: AppColors.primaryRed),
+                                  .copyWith(color: AppColors.primaryRedDark),
                             ),
                           )
                         else
@@ -175,7 +175,8 @@ class FoodItemCard extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: AppTextStyles.bodyLargeSemi(context)
                                 .copyWith(
-                                    color: AppColors.primaryRed, height: 1.3),
+                                    color: AppColors.primaryRedDark,
+                                    height: 1.3),
                           ),
                         ),
                         if (footerAction != null) footerAction!,

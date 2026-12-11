@@ -51,7 +51,7 @@ class OrderCancelledScreen extends ConsumerWidget {
                 height: 96,
                 width: 96,
                 decoration: const BoxDecoration(
-                  color: AppColors.primaryRed,
+                  color: AppColors.primaryRedDark,
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(Icons.check, color: Colors.white, size: 48),

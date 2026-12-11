@@ -465,7 +465,7 @@ class RewardsScreen extends ConsumerWidget {
         return _TxStyle(
           'Points reversed',
           Icons.undo_rounded,
-          AppColors.primaryRed,
+          AppColors.primaryRedDark,
         );
       case 'referral':
         return _TxStyle(
@@ -492,7 +492,7 @@ class RewardsScreen extends ConsumerWidget {
     final pointsColor = type == 'redeem'
         ? AppColors.warning
         : type == 'earn_reversal'
-            ? AppColors.primaryRed
+            ? AppColors.primaryRedDark
             : AppColors.success;
     final time = DateFormat.jm().format(item.createdAt.toLocal());
 

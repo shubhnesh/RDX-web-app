@@ -282,13 +282,13 @@ class _CouponListCard extends StatelessWidget {
                 width: context.w(44),
                 height: context.w(44),
                 decoration: BoxDecoration(
-                  color: AppColors.primaryRed.withValues(alpha: 0.12),
+                  color: AppColors.primaryRedDark.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(context.w(12)),
                 ),
                 alignment: Alignment.center,
                 child: Icon(
                   Icons.local_offer_rounded,
-                  color: AppColors.primaryRed,
+                  color: AppColors.primaryRedDark,
                   size: context.w(22),
                 ),
               ),
@@ -328,14 +328,14 @@ class _CouponListCard extends StatelessWidget {
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(context.w(24)),
                       border: Border.all(
-                        color: AppColors.primaryRed,
+                        color: AppColors.primaryRedDark,
                         width: 1.5,
                       ),
                     ),
                     child: Text(
                       'Apply',
                       style: AppTextStyles.bodySmallSemi(context)
-                          .copyWith(color: AppColors.primaryRed),
+                          .copyWith(color: AppColors.primaryRedDark),
                     ),
                   ),
                 ),
@@ -404,7 +404,7 @@ class _OfferListCard extends StatelessWidget {
                 width: context.w(44),
                 height: context.w(44),
                 decoration: BoxDecoration(
-                  color: AppColors.primaryRed.withValues(alpha: 0.12),
+                  color: AppColors.primaryRedDark.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(context.w(12)),
                 ),
                 alignment: Alignment.center,
@@ -412,7 +412,7 @@ class _OfferListCard extends StatelessWidget {
                   offer.isFreebie
                       ? Icons.card_giftcard_rounded
                       : Icons.discount_rounded,
-                  color: AppColors.primaryRed,
+                  color: AppColors.primaryRedDark,
                   size: context.w(22),
                 ),
               ),

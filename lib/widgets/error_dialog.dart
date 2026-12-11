@@ -44,7 +44,7 @@ Future<void> showErrorDialog(
           child: Text(
             okLabel,
             style: AppTextStyles.body(dialogContext).copyWith(
-              color: AppColors.primaryRed,
+              color: AppColors.primaryRedDark,
             ),
           ),
         ),

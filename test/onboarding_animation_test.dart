@@ -100,4 +100,30 @@ void main() {
       allOf(greaterThan(0.0), lessThan(1.0)),
     );
   });
+
+  testWidgets('fades controls out early and back in before the slide settles',
+      (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(home: OnboardingScreen()),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1800));
+    await tester.pumpAndSettle();
+
+    expect(_buttonIsIgnoringInput(tester), isFalse);
+    await tester.tap(find.byType(CustomButton));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(_buttonOpacity(tester), lessThan(1));
+
+    await tester.pump(const Duration(milliseconds: 800));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(_buttonOpacity(tester), greaterThan(0));
+    expect(_buttonOpacity(tester), lessThan(1));
+
+    await tester.pumpAndSettle();
+    expect(_buttonOpacity(tester), 1);
+    expect(_buttonIsIgnoringInput(tester), isFalse);
+  });
 }

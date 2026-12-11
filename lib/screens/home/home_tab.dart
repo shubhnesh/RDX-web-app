@@ -500,24 +500,27 @@ class HomeTab extends ConsumerWidget {
           right: context.screenGutter + context.w(8),
           top: videoHeight - context.h(12) - context.h(30) - context.h(10),
           child: IgnorePointer(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                SizedBox(
-                  width: context.w(70),
-                  height: context.h(30),
-                  child: SvgPicture.asset(
-                    'assets/images/logo/rdx_logo_text.svg',
-                    fit: BoxFit.contain,
+            child: Opacity(
+              opacity: 0.1,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  SizedBox(
+                    width: context.w(70),
+                    height: context.h(30),
+                    child: SvgPicture.asset(
+                      'assets/images/logo/rdx_logo_text.svg',
+                      fit: BoxFit.contain,
+                    ),
                   ),
-                ),
-                Text(
-                  'We Serve Passion',
-                  style: AppTextStyles.overline(context)
-                      .copyWith(color: AppColors.primaryRed),
-                ),
-              ],
+                  Text(
+                    'We Serve Passion',
+                    style: AppTextStyles.overline(context)
+                        .copyWith(color: AppColors.primaryRedDark),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -602,12 +605,12 @@ class HomeTab extends ConsumerWidget {
               Container(
                 padding: EdgeInsets.all(context.w(6)),
                 decoration: BoxDecoration(
-                  color: AppColors.primaryRed.withValues(alpha: 0.14),
+                  color: AppColors.primaryRedDark.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(context.w(10)),
                 ),
                 child: Icon(
                   icon,
-                  color: AppColors.primaryRed,
+                  color: AppColors.primaryRedDark,
                   size: context.w(20),
                 ),
               ),
@@ -633,7 +636,7 @@ class HomeTab extends ConsumerWidget {
               child: Text(
                 'See All',
                 style: AppTextStyles.bodySemi(context)
-                    .copyWith(color: AppColors.primaryRed),
+                    .copyWith(color: AppColors.primaryRedDark),
               ),
             ),
           ),
@@ -673,15 +676,18 @@ class HomeTab extends ConsumerWidget {
                 right: context.w(18),
               ),
               decoration: BoxDecoration(
-                color: isSelected ? AppColors.primaryRed : AppColors.surface,
+                color:
+                    isSelected ? AppColors.primaryRedDark : AppColors.surface,
                 borderRadius: BorderRadius.circular(context.w(40)),
                 border: Border.all(
-                  color: isSelected ? AppColors.primaryRed : AppColors.border,
+                  color:
+                      isSelected ? AppColors.primaryRedDark : AppColors.border,
                 ),
                 boxShadow: isSelected
                     ? [
                         BoxShadow(
-                          color: AppColors.primaryRed.withValues(alpha: 0.35),
+                          color:
+                              AppColors.primaryRedDark.withValues(alpha: 0.35),
                           blurRadius: 14,
                           offset: const Offset(0, 5),
                         ),

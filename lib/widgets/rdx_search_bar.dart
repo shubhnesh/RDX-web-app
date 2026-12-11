@@ -50,7 +50,8 @@ class RdxSearchBar extends StatelessWidget {
                 border: InputBorder.none,
                 isCollapsed: true,
                 hintText: hintText,
-                hintStyle: AppTextStyles.bodyLarge(context).copyWith(color: AppColors.textMuted),
+                hintStyle: AppTextStyles.bodyLarge(context)
+                    .copyWith(color: AppColors.textMuted),
               ),
             ),
           ),
@@ -82,7 +83,7 @@ class RdxSearchBar extends StatelessWidget {
           if (onSearch == null)
             const Icon(
               Icons.search,
-              color: AppColors.primaryRed,
+              color: AppColors.primaryRedDark,
               size: 30,
             )
           else
@@ -95,7 +96,7 @@ class RdxSearchBar extends StatelessWidget {
               padding: EdgeInsets.zero,
               icon: Icon(
                 Icons.search,
-                color: AppColors.primaryRed,
+                color: AppColors.primaryRedDark,
                 size: context.w(34),
               ),
             ),

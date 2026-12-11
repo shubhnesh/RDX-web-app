@@ -46,7 +46,8 @@ class _LanguageSettingsScreenState extends State<LanguageSettingsScreen> {
           SizedBox(height: context.h(12)),
           Text(
             'More languages will be available soon.',
-            style: AppTextStyles.bodySmall(context).copyWith(color: AppColors.textMuted),
+            style: AppTextStyles.bodySmall(context)
+                .copyWith(color: AppColors.textMuted),
           ),
         ],
       ),
@@ -83,19 +84,20 @@ class _SettingOption extends StatelessWidget {
           ),
           decoration: BoxDecoration(
             color: isSelected
-                ? AppColors.primaryRed.withValues(alpha: 0.12)
+                ? AppColors.primaryRedDark.withValues(alpha: 0.12)
                 : AppColors.surface,
             borderRadius: BorderRadius.circular(context.w(12)),
             border: Border.all(
-              color: isSelected ? AppColors.primaryRed : AppColors.border,
+              color: isSelected ? AppColors.primaryRedDark : AppColors.border,
             ),
           ),
           child: Row(
             children: [
               Icon(
                 icon,
-                color:
-                    isSelected ? AppColors.primaryRed : AppColors.textSecondary,
+                color: isSelected
+                    ? AppColors.primaryRedDark
+                    : AppColors.textSecondary,
                 size: context.w(22),
               ),
               SizedBox(width: context.w(12)),
@@ -103,15 +105,18 @@ class _SettingOption extends StatelessWidget {
                 child: Text(
                   title,
                   style: isSelected
-                    ? AppTextStyles.bodyLargeSemi(context).copyWith(color: AppColors.textPrimary)
-                    : AppTextStyles.bodyLarge(context).copyWith(color: AppColors.textPrimary),
+                      ? AppTextStyles.bodyLargeSemi(context)
+                          .copyWith(color: AppColors.textPrimary)
+                      : AppTextStyles.bodyLarge(context)
+                          .copyWith(color: AppColors.textPrimary),
                 ),
               ),
               Icon(
                 isSelected
                     ? Icons.radio_button_checked
                     : Icons.radio_button_unchecked,
-                color: isSelected ? AppColors.primaryRed : AppColors.textMuted,
+                color:
+                    isSelected ? AppColors.primaryRedDark : AppColors.textMuted,
                 size: context.w(20),
               ),
             ],

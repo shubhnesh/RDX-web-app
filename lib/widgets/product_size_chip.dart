@@ -18,7 +18,7 @@ class ProductSizeChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const selectedColor = AppColors.primaryRed;
+    const selectedColor = AppColors.primaryRedDark;
     return Theme(
       data: Theme.of(context).copyWith(
         splashColor: Colors.transparent,
@@ -36,7 +36,8 @@ class ProductSizeChip extends StatelessWidget {
           children: [
             Text(
               '${size.name} · ₹${size.price.toStringAsFixed(0)}',
-              style: AppTextStyles.bodySmall(context).copyWith(color: selected ? selectedColor : AppColors.textPrimary),
+              style: AppTextStyles.bodySmall(context).copyWith(
+                  color: selected ? selectedColor : AppColors.textPrimary),
             ),
           ],
         ),

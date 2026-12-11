@@ -281,7 +281,7 @@ class _FloatingCartState extends ConsumerState<FloatingCart> {
         height: context.h(48),
         padding: EdgeInsets.symmetric(horizontal: context.w(16)),
         decoration: BoxDecoration(
-          color: AppColors.primaryRed,
+          color: AppColors.primaryRedDark,
           borderRadius: BorderRadius.circular(
             context.w(40),
           ),
@@ -653,7 +653,8 @@ class CartSheet extends ConsumerWidget {
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: AppTextStyles.bodySmallSemi(context)
-                                        .copyWith(color: AppColors.primaryRed),
+                                        .copyWith(
+                                            color: AppColors.primaryRedDark),
                                   ),
                                   SizedBox(height: context.h(2)),
                                   Text(
@@ -667,7 +668,8 @@ class CartSheet extends ConsumerWidget {
                                   Text(
                                     '₹${item.unitPrice.toStringAsFixed(0)}',
                                     style: AppTextStyles.bodySmallSemi(context)
-                                        .copyWith(color: AppColors.primaryRed),
+                                        .copyWith(
+                                            color: AppColors.primaryRedDark),
                                   ),
                                 ],
                               ),
@@ -676,7 +678,7 @@ class CartSheet extends ConsumerWidget {
                             QuantityPill(
                               quantity: item.quantity,
                               backgroundColor: AppColors.border,
-                              iconColor: AppColors.primaryRed,
+                              iconColor: AppColors.primaryRedDark,
                               onDecrease: () async {
                                 debugPrint(
                                   '[FloatingCartSheet] Decrease '
@@ -837,7 +839,7 @@ class CartSheet extends ConsumerWidget {
                       ),
                       Text('₹${total.toStringAsFixed(0)}',
                           style: AppTextStyles.h3(context)
-                              .copyWith(color: AppColors.primaryRed)),
+                              .copyWith(color: AppColors.primaryRedDark)),
                     ],
                   ),
                   SizedBox(height: context.h(14)),

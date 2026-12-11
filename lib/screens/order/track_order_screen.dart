@@ -128,7 +128,7 @@ class _TrackOrderScreenState extends ConsumerState<TrackOrderScreen>
                 //       Text(
                 //         isCancelled ? 'ORDER STATUS' : 'ESTIMATED ARRIVAL',
                 //         style: AppTextStyles.bodySmall(context).copyWith(
-                //           color: AppColors.primaryRed,
+                //           color: AppColors.primaryRedDark,
                 //           letterSpacing: 0.8,
                 //           fontWeight: FontWeight.w600,
                 //         ),
@@ -149,7 +149,7 @@ class _TrackOrderScreenState extends ConsumerState<TrackOrderScreen>
                 //               height: 8,
                 //               width: 8,
                 //               decoration: const BoxDecoration(
-                //                 color: AppColors.primaryRed,
+                //                 color: AppColors.primaryRedDark,
                 //                 shape: BoxShape.circle,
                 //               ),
                 //             ),
@@ -185,7 +185,7 @@ class _TrackOrderScreenState extends ConsumerState<TrackOrderScreen>
                           child: Row(
                             children: [
                               Icon(Icons.cancel_outlined,
-                                  color: AppColors.primaryRed,
+                                  color: AppColors.primaryRedDark,
                                   size: context.h(28)),
                               SizedBox(width: context.w(24)),
                               Expanded(
@@ -303,7 +303,7 @@ class _TrackOrderScreenState extends ConsumerState<TrackOrderScreen>
     required IconData icon,
     bool isLast = false,
   }) {
-    final color = isDone ? AppColors.primaryRed : AppColors.textMuted;
+    final color = isDone ? AppColors.primaryRedDark : AppColors.textMuted;
 
     return IntrinsicHeight(
       child: Row(
@@ -316,7 +316,7 @@ class _TrackOrderScreenState extends ConsumerState<TrackOrderScreen>
                 width: context.w(48),
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: isDone ? AppColors.primaryRed : Colors.transparent,
+                  color: isDone ? AppColors.primaryRedDark : Colors.transparent,
                   border: Border.all(color: color, width: context.w(2)),
                 ),
                 child: Icon(
@@ -330,7 +330,7 @@ class _TrackOrderScreenState extends ConsumerState<TrackOrderScreen>
                   child: Container(
                     width: context.w(4),
                     margin: EdgeInsets.symmetric(vertical: context.h(4)),
-                    color: isDone ? AppColors.primaryRed : AppColors.border,
+                    color: isDone ? AppColors.primaryRedDark : AppColors.border,
                   ),
                 ),
             ],
@@ -361,7 +361,7 @@ class _TrackOrderScreenState extends ConsumerState<TrackOrderScreen>
                           subtitle,
                           style: AppTextStyles.bodySmall(context).copyWith(
                             color: isActive
-                                ? AppColors.primaryRed
+                                ? AppColors.primaryRedDark
                                 : AppColors.textMuted,
                           ),
                         ),

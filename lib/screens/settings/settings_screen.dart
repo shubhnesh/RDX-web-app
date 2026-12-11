@@ -287,7 +287,7 @@ class SettingScreen extends ConsumerWidget {
               ),
               child: Icon(
                 icon,
-                color: AppColors.primaryRed,
+                color: AppColors.primaryRedDark,
                 size: context.w(24),
               ),
             ),

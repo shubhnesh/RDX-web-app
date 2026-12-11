@@ -66,7 +66,7 @@ class PromoStyleCard extends StatelessWidget {
       child: Icon(
         Icons.local_offer_rounded,
         size: 40,
-        color: AppColors.primaryRed.withValues(alpha: 0.55),
+        color: AppColors.primaryRedDark.withValues(alpha: 0.55),
       ),
     );
   }
@@ -250,7 +250,7 @@ class PromoStyleCard extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         textAlign: TextAlign.center,
                         style: AppTextStyles.bodySmallSemi(context)
-                            .copyWith(color: AppColors.primaryRed),
+                            .copyWith(color: AppColors.primaryRedDark),
                       ),
                       const SizedBox(height: 2),
                     ],
@@ -270,7 +270,7 @@ class PromoStyleCard extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         textAlign: TextAlign.center,
                         style: AppTextStyles.bodyLargeSemi(context)
-                            .copyWith(color: AppColors.primaryRed),
+                            .copyWith(color: AppColors.primaryRedDark),
                       ),
                     ],
                     const SizedBox(height: 4),
@@ -290,7 +290,7 @@ class PromoStyleCard extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: AppTextStyles.bodySemi(context)
-                            .copyWith(color: AppColors.primaryRed),
+                            .copyWith(color: AppColors.primaryRedDark),
                       ),
                     ],
                     if (subtitle != null && subtitle!.isNotEmpty) ...[

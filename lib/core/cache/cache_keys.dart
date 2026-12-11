@@ -19,6 +19,7 @@ class CacheKeys {
   static const referralOverviewPrefix = 'referral_overview_';
   static const rewardWalletPrefix = 'reward_wallet_';
   static const rewardTransactionsPrefix = 'reward_transactions_';
+  static const notificationLastSeenPrefix = 'notification_last_seen_';
 
   static String productsPage(int page) => '$productsPagePrefix$page';
   static String userOrders(String uid) => '$userOrdersPrefix$uid';
@@ -31,6 +32,8 @@ class CacheKeys {
       '$rewardWalletPrefix${uid}_${orderTotal.toStringAsFixed(2)}';
   static String rewardTransactions(String uid) =>
       '$rewardTransactionsPrefix$uid';
+  static String notificationLastSeen(String uid) =>
+      '$notificationLastSeenPrefix$uid';
   static String menuFilterResults(
     String filterType,
     String? filterValue,

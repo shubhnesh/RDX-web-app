@@ -1,13 +1,20 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/cache/cache_keys.dart';
+import '../core/cache/cache_service.dart';
+import '../core/errors/error_handler.dart';
 import '../core/theme/app_colors.dart';
 import '../core/theme/text_styles.dart';
 import '../core/utils/responsive.dart';
 import '../models/address_model.dart';
+import '../models/customer_notification_model.dart';
 import '../models/reward_models.dart';
+import '../providers/notification_provider.dart';
 
-class RdxHeader extends StatelessWidget {
+class RdxHeader extends ConsumerWidget {
   final AddressModel? address;
   final AsyncValue<RewardWallet> rewardWallet;
   final VoidCallback onAddressTap;
@@ -49,7 +56,7 @@ class RdxHeader extends StatelessWidget {
             children: [
               Icon(
                 Icons.location_on_rounded,
-                color: AppColors.primaryRed,
+                color: AppColors.primaryRedDark,
                 size: context.w(21),
               ),
               SizedBox(width: context.w(7)),
@@ -132,7 +139,7 @@ class RdxHeader extends StatelessWidget {
                 children: [
                   Icon(
                     Icons.stars_rounded,
-                    color: AppColors.primaryRed,
+                    color: AppColors.primaryRedDark,
                     size: context.w(20),
                   ),
                   SizedBox(width: context.w(4)),
@@ -164,25 +171,71 @@ class RdxHeader extends StatelessWidget {
     );
   }
 
-  Widget _notificationsButton(BuildContext context) {
+  Widget _notificationsButton(
+    BuildContext context, {
+    required bool hasNewNotifications,
+    required VoidCallback onTap,
+  }) {
     return IconButton(
-      onPressed: onNotificationsTap,
+      onPressed: onTap,
       tooltip: 'Notifications',
       padding: EdgeInsets.zero,
-      constraints: BoxConstraints(
-        minWidth: context.w(40),
-        minHeight: context.h(40),
+      constraints: BoxConstraints.tightFor(
+        width: context.w(36),
+        height: context.h(36),
       ),
-      icon: Icon(
-        Icons.notifications_none_rounded,
-        color: AppColors.textPrimary,
-        size: context.h(24),
+      icon: SizedBox(
+        width: context.w(34),
+        height: context.h(34),
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Container(
+              key: const ValueKey('notifications-icon-circle'),
+              decoration: const BoxDecoration(
+                color: AppColors.border,
+                shape: BoxShape.circle,
+              ),
+              child: Center(
+                child: Icon(
+                  Icons.notifications_rounded,
+                  color: AppColors.textPrimary,
+                  size: context.h(19),
+                ),
+              ),
+            ),
+            if (hasNewNotifications)
+              Positioned(
+                top: context.h(2),
+                right: context.w(2),
+                child: Container(
+                  key: const ValueKey('new-notification-dot'),
+                  width: context.w(7),
+                  height: context.w(7),
+                  decoration: const BoxDecoration(
+                    color: AppColors.primaryRedDark,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final userId = ref.watch(notificationCurrentUserIdProvider);
+    final notificationsAsync = ref.watch(customerNotificationsProvider);
+    final notifications = notificationsAsync.valueOrNull ?? const [];
+    final latestNotificationAt = _latestNotificationAt(notifications);
+    final lastSeenAt = userId == null
+        ? null
+        : ref.watch(notificationLastSeenAtProvider(userId));
+    final hasNewNotifications = latestNotificationAt != null &&
+        (lastSeenAt == null || latestNotificationAt > lastSeenAt);
+
     return Container(
       padding: EdgeInsets.symmetric(
         horizontal: context.w(6),
@@ -198,9 +251,48 @@ class RdxHeader extends StatelessWidget {
           SizedBox(width: context.w(8)),
           _rewardPointsButton(context),
           SizedBox(width: context.w(4)),
-          _notificationsButton(context),
+          _notificationsButton(
+            context,
+            hasNewNotifications: hasNewNotifications,
+            onTap: () {
+              if (userId != null && latestNotificationAt != null) {
+                ref
+                    .read(notificationLastSeenAtProvider(userId).notifier)
+                    .state = latestNotificationAt;
+                unawaited(
+                  CacheService.instance
+                      .put(
+                    CacheKeys.notificationLastSeen(userId),
+                    latestNotificationAt,
+                  )
+                      .catchError((Object error, StackTrace stackTrace) {
+                    ErrorHandler.handle(
+                      error,
+                      stackTrace: stackTrace,
+                      context: 'Notification inbox',
+                      operation: 'save last-seen notification',
+                    );
+                  }),
+                );
+              }
+              onNotificationsTap();
+            },
+          ),
         ],
       ),
     );
+  }
+
+  static int? _latestNotificationAt(
+    List<CustomerNotification> notifications,
+  ) {
+    int? latest;
+    for (final notification in notifications) {
+      final timestamp = notification.createdAt?.millisecondsSinceEpoch;
+      if (timestamp != null && (latest == null || timestamp > latest)) {
+        latest = timestamp;
+      }
+    }
+    return latest;
   }
 }

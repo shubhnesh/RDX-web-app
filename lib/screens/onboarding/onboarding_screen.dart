@@ -55,6 +55,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
   bool _initialEntranceFinished = false;
   bool _initialTextRevealFinished = false;
   bool _pageTransitionActive = false;
+  bool _pageControlsRevealStarted = false;
 
   static const _pages = [
     _OnboardingPage(
@@ -81,6 +82,8 @@ class _OnboardingScreenState extends State<OnboardingScreen>
   static const _pageDuration =
       Duration(milliseconds: _pageDurationMilliseconds);
   static const _pageCurve = Curves.easeInOutCubic;
+  static const _transitionButtonFadeOutDuration = Duration(milliseconds: 500);
+  static const _transitionButtonFadeInDuration = Duration(milliseconds: 700);
   static const _initialRevealDelay = Duration(
     milliseconds: _pageDurationMilliseconds * 3 ~/ 4,
   );
@@ -142,7 +145,10 @@ class _OnboardingScreenState extends State<OnboardingScreen>
   }
 
   void _onButtonFadeStatus(AnimationStatus status) {
-    if (status != AnimationStatus.completed || !_isAnimating || !mounted) {
+    if (status != AnimationStatus.completed ||
+        !_isAnimating ||
+        _pageTransitionActive ||
+        !mounted) {
       return;
     }
     setState(() => _isAnimating = false);
@@ -205,6 +211,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
   void _onPageChanged(int index) {
     _beginPageTransition();
     setState(() => _currentPage = index);
+    if (_pageTransitionActive) _showCurrentPageControls();
 
     if (index >= _lastIndex) {
       _lockedOnLast = true;
@@ -215,14 +222,26 @@ class _OnboardingScreenState extends State<OnboardingScreen>
   void _beginPageTransition() {
     if (_pageTransitionActive || !_initialTextRevealFinished) return;
     _pageTransitionActive = true;
+    _pageControlsRevealStarted = false;
     _stopAutoSlide();
     setState(() => _isAnimating = true);
+    _buttonFadeController.reverseDuration = _transitionButtonFadeOutDuration;
     _buttonFadeController.reverse();
   }
 
   void _showCurrentPageControls() {
-    _pageTransitionActive = false;
+    if (_pageControlsRevealStarted) return;
+    _pageControlsRevealStarted = true;
+    _buttonFadeController.duration = _transitionButtonFadeInDuration;
     _buttonFadeController.forward();
+  }
+
+  void _finishPageTransition() {
+    _pageTransitionActive = false;
+    _showCurrentPageControls();
+    if (_buttonFadeController.status == AnimationStatus.completed) {
+      _onButtonFadeStatus(AnimationStatus.completed);
+    }
   }
 
   bool _onScrollNotification(ScrollNotification notification) {
@@ -231,8 +250,8 @@ class _OnboardingScreenState extends State<OnboardingScreen>
       _beginPageTransition();
     } else if (notification is ScrollUpdateNotification) {
       setState(() {});
-    } else if (notification is ScrollEndNotification && _isAnimating) {
-      _showCurrentPageControls();
+    } else if (notification is ScrollEndNotification && _pageTransitionActive) {
+      _finishPageTransition();
     }
     return false;
   }
@@ -419,7 +438,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                                     height: context.h(6),
                                     decoration: BoxDecoration(
                                       color: active
-                                          ? AppColors.primaryRed
+                                          ? AppColors.primaryRedDark
                                           : AppColors.textPrimary
                                               .withValues(alpha: 0.35),
                                       borderRadius:

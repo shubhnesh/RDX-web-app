@@ -63,14 +63,14 @@ class _CancelOrderScreenState extends ConsumerState<CancelOrderScreen> {
                     '${item.quantity} x ${item.name}'
                     '${item.size == null ? '' : ' (${item.size})'}',
                     style: AppTextStyles.body(context)
-                        .copyWith(color: AppColors.primaryRed),
+                        .copyWith(color: AppColors.primaryRedDark),
                   ),
                 ),
                 SizedBox(width: context.w(24)),
                 Text(
                   _money(item.price * item.quantity),
                   style: AppTextStyles.body(context)
-                      .copyWith(color: AppColors.primaryRed),
+                      .copyWith(color: AppColors.primaryRedDark),
                 ),
               ],
             ),
@@ -190,7 +190,7 @@ class _CancelOrderScreenState extends ConsumerState<CancelOrderScreen> {
                     borderRadius: BorderRadius.circular(context.h(12)),
                     border: Border.all(
                       color: selectedReason == reason
-                          ? AppColors.primaryRed
+                          ? AppColors.primaryRedDark
                           : Colors.transparent,
                     ),
                   ),
@@ -209,11 +209,11 @@ class _CancelOrderScreenState extends ConsumerState<CancelOrderScreen> {
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           color: selectedReason == reason
-                              ? AppColors.primaryRed
+                              ? AppColors.primaryRedDark
                               : Colors.transparent,
                           border: Border.all(
                             color: selectedReason == reason
-                                ? AppColors.primaryRed
+                                ? AppColors.primaryRedDark
                                 : AppColors.border,
                           ),
                         ),

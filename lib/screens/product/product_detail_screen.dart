@@ -397,7 +397,7 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: AppTextStyles.bodySmallSemi(context)
-                                .copyWith(color: AppColors.primaryRed),
+                                .copyWith(color: AppColors.primaryRedDark),
                           ),
                           SizedBox(height: context.h(2)),
                         ],
@@ -409,7 +409,7 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                         Text(
                           '₹${_selectedPrice.toStringAsFixed(2)}',
                           style: AppTextStyles.h2(context)
-                              .copyWith(color: AppColors.primaryRed),
+                              .copyWith(color: AppColors.primaryRedDark),
                         ),
 
                         SizedBox(height: context.h(16)),
@@ -460,7 +460,7 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                               child: Text(
                                 _descExpanded ? 'Show less' : 'Read more',
                                 style: AppTextStyles.bodySemi(context)
-                                    .copyWith(color: AppColors.primaryRed),
+                                    .copyWith(color: AppColors.primaryRedDark),
                               ),
                             ),
                           ],

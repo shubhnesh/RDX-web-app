@@ -94,7 +94,7 @@ class _SavedAddressesScreenState extends ConsumerState<SavedAddressesScreen> {
                               decoration: BoxDecoration(
                                 color: hasReachedAddressLimit
                                     ? AppColors.surface
-                                    : AppColors.primaryRed.withValues(
+                                    : AppColors.primaryRedDark.withValues(
                                         alpha: 0.12,
                                       ),
                                 borderRadius:
@@ -102,7 +102,7 @@ class _SavedAddressesScreenState extends ConsumerState<SavedAddressesScreen> {
                                 border: Border.all(
                                   color: hasReachedAddressLimit
                                       ? AppColors.border
-                                      : AppColors.primaryRed.withValues(
+                                      : AppColors.primaryRedDark.withValues(
                                           alpha: 0.3,
                                         ),
                                 ),
@@ -116,7 +116,7 @@ class _SavedAddressesScreenState extends ConsumerState<SavedAddressesScreen> {
                                       child: Center(
                                         child: Icon(
                                           Icons.add,
-                                          color: AppColors.primaryRed,
+                                          color: AppColors.primaryRedDark,
                                           size: context.w(26),
                                         ),
                                       ),
@@ -156,7 +156,7 @@ class _SavedAddressesScreenState extends ConsumerState<SavedAddressesScreen> {
                                   if (!hasReachedAddressLimit)
                                     Icon(
                                       Icons.chevron_right,
-                                      color: AppColors.primaryRed,
+                                      color: AppColors.primaryRedDark,
                                       size: context.w(22),
                                     ),
                                 ],
@@ -211,7 +211,7 @@ class _SavedAddressesScreenState extends ConsumerState<SavedAddressesScreen> {
                                       border: Border.all(
                                         color:
                                             widget.selectionMode && isSelected
-                                                ? AppColors.primaryRed
+                                                ? AppColors.primaryRedDark
                                                 : Colors.transparent,
                                       ),
                                     ),
@@ -229,11 +229,11 @@ class _SavedAddressesScreenState extends ConsumerState<SavedAddressesScreen> {
                                               decoration: BoxDecoration(
                                                 shape: BoxShape.circle,
                                                 color: isSelected
-                                                    ? AppColors.primaryRed
+                                                    ? AppColors.primaryRedDark
                                                     : Colors.transparent,
                                                 border: Border.all(
                                                   color: isSelected
-                                                      ? AppColors.primaryRed
+                                                      ? AppColors.primaryRedDark
                                                       : AppColors.border,
                                                 ),
                                               ),
@@ -276,7 +276,7 @@ class _SavedAddressesScreenState extends ConsumerState<SavedAddressesScreen> {
                                                         ? AppColors.textPrimary
                                                         : tag.isNotEmpty
                                                             ? AppColors
-                                                                .primaryRed
+                                                                .primaryRedDark
                                                             : AppColors
                                                                 .textSecondary,
                                                   ),
@@ -294,12 +294,11 @@ class _SavedAddressesScreenState extends ConsumerState<SavedAddressesScreen> {
                                                 SizedBox(height: context.h(2)),
                                                 Text(
                                                   tag,
-                                                  style:
-                                                      AppTextStyles.bodySmall(
-                                                              context)
-                                                          .copyWith(
-                                                              color: AppColors
-                                                                  .primaryRed),
+                                                  style: AppTextStyles
+                                                          .bodySmall(context)
+                                                      .copyWith(
+                                                          color: AppColors
+                                                              .primaryRedDark),
                                                 ),
                                               ],
                                               if (addressLine.isNotEmpty &&

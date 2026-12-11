@@ -369,7 +369,7 @@ class _PromoCouponCarouselState extends ConsumerState<PromoCouponCarousel> {
                         height: 6,
                         decoration: BoxDecoration(
                           color: active
-                              ? AppColors.primaryRed
+                              ? AppColors.primaryRedDark
                               : AppColors.surfaceLight,
                           borderRadius: BorderRadius.circular(4),
                         ),

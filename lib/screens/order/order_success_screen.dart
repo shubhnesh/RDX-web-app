@@ -182,7 +182,7 @@ class _OrderSuccessScreenState extends ConsumerState<OrderSuccessScreen> {
       children: [
         const Icon(
           Icons.location_on_outlined,
-          color: AppColors.primaryRed,
+          color: AppColors.primaryRedDark,
           size: 18,
         ),
         const SizedBox(width: 6),
@@ -220,7 +220,7 @@ class _OrderSuccessScreenState extends ConsumerState<OrderSuccessScreen> {
   //           decoration: BoxDecoration(
   //             shape: BoxShape.circle,
   //             border: Border.all(
-  //               color: AppColors.primaryRed,
+  //               color: AppColors.primaryRedDark,
   //               width: 2,
   //             ),
   //           ),
@@ -239,7 +239,7 @@ class _OrderSuccessScreenState extends ConsumerState<OrderSuccessScreen> {
   //             height: 36,
   //             width: 36,
   //             decoration: const BoxDecoration(
-  //               color: AppColors.primaryRed,
+  //               color: AppColors.primaryRedDark,
   //               shape: BoxShape.circle,
   //             ),
   //             child: const Icon(
@@ -266,7 +266,7 @@ class _OrderSuccessScreenState extends ConsumerState<OrderSuccessScreen> {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: AppColors.primaryRed,
+                  color: AppColors.primaryRedDark,
                   width: 2,
                 ),
               ),
@@ -288,7 +288,7 @@ class _OrderSuccessScreenState extends ConsumerState<OrderSuccessScreen> {
               height: 36,
               width: 36,
               decoration: const BoxDecoration(
-                color: AppColors.primaryRed,
+                color: AppColors.primaryRedDark,
                 shape: BoxShape.circle,
               ),
               child: const Icon(
@@ -366,7 +366,7 @@ class _OrderSuccessScreenState extends ConsumerState<OrderSuccessScreen> {
                     Text(
                       '${order?.id ?? '-'}',
                       style: AppTextStyles.bodyLarge(context).copyWith(
-                        color: AppColors.primaryRed,
+                        color: AppColors.primaryRedDark,
                       ),
                     ),
                   ],
@@ -388,12 +388,12 @@ class _OrderSuccessScreenState extends ConsumerState<OrderSuccessScreen> {
                 height: 40,
                 width: 40,
                 decoration: BoxDecoration(
-                  color: AppColors.primaryRed.withOpacity(0.15),
+                  color: AppColors.primaryRedDark.withOpacity(0.15),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: const Icon(
                   Icons.delivery_dining,
-                  color: AppColors.primaryRed,
+                  color: AppColors.primaryRedDark,
                   size: 22,
                 ),
               ),
@@ -441,7 +441,7 @@ class _OrderSuccessScreenState extends ConsumerState<OrderSuccessScreen> {
               Text(
                 formatBillAmount(order.total),
                 style: AppTextStyles.h3(context)
-                    .copyWith(color: AppColors.primaryRed),
+                    .copyWith(color: AppColors.primaryRedDark),
               ),
             ],
           ),
@@ -578,7 +578,7 @@ class _OrderSuccessScreenState extends ConsumerState<OrderSuccessScreen> {
                           Text(
                             _isAddressExpanded ? 'Show less' : 'Show more',
                             style: AppTextStyles.bodySmall(context).copyWith(
-                              color: AppColors.primaryRed,
+                              color: AppColors.primaryRedDark,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -587,7 +587,7 @@ class _OrderSuccessScreenState extends ConsumerState<OrderSuccessScreen> {
                             _isAddressExpanded
                                 ? Icons.keyboard_arrow_up
                                 : Icons.keyboard_arrow_down,
-                            color: AppColors.primaryRed,
+                            color: AppColors.primaryRedDark,
                             size: 18,
                           ),
                         ],

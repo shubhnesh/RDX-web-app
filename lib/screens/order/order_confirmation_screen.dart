@@ -84,7 +84,7 @@ class _OrderConfirmationScreenState
         confirmedOrder.paymentMethod == PaymentMethod.online &&
         confirmedOrder.isUnpaid;
     final statusColor = isCancelled
-        ? AppColors.primaryRed
+        ? AppColors.primaryRedDark
         : paymentPending
             ? AppColors.warning
             : AppColors.success;
@@ -317,7 +317,7 @@ class _OrderConfirmationScreenState
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: AppTextStyles.bodySmallSemi(context)
-                                    .copyWith(color: AppColors.primaryRed),
+                                    .copyWith(color: AppColors.primaryRedDark),
                               ),
                               SizedBox(height: context.h(2)),
                             ],
@@ -359,7 +359,7 @@ class _OrderConfirmationScreenState
               context,
               'Order status',
               order.status.label,
-              valueColor: widget.isCancelled ? AppColors.primaryRed : null,
+              valueColor: widget.isCancelled ? AppColors.primaryRedDark : null,
             ),
           ),
           fadeData(_detailRow(context, 'Payment', order.paymentMethodLabel)),
@@ -383,7 +383,7 @@ class _OrderConfirmationScreenState
               'Total',
               _money(order.total),
               emphasized: true,
-              valueColor: AppColors.primaryRed,
+              valueColor: AppColors.primaryRedDark,
             ),
           ),
           if (order.hasRewardRedemption ||
@@ -451,21 +451,22 @@ class _OrderConfirmationScreenState
       width: double.infinity,
       padding: EdgeInsets.all(context.w(12)),
       decoration: BoxDecoration(
-        color: (isCancelled ? AppColors.primaryRed : AppColors.success)
+        color: (isCancelled ? AppColors.primaryRedDark : AppColors.success)
             .withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(context.w(10)),
       ),
       child: Row(
         children: [
           Icon(Icons.stars_rounded,
-              color: isCancelled ? AppColors.primaryRed : AppColors.success,
+              color: isCancelled ? AppColors.primaryRedDark : AppColors.success,
               size: context.w(18)),
           SizedBox(width: context.w(8)),
           Expanded(
             child: Text(
               message,
               style: AppTextStyles.bodySmall(context).copyWith(
-                color: isCancelled ? AppColors.primaryRed : AppColors.success,
+                color:
+                    isCancelled ? AppColors.primaryRedDark : AppColors.success,
               ),
             ),
           ),

@@ -110,9 +110,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final focused = _phoneFocus.hasFocus;
 
     final borderColor = _showError && !isValid
-        ? AppColors.primaryRed
+        ? AppColors.primaryRedDark
         : focused
-            ? AppColors.primaryRed
+            ? AppColors.primaryRedDark
             : AppColors.border;
 
     return GestureDetector(
@@ -142,13 +142,18 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           Column(
                             children: [
                               Container(
-                                padding: EdgeInsets.all(context.w(28)),
+                                padding: EdgeInsets.fromLTRB(
+                                  context.w(28),
+                                  context.w(28),
+                                  context.w(28),
+                                  context.h(2),
+                                ),
                                 decoration: BoxDecoration(
                                   shape: BoxShape.circle,
                                   gradient: RadialGradient(
                                     colors: [
-                                      AppColors.primaryRed.withAlpha(50),
-                                      AppColors.primaryRed.withAlpha(0),
+                                      AppColors.primaryRedDark.withAlpha(50),
+                                      AppColors.primaryRedDark.withAlpha(0),
                                     ],
                                   ),
                                 ),
@@ -245,7 +250,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                               AutofillHints
                                                   .telephoneNumberNational
                                             ],
-                                            cursorColor: AppColors.primaryRed,
+                                            cursorColor:
+                                                AppColors.primaryRedDark,
                                             maxLength: 10,
                                             inputFormatters: [
                                               FilteringTextInputFormatter
@@ -286,7 +292,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                                     right: context.w(16)),
                                                 child: Icon(
                                                   Icons.check_circle_rounded,
-                                                  color: AppColors.primaryRed,
+                                                  color:
+                                                      AppColors.primaryRedDark,
                                                   size: context.w(22),
                                                 ),
                                               )
@@ -314,7 +321,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                                 AppTextStyles.overline(context)
                                                     .copyWith(
                                                         color: AppColors
-                                                            .primaryRed),
+                                                            .primaryRedDark),
                                           ),
                                         )
                                       : const SizedBox(width: double.infinity),
@@ -347,13 +354,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                   TextSpan(
                                     text: 'Terms of Service',
                                     style: AppTextStyles.overline(context)
-                                        .copyWith(color: AppColors.primaryRed),
+                                        .copyWith(
+                                            color: AppColors.primaryRedDark),
                                   ),
                                   const TextSpan(text: ' and '),
                                   TextSpan(
                                     text: 'Privacy Policy',
                                     style: AppTextStyles.overline(context)
-                                        .copyWith(color: AppColors.primaryRed),
+                                        .copyWith(
+                                            color: AppColors.primaryRedDark),
                                   ),
                                 ],
                               ),

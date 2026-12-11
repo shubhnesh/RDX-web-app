@@ -93,11 +93,11 @@
 //           ),
 //           decoration: BoxDecoration(
 //             color: isSelected
-//                 ? AppColors.primaryRed.withValues(alpha: 0.12)
+//                 ? AppColors.primaryRedDark.withValues(alpha: 0.12)
 //                 : AppColors.surface,
 //             borderRadius: BorderRadius.circular(context.w(12)),
 //             border: Border.all(
-//               color: isSelected ? AppColors.primaryRed : AppColors.border,
+//               color: isSelected ? AppColors.primaryRedDark : AppColors.border,
 //             ),
 //           ),
 //           child: Row(
@@ -105,7 +105,7 @@
 //               Icon(
 //                 icon,
 //                 color:
-//                     isSelected ? AppColors.primaryRed : AppColors.textSecondary,
+//                     isSelected ? AppColors.primaryRedDark : AppColors.textSecondary,
 //                 size: context.w(22),
 //               ),
 //               SizedBox(width: context.w(12)),
@@ -121,7 +121,7 @@
 //                 isSelected
 //                     ? Icons.radio_button_checked
 //                     : Icons.radio_button_unchecked,
-//                 color: isSelected ? AppColors.primaryRed : AppColors.textMuted,
+//                 color: isSelected ? AppColors.primaryRedDark : AppColors.textMuted,
 //                 size: context.w(20),
 //               ),
 //             ],

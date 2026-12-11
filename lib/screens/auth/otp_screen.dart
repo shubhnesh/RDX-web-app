@@ -271,13 +271,13 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                   width: context.w(64),
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: AppColors.primaryRed.withAlpha(30),
-                    border:
-                        Border.all(color: AppColors.primaryRed.withAlpha(90)),
+                    color: AppColors.primaryRedDark.withAlpha(30),
+                    border: Border.all(
+                        color: AppColors.primaryRedDark.withAlpha(90)),
                   ),
                   child: Icon(
                     Icons.sms_outlined,
-                    color: AppColors.primaryRed,
+                    color: AppColors.primaryRedDark,
                     size: context.w(28),
                   ),
                 ),
@@ -292,7 +292,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                   children: [
                     Text(_prettyPhone,
                         style: AppTextStyles.bodyLarge(context)
-                            .copyWith(color: AppColors.primaryRed)),
+                            .copyWith(color: AppColors.primaryRedDark)),
                     SizedBox(width: context.w(10)),
                     GestureDetector(
                       onTap: _isVerifying ? null : () => context.pop(),
@@ -316,9 +316,10 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                   animationDuration: const Duration(milliseconds: 150),
                   autoFocus: true,
                   autoDisposeControllers: false,
+                  autoDismissKeyboard: false,
                   enablePinAutofill: true,
                   enabled: !_isVerifying,
-                  cursorColor: AppColors.primaryRed,
+                  cursorColor: AppColors.primaryRedDark,
                   textStyle: AppTextStyles.h3(context),
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   pinTheme: PinTheme(
@@ -328,16 +329,20 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                     fieldWidth: fieldWidth,
                     fieldOuterPadding: EdgeInsets.zero,
                     borderWidth: 1.4,
-                    activeColor: AppColors.primaryRed,
-                    selectedColor: AppColors.primaryRed,
+                    activeColor: AppColors.primaryRedDark,
+                    selectedColor: AppColors.primaryRedDark,
                     inactiveColor:
-                        hasError ? AppColors.primaryRed : AppColors.border,
+                        hasError ? AppColors.primaryRedDark : AppColors.border,
                     activeFillColor: AppColors.surfaceLight,
                     selectedFillColor: AppColors.surfaceLight,
                     inactiveFillColor: AppColors.surface,
                   ),
                   enableActiveFill: true,
-                  onCompleted: _verify,
+                  onCompleted: (code) {
+                    if (_otpController.text == code) {
+                      _verify(code);
+                    }
+                  },
                   onChanged: (_) {
                     if (_errorText != null) setState(() => _errorText = null);
                   },
@@ -353,7 +358,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                           child: Text(
                             _errorText!,
                             style: AppTextStyles.overline(context)
-                                .copyWith(color: AppColors.primaryRed),
+                                .copyWith(color: AppColors.primaryRedDark),
                           ),
                         )
                       : const SizedBox(width: double.infinity),
@@ -389,16 +394,17 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                                   horizontal: context.w(22),
                                   vertical: context.h(10)),
                               decoration: BoxDecoration(
-                                color: AppColors.primaryRed.withAlpha(30),
+                                color: AppColors.primaryRedDark.withAlpha(30),
                                 borderRadius:
                                     BorderRadius.circular(context.w(30)),
                                 border: Border.all(
-                                    color: AppColors.primaryRed.withAlpha(120)),
+                                    color: AppColors.primaryRedDark
+                                        .withAlpha(120)),
                               ),
                               child: Text(
                                 'Resend OTP',
                                 style: AppTextStyles.bodyLarge(context)
-                                    .copyWith(color: AppColors.primaryRed),
+                                    .copyWith(color: AppColors.primaryRedDark),
                               ),
                             ),
                           ),
@@ -419,7 +425,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                                 width: context.h(30),
                                 child: const CircularProgressIndicator(
                                   strokeWidth: 2.4,
-                                  color: AppColors.primaryRed,
+                                  color: AppColors.primaryRedDark,
                                 ),
                               ),
                               SizedBox(height: context.h(10)),

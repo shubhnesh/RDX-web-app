@@ -79,12 +79,12 @@ class _IntroCard extends StatelessWidget {
             width: context.w(48),
             height: context.w(48),
             decoration: BoxDecoration(
-              color: AppColors.primaryRed.withValues(alpha: 0.12),
+              color: AppColors.primaryRedDark.withValues(alpha: 0.12),
               shape: BoxShape.circle,
             ),
             child: Icon(
               Icons.gavel_rounded,
-              color: AppColors.primaryRed,
+              color: AppColors.primaryRedDark,
               size: context.w(24),
             ),
           ),
@@ -145,12 +145,12 @@ class _LegalDocumentTile extends StatelessWidget {
                 width: context.w(44),
                 height: context.w(44),
                 decoration: BoxDecoration(
-                  color: AppColors.primaryRed.withValues(alpha: 0.12),
+                  color: AppColors.primaryRedDark.withValues(alpha: 0.12),
                   shape: BoxShape.circle,
                 ),
                 child: Icon(
                   document.icon,
-                  color: AppColors.primaryRed,
+                  color: AppColors.primaryRedDark,
                   size: context.w(22),
                 ),
               ),

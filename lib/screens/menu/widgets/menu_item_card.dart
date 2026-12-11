@@ -65,7 +65,7 @@
 //                               child: const Center(
 //                                 child: CircularProgressIndicator(
 //                                   strokeWidth: 2,
-//                                   color: AppColors.primaryRed,
+//                                   color: AppColors.primaryRedDark,
 //                                 ),
 //                               ),
 //                             ),
@@ -97,7 +97,7 @@
 //                   if (product.category.isNotEmpty) ...[
 //                     Text(
 //                       product.category,
-//                       style: AppTextStyles.bodySmallSemi(context).copyWith(// color: AppColors.primaryRed, // //),
+//                       style: AppTextStyles.bodySmallSemi(context).copyWith(// color: AppColors.primaryRedDark, // //),
 //                     ),
 //                     SizedBox(height: context.h(2)),
 //                   ],
@@ -158,7 +158,7 @@
 //                     children: [
 //                       Text(
 //                         '₹${product.price.toStringAsFixed(0)}',
-//                         style: AppTextStyles.bodyLargeSemi(context).copyWith(// color: AppColors.primaryRed, // // height: 1.3, //),
+//                         style: AppTextStyles.bodyLargeSemi(context).copyWith(// color: AppColors.primaryRedDark, // // height: 1.3, //),
 //                       ),
 //                       CartQuantityControl(
 //                         quantity: quantity,

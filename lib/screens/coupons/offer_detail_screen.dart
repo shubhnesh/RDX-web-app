@@ -270,7 +270,7 @@ class OfferDetailScreen extends StatelessWidget {
               width: 6,
               height: 6,
               decoration: const BoxDecoration(
-                color: AppColors.primaryRed,
+                color: AppColors.primaryRedDark,
                 shape: BoxShape.circle,
               ),
             ),
@@ -318,8 +318,8 @@ class OfferDetailScreen extends StatelessWidget {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            AppColors.primaryRed.withValues(alpha: 0.85),
-            AppColors.primaryRed.withValues(alpha: 0.45),
+            AppColors.primaryRedDark.withValues(alpha: 0.85),
+            AppColors.primaryRedDark.withValues(alpha: 0.45),
             AppColors.surfaceLight,
           ],
         ),

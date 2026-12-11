@@ -37,7 +37,8 @@ Future<bool> showConfirmationDialog(
               onPressed: () => Navigator.of(dialogContext).pop(true),
               child: Text(
                 confirmLabel,
-                style: AppTextStyles.body(dialogContext).copyWith(color: AppColors.primaryRed),
+                style: AppTextStyles.body(dialogContext)
+                    .copyWith(color: AppColors.primaryRedDark),
               ),
             ),
           ],

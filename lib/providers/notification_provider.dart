@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/cache/cache_keys.dart';
+import '../core/cache/cache_service.dart';
 import '../models/customer_notification_model.dart';
 import '../services/notification_inbox_service.dart';
 import 'auth_provider.dart';
@@ -20,4 +22,15 @@ final customerNotificationsProvider =
   yield* ref
       .watch(notificationInboxServiceProvider)
       .watchCustomerNotifications();
+});
+
+final notificationCurrentUserIdProvider = Provider<String?>(
+  (ref) => ref.watch(authStateProvider).valueOrNull?.uid,
+);
+
+final notificationLastSeenAtProvider =
+    StateProvider.family<int?, String>((ref, userId) {
+  final savedAt =
+      CacheService.instance.getPayload(CacheKeys.notificationLastSeen(userId));
+  return savedAt is num ? savedAt.toInt() : null;
 });

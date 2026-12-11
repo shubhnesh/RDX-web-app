@@ -29,14 +29,16 @@ class AppFilterChip extends StatelessWidget {
           vertical: context.h(8),
         ),
         decoration: BoxDecoration(
-          color: isSelected ? AppColors.primaryRed : AppColors.surfaceLight,
+          color: isSelected ? AppColors.primaryRedDark : AppColors.surfaceLight,
           borderRadius: BorderRadius.circular(context.w(50)),
         ),
         child: Text(
           label,
           style: isSelected
-              ? AppTextStyles.bodySmallSemi(context).copyWith(color: AppColors.textPrimary)
-              : AppTextStyles.bodySmall(context).copyWith(color: AppColors.textPrimary),
+              ? AppTextStyles.bodySmallSemi(context)
+                  .copyWith(color: AppColors.textPrimary)
+              : AppTextStyles.bodySmall(context)
+                  .copyWith(color: AppColors.textPrimary),
         ),
       ),
     );

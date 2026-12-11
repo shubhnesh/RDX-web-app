@@ -685,8 +685,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                                                     style: AppTextStyles.body(
                                                       context,
                                                     ).copyWith(
-                                                      color:
-                                                          AppColors.primaryRed,
+                                                      color: AppColors
+                                                          .primaryRedDark,
                                                     ),
                                                   ),
                                                 Text(
@@ -706,7 +706,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                                                     context,
                                                   ).copyWith(
                                                           color: AppColors
-                                                              .primaryRed),
+                                                              .primaryRedDark),
                                                 ),
                                               ],
                                             ),
@@ -799,7 +799,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                                 ? Icons.expand_less_rounded
                                 : Icons.expand_more_rounded,
                             color: _couponExpanded
-                                ? AppColors.primaryRed
+                                ? AppColors.primaryRedDark
                                 : AppColors.textMuted,
                           ),
                           title: _couponHeading(context),
@@ -1020,7 +1020,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                                     ? '₹${estimatedTotal.toStringAsFixed(2)}'
                                     : 'Calculating…',
                                 style: AppTextStyles.h2(context)
-                                    .copyWith(color: AppColors.primaryRed),
+                                    .copyWith(color: AppColors.primaryRedDark),
                               ),
                             ],
                           ),
@@ -1046,14 +1046,14 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                         decoration: BoxDecoration(
                           color: AppColors.surfaceElevated,
                           borderRadius: BorderRadius.circular(context.w(12)),
-                          border: Border.all(color: AppColors.primaryRed),
+                          border: Border.all(color: AppColors.primaryRedDark),
                         ),
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Icon(
                               Icons.error_outline_rounded,
-                              color: AppColors.primaryRed,
+                              color: AppColors.primaryRedDark,
                               size: context.w(20),
                             ),
                             SizedBox(width: context.w(10)),
@@ -1225,7 +1225,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                       color: label.isNotEmpty
                           ? AppColors.textPrimary
                           : tag.isNotEmpty
-                              ? AppColors.primaryRed
+                              ? AppColors.primaryRedDark
                               : AppColors.textSecondary,
                     ),
                   ),
@@ -1234,7 +1234,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                     Text(
                       tag,
                       style: AppTextStyles.bodySmall(context)
-                          .copyWith(color: AppColors.primaryRed),
+                          .copyWith(color: AppColors.primaryRedDark),
                     ),
                   ],
                   if (selectedAddress != null &&
@@ -1261,7 +1261,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
             Text(
               selectedAddress == null ? 'Add' : 'Select',
               style: AppTextStyles.bodySmallSemi(context)
-                  .copyWith(color: AppColors.primaryRed),
+                  .copyWith(color: AppColors.primaryRedDark),
             ),
           ],
         ),
@@ -1327,7 +1327,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                   child: Text(
                     'REMOVE',
                     style: AppTextStyles.bodySmallSemi(context)
-                        .copyWith(color: AppColors.primaryRed),
+                        .copyWith(color: AppColors.primaryRedDark),
                   ),
                 ),
               ],
@@ -1392,7 +1392,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                   child: Text(
                     'REMOVE',
                     style: AppTextStyles.bodySmallSemi(context)
-                        .copyWith(color: AppColors.primaryRed),
+                        .copyWith(color: AppColors.primaryRedDark),
                   ),
                 ),
               ],
@@ -1445,7 +1445,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                           padding: EdgeInsets.only(right: context.w(6)),
                           child: Icon(
                             Icons.error_outline,
-                            color: AppColors.primaryRed,
+                            color: AppColors.primaryRedDark,
                             size: context.w(16),
                           ),
                         ),
@@ -1453,7 +1453,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                           child: Text(
                             promoState.message!,
                             style: AppTextStyles.bodySmall(context)
-                                .copyWith(color: AppColors.primaryRed),
+                                .copyWith(color: AppColors.primaryRedDark),
                           ),
                         ),
                       ],
@@ -1643,7 +1643,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       child: Text(
         'View all',
         style: AppTextStyles.bodySmallSemi(context)
-            .copyWith(color: AppColors.primaryRed),
+            .copyWith(color: AppColors.primaryRedDark),
       ),
     );
   }
@@ -1768,7 +1768,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
           color: AppColors.surfaceLight,
           borderRadius: BorderRadius.circular(context.w(20)),
           border: Border.all(
-            color: isSelected ? AppColors.primaryRed : Colors.transparent,
+            color: isSelected ? AppColors.primaryRedDark : Colors.transparent,
           ),
         ),
         child: Row(
@@ -1782,8 +1782,9 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
               ),
               child: Icon(
                 icon,
-                color:
-                    isSelected ? AppColors.primaryRed : AppColors.textPrimary,
+                color: isSelected
+                    ? AppColors.primaryRedDark
+                    : AppColors.textPrimary,
                 size: context.w(20),
               ),
             ),
@@ -1796,7 +1797,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                     label,
                     style: AppTextStyles.bodyLarge(context).copyWith(
                       color: isSelected
-                          ? AppColors.primaryRed
+                          ? AppColors.primaryRedDark
                           : AppColors.textPrimary,
                     ),
                   ),
@@ -1813,9 +1814,11 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
               width: context.h(24),
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: isSelected ? AppColors.primaryRed : Colors.transparent,
+                color:
+                    isSelected ? AppColors.primaryRedDark : Colors.transparent,
                 border: Border.all(
-                  color: isSelected ? AppColors.primaryRed : AppColors.border,
+                  color:
+                      isSelected ? AppColors.primaryRedDark : AppColors.border,
                 ),
               ),
               child: isSelected

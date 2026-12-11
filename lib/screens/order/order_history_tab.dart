@@ -23,7 +23,7 @@ Color _orderStatusColor(OrderStatus status) => switch (status) {
         AppColors.warning,
       OrderStatus.ready || OrderStatus.delivered => AppColors.success,
       OrderStatus.outForDelivery => const Color(0xFF579DFF),
-      OrderStatus.cancelled => AppColors.primaryRed,
+      OrderStatus.cancelled => AppColors.primaryRedDark,
     };
 
 class OrderHistoryTab extends ConsumerWidget {
@@ -147,12 +147,12 @@ class OrderHistoryTab extends ConsumerWidget {
           height: context.h(38),
           width: context.h(38),
           decoration: BoxDecoration(
-            color: AppColors.primaryRed.withValues(alpha: 0.12),
+            color: AppColors.primaryRedDark.withValues(alpha: 0.12),
             borderRadius: BorderRadius.circular(context.h(12)),
           ),
           child: Icon(
             icon,
-            color: AppColors.primaryRed,
+            color: AppColors.primaryRedDark,
             size: context.h(21),
           ),
         ),
@@ -193,13 +193,13 @@ class OrderHistoryTab extends ConsumerWidget {
               color: AppColors.surfaceLight,
               shape: BoxShape.circle,
               border: Border.all(
-                color: AppColors.primaryRed.withValues(alpha: 0.3),
+                color: AppColors.primaryRedDark.withValues(alpha: 0.3),
               ),
             ),
             child: Icon(
               icon,
               size: context.h(28),
-              color: AppColors.primaryRed,
+              color: AppColors.primaryRedDark,
             ),
           ),
           SizedBox(height: context.h(14)),
@@ -286,7 +286,7 @@ class OrderHistoryTab extends ConsumerWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: AppTextStyles.bodySmall(context).copyWith(
-                            color: AppColors.primaryRed,
+                            color: AppColors.primaryRedDark,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -300,7 +300,7 @@ class OrderHistoryTab extends ConsumerWidget {
                       Text(
                         '₹${order.price.toStringAsFixed(2)}',
                         style: AppTextStyles.bodySmall(context).copyWith(
-                          color: AppColors.primaryRed,
+                          color: AppColors.primaryRedDark,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -422,7 +422,7 @@ class OrderHistoryTab extends ConsumerWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: AppTextStyles.bodySmall(context).copyWith(
-                            color: AppColors.primaryRed,
+                            color: AppColors.primaryRedDark,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -442,7 +442,7 @@ class OrderHistoryTab extends ConsumerWidget {
                       Text(
                         '₹${order.price.toStringAsFixed(2)}',
                         style: AppTextStyles.bodySmall(context).copyWith(
-                          color: AppColors.primaryRed,
+                          color: AppColors.primaryRedDark,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -459,7 +459,7 @@ class OrderHistoryTab extends ConsumerWidget {
             //       child: Text(
             //         'REORDER',
             //         style: AppTextStyles.bodySmall(context).copyWith(
-            //           color: AppColors.primaryRed,
+            //           color: AppColors.primaryRedDark,
             //           fontWeight: FontWeight.w600,
             //         ),
             //       ),
@@ -531,7 +531,7 @@ class OrderHistoryTab extends ConsumerWidget {
   //               Text(
   //                 order.status.label,
   //                 style: AppTextStyles.body(context).copyWith(
-  //                   color: AppColors.primaryRed,
+  //                   color: AppColors.primaryRedDark,
   //                   fontWeight: FontWeight.w600,
   //                 ),
   //               ),
@@ -663,7 +663,7 @@ class OrderHistoryTab extends ConsumerWidget {
   //                     Text(
   //                       order.status.label,
   //                       style: AppTextStyles.body(sheetContext).copyWith(
-  //                         color: AppColors.primaryRed,
+  //                         color: AppColors.primaryRedDark,
   //                         fontWeight: FontWeight.w600,
   //                       ),
   //                     ),
@@ -897,14 +897,14 @@ class OrderHistoryTab extends ConsumerWidget {
                               child: Text(
                                 '${item.quantity} x ${item.name}${item.size == null ? '' : ' (${item.size})'}${item.isExtra && item.extraFor != null ? ' (Extra for ${item.extraFor})' : ''}',
                                 style: AppTextStyles.body(sheetContext)
-                                    .copyWith(color: AppColors.primaryRed),
+                                    .copyWith(color: AppColors.primaryRedDark),
                               ),
                             ),
                             SizedBox(width: context.w(24)),
                             Text(
                               '₹${(item.price * item.quantity).toStringAsFixed(2)}',
                               style: AppTextStyles.body(sheetContext)
-                                  .copyWith(color: AppColors.primaryRed),
+                                  .copyWith(color: AppColors.primaryRedDark),
                             ),
                           ],
                         ),
@@ -935,7 +935,7 @@ class OrderHistoryTab extends ConsumerWidget {
                       sheetContext,
                       'Total',
                       _money(order.total),
-                      valueColor: AppColors.primaryRed,
+                      valueColor: AppColors.primaryRedDark,
                     ),
 
                     if (order.hasRewardRedemption)
