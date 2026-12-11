@@ -120,18 +120,6 @@ class SettingScreen extends ConsumerWidget {
                   SizedBox(height: context.h(14)),
                   _settingsTile(
                     context,
-                    Icons.credit_card,
-                    'Payment Methods',
-                    () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                            content: Text('Payment methods coming soon')),
-                      );
-                    },
-                  ),
-                  SizedBox(height: context.h(10)),
-                  _settingsTile(
-                    context,
                     Icons.near_me_outlined,
                     'Saved Addresses',
                     () => context.push(AppRoutes.savedAddresses),
