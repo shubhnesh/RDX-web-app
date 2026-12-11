@@ -185,8 +185,8 @@ class RdxHeader extends ConsumerWidget {
         height: context.h(36),
       ),
       icon: SizedBox(
-        width: context.w(34),
-        height: context.h(34),
+        width: context.w(32),
+        height: context.h(32),
         child: Stack(
           clipBehavior: Clip.none,
           children: [
@@ -196,11 +196,14 @@ class RdxHeader extends ConsumerWidget {
                 color: AppColors.border,
                 shape: BoxShape.circle,
               ),
-              child: Center(
-                child: Icon(
-                  Icons.notifications_rounded,
-                  color: AppColors.textPrimary,
-                  size: context.h(19),
+              child: Padding(
+                padding: EdgeInsets.all(context.w(5)),
+                child: Center(
+                  child: Icon(
+                    Icons.notifications_rounded,
+                    color: AppColors.textPrimary,
+                    size: context.w(20),
+                  ),
                 ),
               ),
             ),

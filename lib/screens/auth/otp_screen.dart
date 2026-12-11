@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:pin_code_fields/pin_code_fields.dart';
 import '../../core/errors/app_exception.dart';
 import '../../core/errors/error_handler.dart';
 import '../../core/errors/error_type.dart';
@@ -29,11 +28,13 @@ class OtpScreen extends ConsumerStatefulWidget {
 
 class _OtpScreenState extends ConsumerState<OtpScreen> {
   final _otpController = TextEditingController();
+  late final FocusNode _otpFocusNode;
   Timer? _timer;
+  Timer? _completionTimer;
   int _secondsLeft = 30;
 
   // Drives the loader. Only ever set to true from _verify(), which is only
-  // ever called once all 6 digits are entered (onCompleted below) — so the
+  // ever called once all 6 digits are entered — so the
   // loader can never appear while the boxes are still being filled.
   bool _isVerifying = false;
 
@@ -46,7 +47,152 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
   @override
   void initState() {
     super.initState();
+    _otpFocusNode = FocusNode(onKeyEvent: _handleOtpKeyEvent);
+    _otpFocusNode.addListener(_onOtpFocusChanged);
     _startTimer();
+  }
+
+  void _onOtpFocusChanged() {
+    if (mounted) setState(() {});
+  }
+
+  KeyEventResult _handleOtpKeyEvent(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent ||
+        event.logicalKey != LogicalKeyboardKey.backspace ||
+        _isVerifying) {
+      return KeyEventResult.ignored;
+    }
+
+    final value = _otpController.value;
+    final text = value.text;
+    final selection = value.selection;
+    final start = selection.isValid ? selection.start : text.length;
+    final end = selection.isValid ? selection.end : text.length;
+    if (start == 0 && end == 0) return KeyEventResult.handled;
+
+    final deleteStart = start == end ? start - 1 : start;
+    final updatedText = text.replaceRange(deleteStart, end, '');
+    _otpController.value = TextEditingValue(
+      text: updatedText,
+      selection: TextSelection.collapsed(offset: deleteStart),
+    );
+    _onOtpChanged(updatedText);
+    return KeyEventResult.handled;
+  }
+
+  void _onOtpChanged(String value) {
+    if (!mounted) return;
+    _completionTimer?.cancel();
+    if (_errorText != null) _errorText = null;
+    setState(() {});
+
+    if (value.length == 6) {
+      _completionTimer = Timer(const Duration(milliseconds: 300), () {
+        if (mounted && !_isVerifying && _otpController.text == value) {
+          unawaited(_verify(value));
+        }
+      });
+    }
+  }
+
+  Widget _buildOtpInput(
+    BuildContext context, {
+    required double fieldWidth,
+    required double fieldHeight,
+    required bool hasError,
+  }) {
+    final value = _otpController.text;
+
+    return SizedBox(
+      height: fieldHeight,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Positioned.fill(
+            child: Opacity(
+              opacity: 0,
+              child: TextField(
+                key: const ValueKey('otp-text-input'),
+                controller: _otpController,
+                focusNode: _otpFocusNode,
+                enabled: !_isVerifying,
+                autofocus: true,
+                keyboardType: TextInputType.number,
+                autofillHints: const [AutofillHints.oneTimeCode],
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                  LengthLimitingTextInputFormatter(6),
+                ],
+                showCursor: false,
+                cursorColor: Colors.transparent,
+                style: const TextStyle(
+                  color: Colors.transparent,
+                  fontSize: 1,
+                  height: 0.01,
+                ),
+                decoration: const InputDecoration(
+                  contentPadding: EdgeInsets.zero,
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  disabledBorder: InputBorder.none,
+                ),
+                onChanged: _onOtpChanged,
+              ),
+            ),
+          ),
+          Positioned.fill(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: _isVerifying ? null : _otpFocusNode.requestFocus,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: List.generate(6, (index) {
+                  final digit = index < value.length ? value[index] : '';
+                  final isActive = index < value.length ||
+                      (index == value.length &&
+                          _otpFocusNode.hasFocus &&
+                          !_isVerifying);
+                  final borderColor = hasError
+                      ? AppColors.primaryRedDark
+                      : isActive
+                          ? AppColors.primaryRedDark
+                          : AppColors.border;
+
+                  return AnimatedContainer(
+                    key: ValueKey('otp-box-$index'),
+                    duration: const Duration(milliseconds: 150),
+                    width: fieldWidth,
+                    height: fieldHeight,
+                    decoration: BoxDecoration(
+                      color:
+                          isActive ? AppColors.surfaceLight : AppColors.surface,
+                      borderRadius: BorderRadius.circular(context.w(14)),
+                      border: Border.all(
+                        color: borderColor,
+                        width: 1.4,
+                      ),
+                    ),
+                    child: Center(
+                      child: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 150),
+                        transitionBuilder: (child, animation) =>
+                            ScaleTransition(scale: animation, child: child),
+                        child: Text(
+                          digit,
+                          key: ValueKey(digit),
+                          style: AppTextStyles.h3(context),
+                        ),
+                      ),
+                    ),
+                  );
+                }),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   void _startTimer() {
@@ -72,7 +218,9 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
 
   // Fires automatically the instant the 6th digit is entered.
   Future<void> _verify(String smsCode) async {
-    if (_isVerifying || smsCode.length < 6) return;
+    if (_isVerifying || smsCode.length < 6 || _otpController.text != smsCode) {
+      return;
+    }
     FocusScope.of(context).unfocus();
     setState(() {
       _isVerifying = true;
@@ -217,7 +365,10 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
   @override
   void dispose() {
     _timer?.cancel();
+    _completionTimer?.cancel();
+    _otpFocusNode.removeListener(_onOtpFocusChanged);
     _otpController.dispose();
+    _otpFocusNode.dispose();
     super.dispose();
   }
 
@@ -307,45 +458,11 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                 SizedBox(height: context.h(36)),
 
                 // ─── OTP boxes ───
-                PinCodeTextField(
-                  appContext: context,
-                  length: 6,
-                  controller: _otpController,
-                  keyboardType: TextInputType.number,
-                  animationType: AnimationType.scale,
-                  animationDuration: const Duration(milliseconds: 150),
-                  autoFocus: true,
-                  autoDisposeControllers: false,
-                  autoDismissKeyboard: false,
-                  enablePinAutofill: true,
-                  enabled: !_isVerifying,
-                  cursorColor: AppColors.primaryRedDark,
-                  textStyle: AppTextStyles.h3(context),
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  pinTheme: PinTheme(
-                    shape: PinCodeFieldShape.box,
-                    borderRadius: BorderRadius.circular(context.w(14)),
-                    fieldHeight: fieldHeight,
-                    fieldWidth: fieldWidth,
-                    fieldOuterPadding: EdgeInsets.zero,
-                    borderWidth: 1.4,
-                    activeColor: AppColors.primaryRedDark,
-                    selectedColor: AppColors.primaryRedDark,
-                    inactiveColor:
-                        hasError ? AppColors.primaryRedDark : AppColors.border,
-                    activeFillColor: AppColors.surfaceLight,
-                    selectedFillColor: AppColors.surfaceLight,
-                    inactiveFillColor: AppColors.surface,
-                  ),
-                  enableActiveFill: true,
-                  onCompleted: (code) {
-                    if (_otpController.text == code) {
-                      _verify(code);
-                    }
-                  },
-                  onChanged: (_) {
-                    if (_errorText != null) setState(() => _errorText = null);
-                  },
+                _buildOtpInput(
+                  context,
+                  fieldWidth: fieldWidth,
+                  fieldHeight: fieldHeight,
+                  hasError: hasError,
                 ),
 
                 // ─── Inline error ───
