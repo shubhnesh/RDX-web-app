@@ -65,5 +65,18 @@ void main() {
       const BoxDecoration(color: AppColors.border, shape: BoxShape.circle),
     );
     expect(find.byIcon(Icons.notifications_rounded), findsOneWidget);
+
+    final containerRect = tester.getRect(
+      find.byKey(const ValueKey('notifications-icon-circle')),
+    );
+    final iconRect = tester.getRect(find.byIcon(Icons.notifications_rounded));
+    final dotRect = tester.getRect(
+      find.byKey(const ValueKey('new-notification-dot')),
+    );
+
+    expect(containerRect.width, greaterThan(iconRect.width));
+    expect(iconRect.center.dx, closeTo(containerRect.center.dx, 0.001));
+    expect(iconRect.center.dy, closeTo(containerRect.center.dy, 0.001));
+    expect(dotRect.overlaps(iconRect), isTrue);
   });
 }

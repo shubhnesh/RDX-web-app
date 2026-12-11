@@ -237,7 +237,7 @@ class MainBottomNav extends StatelessWidget {
                                         ),
                                 ),
                               ),
-                              SizedBox(height: context.h(4)),
+                              SizedBox(height: context.h(2)),
                               Text(
                                 item['label'] as String,
                                 style: isSelected

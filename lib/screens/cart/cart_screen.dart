@@ -757,10 +757,10 @@ class _CartProductCard extends StatelessWidget {
           onTap: onRemove,
           customBorder: const CircleBorder(),
           child: Padding(
-            padding: EdgeInsets.all(context.w(8)),
+            padding: EdgeInsets.all(context.w(10)),
             child: Icon(
               Icons.close,
-              size: context.w(20),
+              size: context.w(24),
               color: AppColors.textMuted,
             ),
           ),

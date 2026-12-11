@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../core/router/app_router.dart';
@@ -180,71 +179,31 @@ class _ReferralScreenState extends ConsumerState<ReferralScreen> {
       return _buildFirstLoginContent(context, state, overview);
     }
 
-    return RefreshIndicator(
-      onRefresh: () => ref
-          .read(referralControllerProvider.notifier)
-          .load(forceRefresh: true),
-      child: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: context.defaultScreenPadding(top: context.h(12)),
-        children: [
-          _introCard(context, overview),
-          SizedBox(height: context.h(16)),
-          _codeCard(context, overview),
-          if (_inlineFeedbackMessage != null) ...[
-            SizedBox(height: context.h(8)),
-            _inlineFeedback(context),
-          ],
-          if (overview.appliedReferral == null) ...[
-            SizedBox(height: context.h(16)),
-            if (overview.canApply && overview.enabled)
-              _applyCard(context, state)
-            else
-              _eligibilityCard(context, overview),
-          ],
-          SizedBox(height: context.h(16)),
-          _howItWorksCard(context),
-          if (overview.appliedReferral != null) ...[
-            SizedBox(height: context.h(16)),
-            _appliedCard(context, overview.appliedReferral!),
-          ],
-          SizedBox(height: context.h(24)),
-          Text('YOUR INVITES', style: AppTextStyles.bodySmall(context)),
-          SizedBox(height: context.h(10)),
-          if (overview.history.isEmpty)
-            _emptyHistory(context)
-          else
-            ...overview.history.map((entry) => _historyTile(context, entry)),
-          if (overview.nextCursor != null) ...[
-            SizedBox(height: context.h(12)),
-            if (state.isLoadingMore)
-              Padding(
-                padding: EdgeInsets.only(bottom: context.h(8)),
-                child: Shimmer(
-                  child: ShimmerBox(
-                    height: context.h(72),
-                    radius: context.w(12),
-                  ),
-                ),
-              )
-            else
-              OutlinedButton(
-                onPressed: () =>
-                    ref.read(referralControllerProvider.notifier).loadMore(),
-                child: const Text('Load more'),
-              ),
-          ],
-          if (state.error != null && overview.history.isNotEmpty) ...[
-            SizedBox(height: context.h(8)),
-            Text(
-              'Could not load more referral activity. Pull down to retry.',
-              style: AppTextStyles.bodySmall(context)
-                  .copyWith(color: AppColors.warning),
-            ),
-          ],
-          SizedBox(height: context.h(24)),
+    return ListView(
+      padding: context.defaultScreenPadding(top: context.h(12)),
+      children: [
+        _introCard(context, overview),
+        SizedBox(height: context.h(16)),
+        _codeCard(context, overview),
+        if (_inlineFeedbackMessage != null) ...[
+          SizedBox(height: context.h(8)),
+          _inlineFeedback(context),
         ],
-      ),
+        if (overview.appliedReferral == null) ...[
+          SizedBox(height: context.h(16)),
+          if (overview.canApply && overview.enabled)
+            _applyCard(context, state)
+          else
+            _eligibilityCard(context, overview),
+        ],
+        SizedBox(height: context.h(16)),
+        _howItWorksCard(context),
+        if (overview.appliedReferral != null) ...[
+          SizedBox(height: context.h(16)),
+          _appliedCard(context, overview.appliedReferral!),
+        ],
+        SizedBox(height: context.h(24)),
+      ],
     );
   }
 
@@ -540,6 +499,7 @@ class _ReferralScreenState extends ConsumerState<ReferralScreen> {
                     foregroundColor: AppColors.textPrimary,
                     side: const BorderSide(color: AppColors.border),
                     padding: EdgeInsets.symmetric(vertical: context.h(12)),
+                    minimumSize: Size.fromHeight(context.h(48)),
                   ),
                 ),
               ),
@@ -553,6 +513,7 @@ class _ReferralScreenState extends ConsumerState<ReferralScreen> {
                     backgroundColor: AppColors.primaryRedDark,
                     foregroundColor: AppColors.textPrimary,
                     padding: EdgeInsets.symmetric(vertical: context.h(12)),
+                    minimumSize: Size.fromHeight(context.h(48)),
                   ),
                 ),
               ),
@@ -828,95 +789,6 @@ class _ReferralScreenState extends ConsumerState<ReferralScreen> {
                 ),
               ],
             ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _historyTile(BuildContext context, ReferralHistoryEntry entry) {
-    final rewarded = entry.rewardStatus == 'rewarded';
-    return Container(
-      margin: EdgeInsets.only(bottom: context.h(8)),
-      padding: EdgeInsets.all(context.w(14)),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(context.w(12)),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Row(
-        children: [
-          Icon(
-            rewarded ? Icons.check_circle_outline : Icons.hourglass_bottom,
-            color: rewarded ? AppColors.success : AppColors.textSecondary,
-          ),
-          SizedBox(width: context.w(12)),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(entry.label, style: AppTextStyles.bodyLarge(context)),
-                SizedBox(height: context.h(4)),
-                Text(
-                  _statusLabel(entry.status, entry.rewardStatus),
-                  style: AppTextStyles.bodySmall(context),
-                ),
-                if (entry.createdAt != null)
-                  Text(
-                    DateFormat.yMMMd().format(entry.createdAt!.toLocal()),
-                    style: AppTextStyles.bodySmall(context)
-                        .copyWith(color: AppColors.textMuted),
-                  ),
-              ],
-            ),
-          ),
-          if (entry.rewardPoints > 0)
-            Text(
-              rewarded ? '+${entry.rewardPoints}' : '${entry.rewardPoints}',
-              style: AppTextStyles.bodyLargeSemi(context).copyWith(
-                color: rewarded ? AppColors.success : AppColors.textSecondary,
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
-  String _statusLabel(String status, String rewardStatus) {
-    if (rewardStatus == 'rewarded' || status == 'rewarded') return 'Rewarded';
-    if (status == 'cancelled' || status == 'reversed') return 'Not eligible';
-    return 'Pending first eligible order';
-  }
-
-  Widget _emptyHistory(BuildContext context) {
-    return _card(
-      context,
-      child: Column(
-        children: [
-          Container(
-            width: context.w(52),
-            height: context.w(52),
-            decoration: BoxDecoration(
-              color: AppColors.primaryRedDark.withValues(alpha: 0.12),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(
-              Icons.group_add_outlined,
-              color: AppColors.primaryRedDark,
-              size: context.w(26),
-            ),
-          ),
-          SizedBox(height: context.h(12)),
-          Text(
-            'Your table is waiting for friends',
-            style: AppTextStyles.bodyLargeSemi(context),
-            textAlign: TextAlign.center,
-          ),
-          SizedBox(height: context.h(4)),
-          Text(
-            'Share your invite and your referral activity will show up here.',
-            style: AppTextStyles.body(context),
-            textAlign: TextAlign.center,
           ),
         ],
       ),

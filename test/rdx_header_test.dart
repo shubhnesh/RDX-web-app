@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rdx_app/core/theme/app_colors.dart';
 import 'package:rdx_app/models/address_model.dart';
@@ -14,29 +15,31 @@ void main() {
     var notificationsTapped = false;
 
     await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: RdxHeader(
-            address: const AddressModel(
-              id: 'home',
-              label: 'Home',
-              tag: 'Home',
-              addressLine: '123 Main Street',
-              imageUrl: '',
-            ),
-            rewardWallet: const AsyncData(
-              RewardWallet(
-                enabled: true,
-                balance: 42,
-                totalEarned: 42,
-                totalRedeemed: 0,
-                maxRedeemableForOrder: 42,
-                pointsToRupee: 1,
+      ProviderScope(
+        child: MaterialApp(
+          home: Scaffold(
+            body: RdxHeader(
+              address: const AddressModel(
+                id: 'home',
+                label: 'Home',
+                tag: 'Home',
+                addressLine: '123 Main Street',
+                imageUrl: '',
               ),
+              rewardWallet: const AsyncData(
+                RewardWallet(
+                  enabled: true,
+                  balance: 42,
+                  totalEarned: 42,
+                  totalRedeemed: 0,
+                  maxRedeemableForOrder: 42,
+                  pointsToRupee: 1,
+                ),
+              ),
+              onAddressTap: () => addressTapped = true,
+              onRewardsTap: () => rewardsTapped = true,
+              onNotificationsTap: () => notificationsTapped = true,
             ),
-            onAddressTap: () => addressTapped = true,
-            onRewardsTap: () => rewardsTapped = true,
-            onNotificationsTap: () => notificationsTapped = true,
           ),
         ),
       ),
@@ -48,17 +51,34 @@ void main() {
 
     final pointsButton = find.byKey(const ValueKey('reward-points-pill'));
     final pointsButtonRect = tester.getRect(pointsButton);
+    final headerRect = tester.getRect(find.byType(RdxHeader));
+    final addressIconRect =
+        tester.getRect(find.byIcon(Icons.location_on_rounded));
+    final notificationRect =
+        tester.getRect(find.byKey(const ValueKey('notifications-icon-circle')));
+    final pointsButtonRight = pointsButtonRect.right;
+    final notificationButtonLeft = notificationRect.left;
     final pointsPill = tester.widget<Container>(pointsButton);
     final pointsIconRect = tester.getRect(find.byIcon(Icons.stars_rounded));
     final pointsTextRect = tester.getRect(find.text('42'));
-    expect(pointsButtonRect.width, greaterThan(60));
+    expect(pointsButtonRect.width, greaterThan(55));
     expect(pointsButtonRect.height, lessThan(30));
+    expect(addressIconRect.left, closeTo(headerRect.left, 2));
+    expect(notificationRect.right, closeTo(headerRect.right, 0.001));
+    expect(pointsButtonRect.center.dx, greaterThan(headerRect.center.dx));
+    expect(notificationButtonLeft - pointsButtonRight,
+        closeTo(20 * 0.65, 0.001));
     expect(
       (pointsPill.decoration as BoxDecoration).color,
       AppColors.border,
     );
-    expect(pointsIconRect.center.dx, lessThan(pointsButtonRect.center.dx));
-    expect(pointsIconRect.center.dx, lessThan(pointsTextRect.center.dx));
+    expect(pointsPill.padding, EdgeInsets.zero);
+    expect(pointsIconRect.left, greaterThan(pointsButtonRect.left));
+    expect(pointsTextRect.left, greaterThan(pointsIconRect.right));
+    expect(
+      pointsTextRect.center.dx,
+      closeTo(pointsButtonRect.center.dx, 2),
+    );
     expect(find.byTooltip('Open account'), findsNothing);
     expect(find.byTooltip('Notifications'), findsOneWidget);
 

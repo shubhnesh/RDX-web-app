@@ -156,8 +156,10 @@ class RewardsScreen extends ConsumerWidget {
             data: (value) => _walletCard(context, value),
           ),
           SizedBox(height: context.h(28)),
-          Text('Activity', style: AppTextStyles.h3(context)),
-          SizedBox(height: context.h(4)),
+          Padding(
+            padding: EdgeInsets.only(bottom: context.h(8)),
+            child: Text('Activity', style: AppTextStyles.h3(context)),
+          ),
           Expanded(
             child: transactions.when(
               loading: () => ListView(
@@ -235,93 +237,88 @@ class RewardsScreen extends ConsumerWidget {
               ),
               Padding(
                 padding: EdgeInsets.all(context.w(20)),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    Text(
-                      'Available points',
-                      style: AppTextStyles.bodySmall(context)
-                          .copyWith(color: muted),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Available points',
+                            style: AppTextStyles.bodySmall(context)
+                                .copyWith(color: muted),
+                          ),
+                          SizedBox(height: context.h(6)),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.baseline,
+                            textBaseline: TextBaseline.alphabetic,
+                            children: [
+                              Text(
+                                _n(wallet.balance),
+                                style: AppTextStyles.h1(context)
+                                    .copyWith(color: Colors.white),
+                              ),
+                              SizedBox(width: context.w(8)),
+                              Text(
+                                'points',
+                                style: AppTextStyles.body(context)
+                                    .copyWith(color: muted),
+                              ),
+                            ],
+                          ),
+                          SizedBox(height: context.h(12)),
+                          Container(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: context.w(12),
+                              vertical: context.h(6),
+                            ),
+                            decoration: BoxDecoration(
+                              color: line,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              'Worth ₹${wallet.redemptionValue.toStringAsFixed(2)}',
+                              style: AppTextStyles.bodySmall(context).copyWith(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                    SizedBox(height: context.h(6)),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.baseline,
-                      textBaseline: TextBaseline.alphabetic,
-                      children: [
-                        Text(
-                          _n(wallet.balance),
-                          style: AppTextStyles.h1(context)
-                              .copyWith(color: Colors.white),
-                        ),
-                        SizedBox(width: context.w(8)),
-                        Text(
-                          'points',
-                          style: AppTextStyles.body(context)
-                              .copyWith(color: muted),
-                        ),
-                      ],
-                    ),
-                    SizedBox(height: context.h(12)),
+                    SizedBox(width: context.w(16)),
                     Container(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: context.w(12),
-                        vertical: context.h(6),
-                      ),
-                      decoration: BoxDecoration(
-                        color: line,
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Text(
-                        'Worth ₹${wallet.redemptionValue.toStringAsFixed(2)}',
-                        style: AppTextStyles.bodySmall(context).copyWith(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w600,
-                        ),
+                      width: 1,
+                      height: context.h(72),
+                      color: line,
+                    ),
+                    SizedBox(width: context.w(16)),
+                    Expanded(
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: _walletStat(
+                              context,
+                              'Earned',
+                              wallet.totalEarned,
+                              muted,
+                            ),
+                          ),
+                          SizedBox(width: context.w(8)),
+                          Expanded(
+                            child: _walletStat(
+                              context,
+                              'Redeemed',
+                              wallet.totalRedeemed,
+                              muted,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
-                ),
-              ),
-            ],
-          ),
-        ),
-        SizedBox(height: context.h(12)),
-        Container(
-          width: double.infinity,
-          padding: EdgeInsets.symmetric(
-            horizontal: context.w(20),
-            vertical: context.h(16),
-          ),
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(context.w(16)),
-            border: Border.all(color: AppColors.border),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Center(
-                  child: _walletStat(
-                    context,
-                    'Earned',
-                    wallet.totalEarned,
-                    AppColors.textSecondary,
-                  ),
-                ),
-              ),
-              Container(
-                width: 1,
-                height: context.h(40),
-                color: AppColors.borderStrong,
-              ),
-              Expanded(
-                child: Center(
-                  child: _walletStat(
-                    context,
-                    'Redeemed',
-                    wallet.totalRedeemed,
-                    AppColors.textSecondary,
-                  ),
                 ),
               ),
             ],

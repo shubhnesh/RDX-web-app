@@ -43,7 +43,8 @@ class RdxHeader extends ConsumerWidget {
     final selectedAddress = address;
     final addressLabel = selectedAddress?.label.trim();
 
-    return Expanded(
+    return Flexible(
+      fit: FlexFit.loose,
       child: InkWell(
         onTap: onAddressTap,
         borderRadius: BorderRadius.circular(context.w(10)),
@@ -122,44 +123,51 @@ class RdxHeader extends ConsumerWidget {
           onTap: onRewardsTap,
           borderRadius: BorderRadius.circular(context.w(15)),
           child: SizedBox(
-            width: context.w(100),
-            height: context.h(32),
+            width: context.w(85),
+            height: context.h(25),
             child: Container(
               key: const ValueKey('reward-points-pill'),
-              padding: EdgeInsets.symmetric(
-                horizontal: context.w(2),
-              ),
+              padding: EdgeInsets.zero,
               decoration: BoxDecoration(
                 color: AppColors.border,
                 borderRadius: BorderRadius.circular(context.w(20)),
-                border: Border.all(color: AppColors.border),
               ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
+              child: Stack(
                 children: [
-                  Icon(
-                    Icons.stars_rounded,
-                    color: AppColors.primaryRedDark,
-                    size: context.w(20),
-                  ),
-                  SizedBox(width: context.w(4)),
-                  rewardWallet.when(
-                    data: (wallet) => Text(
-                      wallet.balance.toString(),
-                      style: AppTextStyles.bodySmallSemi(context).copyWith(
-                        color: AppColors.textPrimary,
-                        height: 1.1,
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Padding(
+                      padding: EdgeInsets.only(left: context.w(8)),
+                      child: Icon(
+                        Icons.stars_rounded,
+                        color: AppColors.primaryRedDark,
+                        size: context.w(20),
                       ),
                     ),
-                    loading: () => SizedBox(
-                      width: context.w(12),
-                      height: context.w(12),
-                      child: const CircularProgressIndicator(strokeWidth: 2),
-                    ),
-                    error: (_, __) => Icon(
-                      Icons.refresh_rounded,
-                      color: AppColors.textPrimary,
-                      size: context.w(14),
+                  ),
+                  Align(
+                    alignment: Alignment.center,
+                    child: Padding(
+                      padding: EdgeInsets.only(left: context.w(15)),
+                      child: rewardWallet.when(
+                        data: (wallet) => Text(
+                          wallet.balance.toString(),
+                          style: AppTextStyles.bodySmallSemi(context).copyWith(
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                        loading: () => SizedBox(
+                          width: context.w(12),
+                          height: context.w(12),
+                          child:
+                              const CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                        error: (_, __) => Icon(
+                          Icons.refresh_rounded,
+                          color: AppColors.textPrimary,
+                          size: context.w(14),
+                        ),
+                      ),
                     ),
                   ),
                 ],
@@ -176,52 +184,54 @@ class RdxHeader extends ConsumerWidget {
     required bool hasNewNotifications,
     required VoidCallback onTap,
   }) {
-    return IconButton(
-      onPressed: onTap,
-      tooltip: 'Notifications',
-      padding: EdgeInsets.zero,
-      constraints: BoxConstraints.tightFor(
-        width: context.w(36),
-        height: context.h(36),
-      ),
-      icon: SizedBox(
-        width: context.w(32),
-        height: context.h(32),
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Container(
+    return Tooltip(
+      message: 'Notifications',
+      child: Semantics(
+        button: true,
+        label: 'Notifications',
+        child: Material(
+          color: Colors.transparent,
+          shape: const CircleBorder(),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            customBorder: const CircleBorder(),
+            child: Container(
               key: const ValueKey('notifications-icon-circle'),
+              width: context.w(44),
+              height: context.h(44),
               decoration: const BoxDecoration(
                 color: AppColors.border,
                 shape: BoxShape.circle,
               ),
-              child: Padding(
-                padding: EdgeInsets.all(context.w(5)),
-                child: Center(
-                  child: Icon(
-                    Icons.notifications_rounded,
-                    color: AppColors.textPrimary,
-                    size: context.w(20),
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Center(
+                    child: Icon(
+                      Icons.notifications_rounded,
+                      color: AppColors.textPrimary,
+                      size: context.w(24),
+                    ),
                   ),
-                ),
+                  if (hasNewNotifications)
+                    Positioned(
+                      top: context.h(8),
+                      right: context.w(8),
+                      child: Container(
+                        key: const ValueKey('new-notification-dot'),
+                        width: context.w(7),
+                        height: context.w(7),
+                        decoration: const BoxDecoration(
+                          color: AppColors.primaryRedDark,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
-            if (hasNewNotifications)
-              Positioned(
-                top: context.h(2),
-                right: context.w(2),
-                child: Container(
-                  key: const ValueKey('new-notification-dot'),
-                  width: context.w(7),
-                  height: context.w(7),
-                  decoration: const BoxDecoration(
-                    color: AppColors.primaryRedDark,
-                    shape: BoxShape.circle,
-                  ),
-                ),
-              ),
-          ],
+          ),
         ),
       ),
     );
@@ -240,46 +250,47 @@ class RdxHeader extends ConsumerWidget {
         (lastSeenAt == null || latestNotificationAt > lastSeenAt);
 
     return Container(
-      padding: EdgeInsets.symmetric(
-        horizontal: context.w(6),
-        vertical: context.h(4),
-      ),
       decoration: BoxDecoration(
         color: transparent ? Colors.transparent : AppColors.backgroundDark,
         borderRadius: BorderRadius.circular(context.w(12)),
       ),
       child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           _addressButton(context),
-          SizedBox(width: context.w(8)),
-          _rewardPointsButton(context),
-          SizedBox(width: context.w(4)),
-          _notificationsButton(
-            context,
-            hasNewNotifications: hasNewNotifications,
-            onTap: () {
-              if (userId != null && latestNotificationAt != null) {
-                ref
-                    .read(notificationLastSeenAtProvider(userId).notifier)
-                    .state = latestNotificationAt;
-                unawaited(
-                  CacheService.instance
-                      .put(
-                    CacheKeys.notificationLastSeen(userId),
-                    latestNotificationAt,
-                  )
-                      .catchError((Object error, StackTrace stackTrace) {
-                    ErrorHandler.handle(
-                      error,
-                      stackTrace: stackTrace,
-                      context: 'Notification inbox',
-                      operation: 'save last-seen notification',
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _rewardPointsButton(context),
+              SizedBox(width: context.w(50)),
+              _notificationsButton(
+                context,
+                hasNewNotifications: hasNewNotifications,
+                onTap: () {
+                  if (userId != null && latestNotificationAt != null) {
+                    ref
+                        .read(notificationLastSeenAtProvider(userId).notifier)
+                        .state = latestNotificationAt;
+                    unawaited(
+                      CacheService.instance
+                          .put(
+                        CacheKeys.notificationLastSeen(userId),
+                        latestNotificationAt,
+                      )
+                          .catchError((Object error, StackTrace stackTrace) {
+                        ErrorHandler.handle(
+                          error,
+                          stackTrace: stackTrace,
+                          context: 'Notification inbox',
+                          operation: 'save last-seen notification',
+                        );
+                      }),
                     );
-                  }),
-                );
-              }
-              onNotificationsTap();
-            },
+                  }
+                  onNotificationsTap();
+                },
+              ),
+            ],
           ),
         ],
       ),
