@@ -144,13 +144,13 @@ class _LegalDocumentTile extends StatelessWidget {
               Container(
                 width: context.w(44),
                 height: context.w(44),
-                decoration: BoxDecoration(
-                  color: AppColors.primaryRedDark.withValues(alpha: 0.12),
+                decoration: const BoxDecoration(
+                  color: AppColors.surfaceLight,
                   shape: BoxShape.circle,
                 ),
                 child: Icon(
                   document.icon,
-                  color: AppColors.primaryRedDark,
+                  color: AppColors.textPrimary,
                   size: context.w(22),
                 ),
               ),

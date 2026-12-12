@@ -3,14 +3,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:go_router/go_router.dart';
-import 'package:rdx_app/core/router/app_router.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/text_styles.dart';
 import '../../core/utils/responsive.dart';
 import '../../models/order_model.dart';
 import '../../providers/order_provider.dart';
 import '../../widgets/app_back_button.dart';
+import '../../widgets/contact_support_button.dart';
 import '../../widgets/pay_pending_order_button.dart';
 
 class TrackOrderScreen extends ConsumerStatefulWidget {
@@ -270,24 +269,7 @@ class _TrackOrderScreenState extends ConsumerState<TrackOrderScreen>
                   SizedBox(height: context.h(12)),
                 ],
 
-                SizedBox(
-                  height: context.h(44),
-                  child: OutlinedButton(
-                    onPressed: () => context.push(AppRoutes.contactSupport),
-                    style: OutlinedButton.styleFrom(
-                      side: const BorderSide(color: AppColors.border),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(context.h(24)),
-                      ),
-                    ),
-                    child: Text(
-                      'Contact Support',
-                      style: AppTextStyles.body(context).copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ),
+                const ContactSupportButton(),
               ],
             ),
     );

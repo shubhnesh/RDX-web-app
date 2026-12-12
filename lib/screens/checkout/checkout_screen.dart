@@ -1135,7 +1135,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         Icon(
           Icons.location_on_rounded,
           color: AppColors.primaryRedDark,
-          size: context.h(30),
+          size: context.h(24),
         ),
       ],
     );

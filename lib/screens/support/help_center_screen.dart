@@ -5,7 +5,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/text_styles.dart';
 import '../../core/utils/responsive.dart';
 import '../../widgets/app_back_button.dart';
-import '../../widgets/custom_button.dart';
+import '../../widgets/contact_support_button.dart';
 
 class HelpCenterScreen extends StatefulWidget {
   const HelpCenterScreen({super.key});
@@ -56,21 +56,25 @@ class _HelpCenterScreenState extends State<HelpCenterScreen> {
       label: 'Orders',
       subtitle: 'Status & history',
       assetPath: 'assets/images/support/support-orders.png',
+      topicId: 'orders',
     ),
     _HelpTopic(
       label: 'Payments',
       subtitle: 'Charges & refunds',
       assetPath: 'assets/images/support/support-payments.png',
+      topicId: 'payments',
     ),
     _HelpTopic(
       label: 'Rewards',
       subtitle: 'Points & redeem',
       assetPath: 'assets/images/support/support-rewards.png',
+      topicId: 'rewards',
     ),
     _HelpTopic(
       label: 'Cancellations',
       subtitle: 'Cancel & refunds',
       assetPath: 'assets/images/support/support-cancellations.png',
+      topicId: 'cancellations',
     ),
   ];
 
@@ -205,10 +209,7 @@ class _HelpCenterScreenState extends State<HelpCenterScreen> {
             overflow: TextOverflow.ellipsis,
           ),
           SizedBox(height: context.h(16)),
-          CustomButton(
-            label: 'Contact Support',
-            onPressed: () => context.push(AppRoutes.contactSupport),
-          ),
+          const ContactSupportButton(),
         ],
       ),
     );
@@ -231,11 +232,13 @@ class _HelpTopic {
   final String label;
   final String subtitle;
   final String assetPath;
+  final String topicId;
 
   const _HelpTopic({
     required this.label,
     required this.subtitle,
     required this.assetPath,
+    required this.topicId,
   });
 }
 
@@ -246,72 +249,82 @@ class _TopicCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(context.w(14)),
-        border: Border.all(color: AppColors.border),
-      ),
+    return Material(
+      color: AppColors.surface,
+      borderRadius: BorderRadius.circular(context.w(14)),
       clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(
-            height: context.h(72),
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                Image.asset(
-                  topic.assetPath,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => Container(
-                    color: AppColors.surfaceLight,
-                  ),
-                ),
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        Colors.transparent,
-                        Colors.black.withValues(alpha: 0.45),
-                      ],
+      child: InkWell(
+        onTap: () => context.push(
+          AppRoutes.supportTopicDetail,
+          extra: topic.topicId,
+        ),
+        borderRadius: BorderRadius.circular(context.w(14)),
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(context.w(14)),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(
+                height: context.h(72),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Image.asset(
+                      topic.assetPath,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => Container(
+                        color: AppColors.surfaceLight,
+                      ),
                     ),
-                  ),
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Colors.transparent,
+                            Colors.black.withValues(alpha: 0.45),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  context.w(12),
+                  context.h(10),
+                  context.w(12),
+                  context.h(12),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      topic.label,
+                      style: AppTextStyles.bodySemi(context)
+                          .copyWith(color: AppColors.textPrimary),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    SizedBox(height: context.h(2)),
+                    Text(
+                      topic.subtitle,
+                      style: AppTextStyles.bodySmall(context)
+                          .copyWith(color: AppColors.textMuted),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-          Padding(
-            padding: EdgeInsets.fromLTRB(
-              context.w(12),
-              context.h(10),
-              context.w(12),
-              context.h(12),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  topic.label,
-                  style: AppTextStyles.bodySemi(context)
-                      .copyWith(color: AppColors.textPrimary),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                SizedBox(height: context.h(2)),
-                Text(
-                  topic.subtitle,
-                  style: AppTextStyles.bodySmall(context)
-                      .copyWith(color: AppColors.textMuted),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

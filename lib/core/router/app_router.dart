@@ -36,6 +36,7 @@ import '../../screens/order/track_order_screen.dart';
 import '../../screens/order/cancel_order_screen.dart';
 import '../../screens/support/contact_support_screen.dart';
 import '../../screens/support/help_center_screen.dart';
+import '../../screens/support/support_topic_detail_screen.dart';
 
 /// Route path constants.
 ///
@@ -97,6 +98,7 @@ class AppRoutes {
   // Support
   static const contactSupport = '/contact-support';
   static const helpCenter = '/help-center';
+  static const supportTopicDetail = '/help-center/topic';
 
   static const floatingCartSupportedPaths = {
     home,
@@ -459,60 +461,84 @@ final GoRouter appRouter = GoRouter(
 
     GoRoute(
       path: AppRoutes.personalInfo,
-      builder: (context, state) {
-        return const PersonalInfoScreen();
-      },
+      pageBuilder: (context, state) => _slowSlideFadePage(
+        key: state.pageKey,
+        child: const PersonalInfoScreen(),
+      ),
     ),
     GoRoute(
       path: AppRoutes.themeSettings,
-      builder: (context, state) => const ThemeSettingsScreen(),
+      pageBuilder: (context, state) => _slowSlideFadePage(
+        key: state.pageKey,
+        child: const ThemeSettingsScreen(),
+      ),
     ),
     GoRoute(
       path: AppRoutes.languageSettings,
-      builder: (context, state) => const LanguageSettingsScreen(),
+      pageBuilder: (context, state) => _slowSlideFadePage(
+        key: state.pageKey,
+        child: const LanguageSettingsScreen(),
+      ),
     ),
     GoRoute(
       path: AppRoutes.permissions,
-      builder: (context, state) => const PermissionsSettingsScreen(),
+      pageBuilder: (context, state) => _slowSlideFadePage(
+        key: state.pageKey,
+        child: const PermissionsSettingsScreen(),
+      ),
     ),
     GoRoute(
       path: AppRoutes.rewards,
-      builder: (context, state) => const RewardsScreen(),
+      pageBuilder: (context, state) => _slowSlideFadePage(
+        key: state.pageKey,
+        child: const RewardsScreen(),
+      ),
     ),
     GoRoute(
       path: AppRoutes.referrals,
-      builder: (context, state) => const ReferralScreen(),
+      pageBuilder: (context, state) => _slowSlideFadePage(
+        key: state.pageKey,
+        child: const ReferralScreen(),
+      ),
     ),
 
     GoRoute(
       path: AppRoutes.savedAddresses,
-      builder: (context, state) {
-        return SavedAddressesScreen(
+      pageBuilder: (context, state) => _slowSlideFadePage(
+        key: state.pageKey,
+        child: SavedAddressesScreen(
           selectionMode: state.extra == true,
-        );
-      },
+        ),
+      ),
     ),
 
     GoRoute(
       path: AppRoutes.addressEditor,
-      builder: (context, state) {
-        return AddressEditorScreen(
+      pageBuilder: (context, state) => _slowSlideFadePage(
+        key: state.pageKey,
+        child: AddressEditorScreen(
           address: state.extra as AddressModel?,
-        );
-      },
+        ),
+      ),
     ),
 
     GoRoute(
       path: AppRoutes.legal,
       name: 'legal',
-      builder: (context, state) => const LegalScreen(),
+      pageBuilder: (context, state) => _slowSlideFadePage(
+        key: state.pageKey,
+        child: const LegalScreen(),
+      ),
     ),
     GoRoute(
       path: AppRoutes.legalDetail,
       name: 'legalDetail',
-      builder: (context, state) {
+      pageBuilder: (context, state) {
         final id = state.extra as String? ?? '';
-        return LegalDetailScreen(documentId: id);
+        return _slowSlideFadePage(
+          key: state.pageKey,
+          child: LegalDetailScreen(documentId: id),
+        );
       },
     ),
 
@@ -522,16 +548,27 @@ final GoRouter appRouter = GoRouter(
 
     GoRoute(
       path: AppRoutes.contactSupport,
-      builder: (context, state) {
-        return const ContactSupportScreen();
-      },
+      pageBuilder: (context, state) => _slowSlideFadePage(
+        key: state.pageKey,
+        child: const ContactSupportScreen(),
+      ),
     ),
 
     GoRoute(
       path: AppRoutes.helpCenter,
-      builder: (context, state) {
-        return const HelpCenterScreen();
-      },
+      pageBuilder: (context, state) => _slowSlideFadePage(
+        key: state.pageKey,
+        child: const HelpCenterScreen(),
+      ),
+    ),
+    GoRoute(
+      path: AppRoutes.supportTopicDetail,
+      pageBuilder: (context, state) => _slowSlideFadePage(
+        key: state.pageKey,
+        child: SupportTopicDetailScreen(
+          topicId: state.extra as String? ?? '',
+        ),
+      ),
     ),
   ],
 );
