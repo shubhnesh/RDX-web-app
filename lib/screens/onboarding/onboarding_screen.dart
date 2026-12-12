@@ -399,60 +399,40 @@ class _OnboardingScreenState extends State<OnboardingScreen>
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  // Fade dots out as the last page slides in.
-                  Builder(
-                    builder: (context) {
-                      // Prefer live scroll position for a continuous fade while
-                      // swiping; fall back to discrete page index.
-                      double page = _currentPage.toDouble();
-                      if (_controller.hasClients &&
-                          _controller.position.haveDimensions) {
-                        page = _controller.page ?? page;
-                      }
-                      // 1 while on pages 0..n-2, ramps to 0 across the
-                      // final swipe (from lastIndex-1 → lastIndex).
-                      final dotsOpacity =
-                          (1.0 - (page - (_lastIndex - 1)).clamp(0.0, 1.0));
-
-                      return AnimatedOpacity(
-                        opacity: dotsOpacity,
-                        duration: const Duration(milliseconds: 280),
-                        curve: Curves.easeOut,
-                        child: IgnorePointer(
-                          ignoring: dotsOpacity < 0.05,
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: List.generate(_pages.length, (i) {
-                                  final active = i == _currentPage;
-                                  return AnimatedContainer(
-                                    duration: const Duration(milliseconds: 350),
-                                    curve: Curves.easeInOutCubic,
-                                    margin: EdgeInsets.symmetric(
-                                      horizontal: context.w(4),
-                                    ),
-                                    width:
-                                        active ? context.w(22) : context.w(8),
-                                    height: context.h(6),
-                                    decoration: BoxDecoration(
-                                      color: active
-                                          ? AppColors.primaryRedDark
-                                          : AppColors.textPrimary
-                                              .withValues(alpha: 0.35),
-                                      borderRadius:
-                                          BorderRadius.circular(context.w(4)),
-                                    ),
-                                  );
-                                }),
-                              ),
-                              SizedBox(height: context.h(20)),
-                            ],
+                  FadeTransition(
+                    opacity: _buttonFade,
+                    child: IgnorePointer(
+                      ignoring: _isAnimating,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: List.generate(_pages.length, (i) {
+                              final active = i == _currentPage;
+                              return AnimatedContainer(
+                                duration: const Duration(milliseconds: 350),
+                                curve: Curves.easeInOutCubic,
+                                margin: EdgeInsets.symmetric(
+                                  horizontal: context.w(4),
+                                ),
+                                width: active ? context.w(22) : context.w(8),
+                                height: context.h(6),
+                                decoration: BoxDecoration(
+                                  color: active
+                                      ? AppColors.primaryRedDark
+                                      : AppColors.textPrimary
+                                          .withValues(alpha: 0.35),
+                                  borderRadius:
+                                      BorderRadius.circular(context.w(4)),
+                                ),
+                              );
+                            }),
                           ),
-                        ),
-                      );
-                    },
+                          SizedBox(height: context.h(20)),
+                        ],
+                      ),
+                    ),
                   ),
                   FadeTransition(
                     opacity: _buttonFade,
