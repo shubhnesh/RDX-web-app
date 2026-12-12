@@ -61,12 +61,19 @@ class PromotionTagline {
   static String forCoupon(CouponModel coupon) => _couponLines[_index(
       coupon.id.isNotEmpty ? coupon.id : coupon.code, _couponLines.length)];
 
-  static String forOffer(OfferModel offer) {
+  static String forOffer(
+    OfferModel offer, {
+    List<String> freeItemNames = const [],
+  }) {
     if (offer.isFreebie) {
-      final count = offer.freeItemIds.length;
-      return count > 0
-          ? 'Get $count free ${count == 1 ? 'item' : 'items'} with a qualifying order.'
-          : 'Free items available with a qualifying order.';
+      final names = freeItemNames
+          .map((name) => name.trim())
+          .where((name) => name.isNotEmpty)
+          .toList(growable: false);
+      if (names.isNotEmpty) {
+        return 'Get ${names.join(', ')} free with a qualifying order.';
+      }
+      return 'A free reward is available with a qualifying order.';
     }
     return _offerLines[_index(
         offer.id.isNotEmpty ? offer.id : offer.title, _offerLines.length)];

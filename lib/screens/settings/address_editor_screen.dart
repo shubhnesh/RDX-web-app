@@ -28,6 +28,10 @@ class _AddressEditorScreenState extends ConsumerState<AddressEditorScreen> {
   late final TextEditingController _tagController;
   late final TextEditingController _addressController;
   late String _labelType;
+  late String _initialLabelType;
+  late String _initialLabel;
+  late String _initialTag;
+  late String _initialAddress;
   bool _isSaving = false;
   bool _isDeleting = false;
 
@@ -38,12 +42,15 @@ class _AddressEditorScreenState extends ConsumerState<AddressEditorScreen> {
     super.initState();
     final address = widget.address;
     _labelType = address?.labelType ?? 'home';
+    _initialLabelType = _labelType;
+    _initialLabel = _labelType == 'other' ? address?.label ?? '' : '';
+    _initialTag = address?.tag ?? '';
+    _initialAddress = address?.addressLine ?? '';
     _labelController = TextEditingController(
-      text: _labelType == 'other' ? address?.label ?? '' : '',
+      text: _initialLabel,
     );
-    _tagController = TextEditingController(text: address?.tag ?? '');
-    _addressController =
-        TextEditingController(text: address?.addressLine ?? '');
+    _tagController = TextEditingController(text: _initialTag);
+    _addressController = TextEditingController(text: _initialAddress);
   }
 
   @override
@@ -57,6 +64,13 @@ class _AddressEditorScreenState extends ConsumerState<AddressEditorScreen> {
   bool get _hasRequiredFields =>
       _addressController.text.trim().isNotEmpty &&
       (_labelType != 'other' || _labelController.text.trim().isNotEmpty);
+
+  bool get _hasChanges =>
+      !_isEditing ||
+      _labelType != _initialLabelType ||
+      _labelController.text.trim() != _initialLabel.trim() ||
+      _tagController.text.trim() != _initialTag.trim() ||
+      _addressController.text.trim() != _initialAddress.trim();
 
   Future<void> _save() async {
     if (!_hasRequiredFields) {
@@ -129,7 +143,8 @@ class _AddressEditorScreenState extends ConsumerState<AddressEditorScreen> {
   @override
   Widget build(BuildContext context) {
     final gutter = context.screenGutter;
-    final canSave = _hasRequiredFields && !_isSaving && !_isDeleting;
+    final canSave =
+        _hasRequiredFields && _hasChanges && !_isSaving && !_isDeleting;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -202,6 +217,7 @@ class _AddressEditorScreenState extends ConsumerState<AddressEditorScreen> {
               label: 'Building or area (optional)',
               controller: _tagController,
               hint: 'Apartment, floor, landmark…',
+              onChanged: (_) => setState(() {}),
             ),
             SizedBox(height: context.h(20)),
             _field(
@@ -221,7 +237,8 @@ class _AddressEditorScreenState extends ConsumerState<AddressEditorScreen> {
                     label: _isSaving ? 'Saving...' : 'Save Address',
                     isLoading: _isSaving,
                     isEnabled: canSave,
-                    disabledTextColor: AppColors.textMuted,
+                    disabledBackgroundColor: AppColors.surfaceElevated,
+                    disabledTextColor: AppColors.textSecondary,
                     onPressed: _save,
                   ),
                   if (_isEditing) ...[

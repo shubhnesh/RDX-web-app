@@ -610,11 +610,11 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                           SizedBox(height: context.h(20)),
                           ConstrainedBox(
                             constraints: BoxConstraints(
-                              maxHeight: context.h(472),
+                              maxHeight: context.h(580),
                             ),
                             child: ListView.separated(
                               shrinkWrap: true,
-                              physics: cart.length > 4
+                              physics: cart.length > 5
                                   ? const ClampingScrollPhysics()
                                   : const NeverScrollableScrollPhysics(),
                               itemCount: cart.length,
@@ -856,12 +856,6 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                                       children: [
                                         Text(
                                           'Total points: ${wallet.balance}',
-                                          style: detailsStyle,
-                                        ),
-                                        SizedBox(height: context.h(3)),
-                                        Text(
-                                          'Usage limit: '
-                                          '${wallet.maxPointsPerOrder} points per order',
                                           style: detailsStyle,
                                         ),
                                         SizedBox(height: context.h(3)),
@@ -1129,6 +1123,24 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     ref.read(selectedAddressProvider.notifier).state = address;
   }
 
+  Widget _addressMapPlaceholder(BuildContext context) {
+    return Stack(
+      fit: StackFit.expand,
+      alignment: Alignment.center,
+      children: [
+        Image.asset(
+          'assets/images/map/address-map.png',
+          fit: BoxFit.cover,
+        ),
+        Icon(
+          Icons.location_on_rounded,
+          color: AppColors.primaryRedDark,
+          size: context.h(30),
+        ),
+      ],
+    );
+  }
+
   Widget _sectionCard(
     BuildContext context, {
     required Widget child,
@@ -1189,23 +1201,12 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                 width: context.h(64),
                 child: selectedAddress == null ||
                         selectedAddress.imageUrl.trim().isEmpty
-                    ? Container(
-                        color: AppColors.surfaceLight,
-                        child: const Icon(
-                          Icons.location_on_outlined,
-                          color: AppColors.textMuted,
-                        ),
-                      )
+                    ? _addressMapPlaceholder(context)
                     : CachedNetworkImage(
                         imageUrl: selectedAddress.imageUrl,
                         fit: BoxFit.cover,
-                        errorWidget: (_, __, ___) => Container(
-                          color: AppColors.surfaceLight,
-                          child: const Icon(
-                            Icons.location_on_outlined,
-                            color: AppColors.textMuted,
-                          ),
-                        ),
+                        errorWidget: (_, __, ___) =>
+                            _addressMapPlaceholder(context),
                       ),
               ),
             ),

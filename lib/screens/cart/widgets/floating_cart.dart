@@ -678,7 +678,7 @@ class CartSheet extends ConsumerWidget {
                             QuantityPill(
                               quantity: item.quantity,
                               backgroundColor: AppColors.border,
-                              iconColor: AppColors.primaryRedDark,
+                              iconColor: AppColors.textPrimary,
                               onDecrease: () async {
                                 debugPrint(
                                   '[FloatingCartSheet] Decrease '

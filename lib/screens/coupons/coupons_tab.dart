@@ -10,9 +10,11 @@ import '../../core/utils/promotion_tagline.dart';
 import '../../core/utils/responsive.dart';
 import '../../models/cart_item_model.dart';
 import '../../models/offer_model.dart';
+import '../../models/product_model.dart';
 import '../../providers/cart_provider.dart';
 import '../../providers/coupon_provider.dart';
 import '../../providers/offer_provider.dart';
+import '../../providers/product_provider.dart';
 import '../../services/offer_service.dart';
 import '../../widgets/app_back_button.dart';
 import '../../widgets/filter_chip.dart';
@@ -47,27 +49,56 @@ class _CouponsTabState extends ConsumerState<CouponsTab> {
   Widget build(BuildContext context) {
     final couponsAsync = ref.watch(couponsProvider);
     final offersAsync = ref.watch(offersProvider);
+    final products =
+        ref.watch(productsProvider).asData?.value ?? const <ProductModel>[];
     final cart = ref.watch(cartControllerProvider);
     final cartSubtotal = ref.watch(cartTotalProvider);
 
     final coupons = couponsAsync.asData?.value.coupons ?? const <CouponModel>[];
     final offers = offersAsync.asData?.value.offers ?? const <OfferModel>[];
-    final discountOffers =
-        offers.where((offer) => !offer.isFreebie).toList(growable: false);
-    final freebies =
-        offers.where((offer) => offer.isFreebie).toList(growable: false);
 
     final items = switch (_filter) {
-      'offers' => discountOffers,
-      'freebies' => freebies,
+      'offers' => offers,
       'coupons' => coupons,
       _ => coupons,
     };
     final needsCoupons = _filter == 'coupons';
-    final needsOffers = _filter == 'offers' || _filter == 'freebies';
+    final needsOffers = _filter == 'offers';
     final isLoading =
         (needsCoupons && couponsAsync.isLoading && !couponsAsync.hasValue) ||
             (needsOffers && offersAsync.isLoading && !offersAsync.hasValue);
+    final header = Padding(
+      padding: context.defaultScreenPadding(top: context.h(12), bottom: 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Available promotions',
+            style: AppTextStyles.h2(context),
+          ),
+          SizedBox(height: context.h(12)),
+          Wrap(
+            spacing: context.w(8),
+            runSpacing: context.h(8),
+            children: [
+              AppFilterChip(
+                label: 'Coupons',
+                isSelected: _filter == 'coupons',
+                horizontalPadding: 16,
+                onTap: () => setState(() => _filter = 'coupons'),
+              ),
+              AppFilterChip(
+                label: 'Offers',
+                isSelected: _filter == 'offers',
+                horizontalPadding: 16,
+                onTap: () => setState(() => _filter = 'offers'),
+              ),
+            ],
+          ),
+          SizedBox(height: context.h(16)),
+        ],
+      ),
+    );
     final screenError = screenErrorForValues(
       values: <AsyncValue<dynamic>>[couponsAsync, offersAsync],
       onRetry: () {
@@ -109,81 +140,63 @@ class _CouponsTabState extends ConsumerState<CouponsTab> {
         top: false,
         child: isLoading
             ? const CouponsLoadingShimmer()
-            : ListView(
-                padding: context.defaultScreenPadding(),
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(
-                    'Available promotions',
-                    style: AppTextStyles.h2(context),
-                  ),
-                  SizedBox(height: context.h(12)),
-                  Wrap(
-                    spacing: context.w(8),
-                    runSpacing: context.h(8),
-                    children: [
-                      AppFilterChip(
-                        label: 'Coupons',
-                        isSelected: _filter == 'coupons',
-                        horizontalPadding: 16,
-                        onTap: () => setState(() => _filter = 'coupons'),
-                      ),
-                      AppFilterChip(
-                        label: 'Offers',
-                        isSelected: _filter == 'offers',
-                        horizontalPadding: 16,
-                        onTap: () => setState(() => _filter = 'offers'),
-                      ),
-                      AppFilterChip(
-                        label: 'Freebies',
-                        isSelected: _filter == 'freebies',
-                        horizontalPadding: 16,
-                        onTap: () => setState(() => _filter = 'freebies'),
-                      ),
-                    ],
-                  ),
-                  SizedBox(height: context.h(16)),
-                  if (items.isEmpty) ...[
-                    _emptyPromotionsCard(
-                      context,
-                      message: switch (_filter) {
-                        'offers' => 'No active offers available',
-                        'freebies' => 'No active freebies available',
-                        _ => 'No active coupons available',
-                      },
-                      availableFilters: {
-                        if (coupons.isNotEmpty) 'coupons',
-                        if (discountOffers.isNotEmpty) 'offers',
-                        if (freebies.isNotEmpty) 'freebies',
-                      },
-                    ),
-                  ] else
-                    ...items.map((item) {
-                      if (item is OfferModel) {
-                        return Padding(
-                          padding: EdgeInsets.only(bottom: context.h(12)),
-                          child: _OfferListCard(
-                            offer: item,
-                            cart: cart,
-                            cartSubtotal: cartSubtotal,
-                            onTap: () => context.push(
-                              AppRoutes.couponDetails,
-                              extra: item,
-                            ),
-                          ),
-                        );
-                      }
-
-                      final coupon = item as CouponModel;
-                      return Padding(
-                        padding: EdgeInsets.only(bottom: context.h(12)),
-                        child: _CouponListCard(
-                          coupon: coupon,
-                          onTap: () => _openDetails(context, coupon),
-                          onApply: () => _applyCode(context, ref, coupon),
+                  header,
+                  if (items.isEmpty)
+                    Expanded(
+                      child: Padding(
+                        padding: context.defaultScreenPadding(
+                          top: 0,
+                          bottom: context.h(24),
                         ),
-                      );
-                    }),
-                  SizedBox(height: context.h(24)),
+                        child: Center(
+                          child: _emptyPromotionsCard(
+                            context,
+                            message: _filter == 'offers'
+                                ? 'No active offers available'
+                                : 'No active coupons available',
+                          ),
+                        ),
+                      ),
+                    )
+                  else
+                    Expanded(
+                      child: ListView(
+                        padding: context.defaultScreenPadding(
+                          top: 0,
+                          bottom: context.h(24),
+                        ),
+                        children: items.map((item) {
+                          if (item is OfferModel) {
+                            return Padding(
+                              padding: EdgeInsets.only(bottom: context.h(12)),
+                              child: _OfferListCard(
+                                offer: item,
+                                products: products,
+                                cart: cart,
+                                cartSubtotal: cartSubtotal,
+                                onTap: () => context.push(
+                                  AppRoutes.couponDetails,
+                                  extra: item,
+                                ),
+                              ),
+                            );
+                          }
+
+                          final coupon = item as CouponModel;
+                          return Padding(
+                            padding: EdgeInsets.only(bottom: context.h(12)),
+                            child: _CouponListCard(
+                              coupon: coupon,
+                              onTap: () => _openDetails(context, coupon),
+                              onApply: () => _applyCode(context, ref, coupon),
+                            ),
+                          );
+                        }).toList(growable: false),
+                      ),
+                    ),
                 ],
               ),
       ),
@@ -193,16 +206,13 @@ class _CouponsTabState extends ConsumerState<CouponsTab> {
   Widget _emptyPromotionsCard(
     BuildContext context, {
     required String message,
-    required Set<String> availableFilters,
   }) {
-    final nextFilter = ['coupons', 'offers', 'freebies'].firstWhere(
-      (filter) => filter != _filter && availableFilters.contains(filter),
-      orElse: () => '',
-    );
-
     return Container(
       width: double.infinity,
-      padding: EdgeInsets.all(context.w(18)),
+      padding: EdgeInsets.symmetric(
+        horizontal: context.w(20),
+        vertical: context.h(24),
+      ),
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(context.w(16)),
@@ -210,29 +220,38 @@ class _CouponsTabState extends ConsumerState<CouponsTab> {
       ),
       child: Column(
         children: [
-          Icon(
-            Icons.local_offer_outlined,
-            color: AppColors.textMuted,
-            size: context.w(34),
+          Container(
+            height: context.h(58),
+            width: context.h(58),
+            decoration: BoxDecoration(
+              color: AppColors.surfaceLight,
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: AppColors.primaryRedDark.withValues(alpha: 0.3),
+              ),
+            ),
+            child: Icon(
+              Icons.local_offer_outlined,
+              color: AppColors.primaryRedDark,
+              size: context.h(28),
+            ),
           ),
-          SizedBox(height: context.h(10)),
+          SizedBox(height: context.h(14)),
           Text(
             message,
             textAlign: TextAlign.center,
-            style: AppTextStyles.body(context)
-                .copyWith(color: AppColors.textMuted),
+            style: AppTextStyles.bodyLarge(context).copyWith(
+              color: AppColors.textPrimary,
+              fontWeight: FontWeight.w600,
+            ),
           ),
-          SizedBox(height: context.h(8)),
-          TextButton.icon(
-            onPressed: () {
-              if (nextFilter.isNotEmpty) {
-                setState(() => _filter = nextFilter);
-              } else {
-                context.go(AppRoutes.menu);
-              }
-            },
-            icon: const Icon(Icons.arrow_forward_rounded),
-            label: const Text('Explore more'),
+          SizedBox(height: context.h(4)),
+          Text(
+            'Check back later for new promotions.',
+            textAlign: TextAlign.center,
+            style: AppTextStyles.bodySmall(context).copyWith(
+              color: AppColors.textMuted,
+            ),
           ),
         ],
       ),
@@ -350,12 +369,14 @@ class _CouponListCard extends StatelessWidget {
 
 class _OfferListCard extends StatelessWidget {
   final OfferModel offer;
+  final List<ProductModel> products;
   final List<CartItemModel> cart;
   final double cartSubtotal;
   final VoidCallback onTap;
 
   const _OfferListCard({
     required this.offer,
+    required this.products,
     required this.cart,
     required this.cartSubtotal,
     required this.onTap,
@@ -376,11 +397,24 @@ class _OfferListCard extends StatelessWidget {
           )
         : remaining <= 0;
     final title = PromotionTagline.offerHeadline(offer);
-    final unlockedReward = offer.unlockedHeading();
+    final freeItemNames = offer.freeItemIds
+        .map((id) => products
+            .where((product) => product.id == id)
+            .map((product) => product.name.trim())
+            .firstOrNull)
+        .whereType<String>()
+        .where((name) => name.isNotEmpty)
+        .toList(growable: false);
+    final unlockedReward = offer.isFreebie
+        ? (freeItemNames.isNotEmpty ? freeItemNames.join(', ') : 'free reward')
+        : offer.unlockedHeading();
     final subtitle = isEligible
         ? 'You have unlocked $unlockedReward'
         : offer.isFreebie
-            ? PromotionTagline.forOffer(offer)
+            ? PromotionTagline.forOffer(
+                offer,
+                freeItemNames: freeItemNames,
+              )
             : 'Add ₹${remaining.toStringAsFixed(0)} more to unlock';
 
     return Material(
@@ -439,15 +473,6 @@ class _OfferListCard extends StatelessWidget {
                       SizedBox(height: context.h(2)),
                       Text(
                         'Minimum order ₹${offer.minOrderValue!.toStringAsFixed(0)}',
-                        style: AppTextStyles.bodySmall(context)
-                            .copyWith(color: AppColors.textMuted),
-                      ),
-                    ],
-                    if (offer.isFreebie) ...[
-                      SizedBox(height: context.h(2)),
-                      Text(
-                        'Requires ${offer.qualifyingItemQuantity} qualifying '
-                        '${offer.qualifyingItemQuantity == 1 ? 'item' : 'items'}',
                         style: AppTextStyles.bodySmall(context)
                             .copyWith(color: AppColors.textMuted),
                       ),

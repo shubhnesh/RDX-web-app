@@ -216,8 +216,8 @@ class RdxHeader extends ConsumerWidget {
                   ),
                   if (hasNewNotifications)
                     Positioned(
-                      top: context.h(8),
-                      right: context.w(8),
+                      top: context.h(11),
+                      right: context.w(11),
                       child: Container(
                         key: const ValueKey('new-notification-dot'),
                         width: context.w(7),

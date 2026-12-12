@@ -1,19 +1,37 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/text_styles.dart';
 import '../../core/utils/promotion_tagline.dart';
 import '../../core/utils/responsive.dart';
 import '../../models/offer_model.dart';
+import '../../models/product_model.dart';
+import '../../providers/product_provider.dart';
 
-class OfferDetailScreen extends StatelessWidget {
+class OfferDetailScreen extends ConsumerWidget {
   final OfferModel offer;
 
   const OfferDetailScreen({super.key, required this.offer});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final products =
+        ref.watch(productsProvider).asData?.value ?? const <ProductModel>[];
+    final qualifyingItemName = _productName(
+      offer.qualifyingItemId,
+      products,
+    );
+    final freeItemNames = offer.freeItemIds
+        .map((id) => _productName(id, products))
+        .where((name) => name.isNotEmpty)
+        .toList(growable: false);
+    final qualifyingRequirement = qualifyingItemName.isNotEmpty
+        ? '${offer.qualifyingItemQuantity} $qualifyingItemName'
+        : '${offer.qualifyingItemQuantity} qualifying choice';
+    final freeReward =
+        freeItemNames.isNotEmpty ? freeItemNames.join(', ') : 'free reward';
     final topInset = MediaQuery.paddingOf(context).top;
     final heroHeight = MediaQuery.sizeOf(context).height * 0.38;
     final imageUrl = offer.imageUrl?.trim() ?? '';
@@ -99,7 +117,10 @@ class OfferDetailScreen extends StatelessWidget {
                         ],
                         SizedBox(height: context.h(6)),
                         Text(
-                          PromotionTagline.forOffer(offer),
+                          PromotionTagline.forOffer(
+                            offer,
+                            freeItemNames: freeItemNames,
+                          ),
                           style: AppTextStyles.bodySmallSemi(context)
                               .copyWith(color: AppColors.textPrimary),
                         ),
@@ -166,8 +187,8 @@ class OfferDetailScreen extends StatelessWidget {
                     offer.description.trim().isNotEmpty
                         ? offer.description
                         : offer.isFreebie
-                            ? 'Add the qualifying item to your order to become '
-                                'eligible for the free items.'
+                            ? 'Add $qualifyingRequirement to your order to '
+                                'become eligible for $freeReward.'
                             : '${offer.discountLabel} on eligible orders.',
                     style: AppTextStyles.body(context)
                         .copyWith(color: AppColors.textMuted, height: 1.45),
@@ -180,14 +201,13 @@ class OfferDetailScreen extends StatelessWidget {
                   if (offer.isFreebie)
                     _bullet(
                       context,
-                      'Add ${offer.qualifyingItemQuantity} qualifying '
-                      '${offer.qualifyingItemQuantity == 1 ? 'item' : 'items'} '
-                      'to your order to meet the Freebie requirements.',
+                      'Add $qualifyingRequirement to your order to meet the '
+                      'freebie requirements.',
                     )
                   else ...[
                     _bullet(
                       context,
-                      'The offer is automatically applied to eligible items in your cart.',
+                      'The offer is automatically applied to eligible menu selections in your cart.',
                     ),
                   ],
                   if (offer.minOrderValue != null && offer.minOrderValue! > 0)
@@ -204,13 +224,13 @@ class OfferDetailScreen extends StatelessWidget {
                     _termRow(context, 'Promotion', 'Freebie'),
                     _termRow(
                       context,
-                      'Free items',
-                      '${offer.freeItemIds.length}',
+                      'Free reward',
+                      freeReward,
                     ),
                     _termRow(
                       context,
-                      'Qualifying quantity',
-                      '${offer.qualifyingItemQuantity}',
+                      'Qualifying',
+                      qualifyingRequirement,
                     ),
                   ] else
                     _termRow(context, 'Discount', offer.discountLabel),
@@ -333,5 +353,15 @@ class OfferDetailScreen extends StatelessWidget {
         color: AppColors.textPrimary.withValues(alpha: 0.9),
       ),
     );
+  }
+
+  String _productName(String? id, List<ProductModel> products) {
+    final targetId = id?.trim() ?? '';
+    if (targetId.isEmpty) return '';
+    return products
+            .where((product) => product.id == targetId)
+            .map((product) => product.name.trim())
+            .firstOrNull ??
+        '';
   }
 }

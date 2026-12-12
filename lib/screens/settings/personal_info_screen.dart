@@ -33,14 +33,20 @@ class _PersonalInfoScreenState extends ConsumerState<PersonalInfoScreen> {
   bool _isSaving = false;
   bool _hasUserEdits = false;
   bool _syncingProfile = false;
+  late String _baselineName;
+  late String _baselineEmail;
+  late String _baselinePhone;
 
   @override
   void initState() {
     super.initState();
     final profile = ref.read(profileControllerProvider).valueOrNull;
-    _nameController = TextEditingController(text: profile?.fullName ?? '');
-    _emailController = TextEditingController(text: profile?.email ?? '');
-    _phoneController = TextEditingController(text: profile?.phone ?? '');
+    _baselineName = profile?.fullName ?? '';
+    _baselineEmail = profile?.email ?? '';
+    _baselinePhone = profile?.phone ?? '';
+    _nameController = TextEditingController(text: _baselineName);
+    _emailController = TextEditingController(text: _baselineEmail);
+    _phoneController = TextEditingController(text: _baselinePhone);
     _nameController.addListener(_markProfileEdited);
     _emailController.addListener(_markProfileEdited);
     _phoneController.addListener(_markProfileEdited);
@@ -54,6 +60,9 @@ class _PersonalInfoScreenState extends ConsumerState<PersonalInfoScreen> {
 
   void _syncProfile(UserProfileModel profile) {
     _syncingProfile = true;
+    _baselineName = profile.fullName;
+    _baselineEmail = profile.email;
+    _baselinePhone = profile.phone;
     _nameController.text = profile.fullName;
     _emailController.text = profile.email;
     _phoneController.text = profile.phone;
@@ -72,6 +81,11 @@ class _PersonalInfoScreenState extends ConsumerState<PersonalInfoScreen> {
       _nameController.text.trim().isNotEmpty &&
       _emailController.text.trim().isNotEmpty &&
       _phoneController.text.trim().isNotEmpty;
+
+  bool get _hasProfileChanges =>
+      _nameController.text.trim() != _baselineName.trim() ||
+      _emailController.text.trim() != _baselineEmail.trim() ||
+      _phoneController.text.trim() != _baselinePhone.trim();
 
   Future<void> _saveChanges() async {
     if (!_validateProfileRequirements()) {
@@ -142,7 +156,8 @@ class _PersonalInfoScreenState extends ConsumerState<PersonalInfoScreen> {
     final gutter = context.screenGutter;
     final avatarSize = context.h(96);
     final initial = RdxHeader.accountInitial(_nameController.text);
-    final canSave = _validateProfileRequirements() && !_isSaving;
+    final canSave =
+        _validateProfileRequirements() && _hasProfileChanges && !_isSaving;
 
     return Scaffold(
       backgroundColor: AppColors.background,

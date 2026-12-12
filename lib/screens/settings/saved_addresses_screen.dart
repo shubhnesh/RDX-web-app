@@ -58,6 +58,8 @@ class _SavedAddressesScreenState extends ConsumerState<SavedAddressesScreen> {
         (_pendingSelectedAddress == null && defaultAddress.isNotEmpty
             ? defaultAddress.first
             : null);
+    final currentSelection = _pendingSelectedAddress ?? initialSelection;
+    final hasSelectionChanged = currentSelection?.id != initialSelection?.id;
     final gutter = context.screenGutter;
 
     return Scaffold(
@@ -390,13 +392,11 @@ class _SavedAddressesScreenState extends ConsumerState<SavedAddressesScreen> {
                 ),
                 child: CustomButton(
                   label: 'Done',
-                  onPressed:
-                      (_pendingSelectedAddress ?? initialSelection) == null
-                          ? null
-                          : () => _saveSelectedAddress(
-                                _pendingSelectedAddress ?? initialSelection!,
-                              ),
-                  disabledTextColor: AppColors.textMuted,
+                  onPressed: currentSelection == null || !hasSelectionChanged
+                      ? null
+                      : () => _saveSelectedAddress(currentSelection),
+                  disabledBackgroundColor: AppColors.surfaceElevated,
+                  disabledTextColor: AppColors.textSecondary,
                 ),
               ),
             ),
