@@ -229,64 +229,64 @@ class MenuCatalogLoadingShimmer extends StatelessWidget {
           builder: (context, constraints) {
             final spacing = context.w(10);
             final width = (constraints.maxWidth - spacing) / 2;
-            return Wrap(
-              spacing: spacing,
-              runSpacing: context.h(8),
-              children: List.generate(
-                itemCount,
-                (_) => SizedBox(
-                  width: width,
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: AppColors.surface,
-                      borderRadius: BorderRadius.circular(context.w(12)),
-                      border: Border.all(color: AppColors.border),
+            return GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                crossAxisSpacing: spacing,
+                mainAxisSpacing: context.h(8),
+                childAspectRatio: width / context.h(260),
+              ),
+              itemCount: itemCount,
+              itemBuilder: (_, __) => Container(
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(context.w(12)),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ShimmerBox(
+                      width: width,
+                      height: context.h(108),
+                      radius: context.w(12),
                     ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        ShimmerBox(
-                          width: width,
-                          height: context.h(108),
-                          radius: context.w(12),
-                        ),
-                        Padding(
-                          padding: EdgeInsets.all(context.w(9)),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                    Padding(
+                      padding: EdgeInsets.all(context.w(9)),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          ShimmerBox(
+                            width: width * 0.38,
+                            height: context.h(9),
+                          ),
+                          SizedBox(height: context.h(5)),
+                          ShimmerBox(
+                            width: width * 0.86,
+                            height: context.h(13),
+                          ),
+                          SizedBox(height: context.h(5)),
+                          ShimmerBox(
+                            width: width * 0.66,
+                            height: context.h(10),
+                          ),
+                          SizedBox(height: context.h(12)),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               ShimmerBox(
-                                width: width * 0.38,
-                                height: context.h(9),
+                                width: context.w(42),
+                                height: context.h(14),
                               ),
-                              SizedBox(height: context.h(5)),
-                              ShimmerBox(
-                                width: width * 0.86,
-                                height: context.h(13),
-                              ),
-                              SizedBox(height: context.h(5)),
-                              ShimmerBox(
-                                width: width * 0.66,
-                                height: context.h(10),
-                              ),
-                              SizedBox(height: context.h(12)),
-                              Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  ShimmerBox(
-                                    width: context.w(42),
-                                    height: context.h(14),
-                                  ),
-                                  ShimmerCircle(size: context.w(28)),
-                                ],
-                              ),
+                              ShimmerCircle(size: context.w(28)),
                             ],
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
+                  ],
                 ),
               ),
             );

@@ -20,9 +20,9 @@ extension MenuSortOrderLabel on MenuSortOrder {
       case MenuSortOrder.none:
         return 'None';
       case MenuSortOrder.priceLowToHigh:
-        return 'Low to high prices';
+        return 'Low to High';
       case MenuSortOrder.priceHighToLow:
-        return 'High to low prices';
+        return 'High to Low';
     }
   }
 }

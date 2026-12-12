@@ -638,7 +638,10 @@ class _FilterTypeSheetState extends ConsumerState<_FilterTypeSheet> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Sort by', style: AppTextStyles.bodyLarge(context)),
+                    Text(
+                      'Sort by (prices)',
+                      style: AppTextStyles.bodyLarge(context),
+                    ),
                     SizedBox(height: context.h(10)),
                     ...MenuSortOrder.values.map((order) {
                       return _option(
