@@ -290,7 +290,7 @@ class HomeTab extends ConsumerWidget {
     }
 
     final videoHeight = context.h(320);
-    final overlap = context.h(28);
+    final overlap = context.h(12);
     final headerHeight = MediaQuery.paddingOf(context).top + context.h(56);
 
     return SafeArea(
@@ -476,7 +476,8 @@ class HomeTab extends ConsumerWidget {
           right: 0,
           child: Container(
             height: collapsedExtent,
-            color: Colors.black.withValues(alpha: collapseProgress),
+            color:
+                AppColors.surfaceElevated.withValues(alpha: collapseProgress),
             child: SafeArea(
               bottom: false,
               child: Padding(
@@ -788,11 +789,10 @@ class _PopularProductsCarousel extends StatefulWidget {
 }
 
 class _PopularProductsCarouselState extends State<_PopularProductsCarousel> {
-  static const int _virtualStart = 10000;
   static const double _viewportFraction = 0.97;
 
   late final PageController _controller = PageController(
-    initialPage: _virtualStart,
+    initialPage: 0,
     viewportFraction: _viewportFraction,
   );
 
@@ -818,8 +818,9 @@ class _PopularProductsCarouselState extends State<_PopularProductsCarousel> {
           width: double.infinity,
           child: PageView.builder(
             controller: _controller,
+            itemCount: products.length,
             itemBuilder: (context, index) {
-              final product = products[index % products.length];
+              final product = products[index];
               final priceLabel =
                   '₹${product.displayPrice == product.displayPrice.roundToDouble() ? product.displayPrice.toInt() : product.displayPrice.toStringAsFixed(0)}';
 
@@ -842,9 +843,8 @@ class _PopularProductsCarouselState extends State<_PopularProductsCarousel> {
                     ),
                   ),
                   builder: (context, child) {
-                    final page = _controller.hasClients
-                        ? _controller.page ?? _virtualStart.toDouble()
-                        : _virtualStart.toDouble();
+                    final page =
+                        _controller.hasClients ? _controller.page ?? 0.0 : 0.0;
                     final distance = (page - index).abs().clamp(0.0, 1.0);
                     final centerProgress = 1 - distance;
                     final scale = 0.88 + 0.12 * centerProgress;

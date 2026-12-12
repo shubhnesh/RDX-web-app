@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rdx_app/core/theme/app_colors.dart';
 import 'package:rdx_app/widgets/rdx_search_bar.dart';
 
 void main() {
@@ -29,6 +30,10 @@ void main() {
     await tester.enterText(find.byType(TextField), 'pizza');
     await tester.pump();
     expect(submittedQueries, isEmpty);
+    expect(
+      tester.widget<Icon>(find.byIcon(Icons.search)).color,
+      AppColors.primaryRedDark,
+    );
 
     await tester.tap(find.byIcon(Icons.search));
     expect(submittedQueries, ['pizza']);
@@ -38,9 +43,13 @@ void main() {
     expect(controller.text, isEmpty);
     expect(cleared, isTrue);
     expect(submittedQueries, ['pizza']);
+    expect(
+      tester.widget<Icon>(find.byIcon(Icons.search)).color,
+      AppColors.textPrimary,
+    );
 
     await tester.enterText(find.byType(TextField), 'burger');
-    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pump();
     expect(submittedQueries, ['pizza', 'burger']);
 

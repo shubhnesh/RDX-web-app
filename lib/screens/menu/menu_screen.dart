@@ -223,6 +223,10 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
     final serverProgressAsync = ref.watch(serverCartOfferProgressProvider);
     final filterResult = ref.watch(menuFilterResultProvider);
     final hasNoProducts = productsAsync.asData?.value.isEmpty ?? false;
+    final hasFilterChips = filterType == MenuFilterType.category ||
+        filterValueOptionsAsync.isLoading ||
+        (filterValueOptionsAsync.asData?.value.isNotEmpty ?? false);
+    final filterHeaderHeight = context.h(hasFilterChips ? 111 : 62);
     final screenError = screenErrorForValues(
       values: <AsyncValue<dynamic>>[
         allProductsAsync,
@@ -265,12 +269,12 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
       bottom: false,
       child: CustomScrollView(
         slivers: [
-          // Same header box as the home screen (56 + 28 tall below the status
+          // Same header box as the home screen (56 + 12 tall below the status
           // bar, same horizontal gutter) so the header doesn't shift when
           // switching between Home and Menu.
           SliverToBoxAdapter(
             child: SizedBox(
-              height: context.h(56) + context.h(28),
+              height: context.h(56) + context.h(12),
               child: Padding(
                 padding: EdgeInsets.symmetric(horizontal: context.screenGutter),
                 child: RdxHeader(
@@ -287,7 +291,7 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
           SliverPersistentHeader(
             pinned: true,
             delegate: _MenuSearchFilterHeaderDelegate(
-              height: context.h(111),
+              height: filterHeaderHeight,
               child: Container(
                 color: AppColors.background,
                 padding: EdgeInsets.fromLTRB(
@@ -341,55 +345,58 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
                         ),
                       ],
                     ),
-                    SizedBox(height: context.h(9)),
-                    SizedBox(
-                      height: context.h(40),
-                      child: filterValueOptionsAsync.when(
-                        loading: () => const MenuFilterLoadingShimmer(),
-                        error: (err, _) => Text(
-                          'Could not load ${filterType.label.toLowerCase()}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTextStyles.bodySmall(context)
-                              .copyWith(color: AppColors.textMuted),
-                        ),
-                        data: (options) {
-                          return Align(
-                            alignment: Alignment.centerLeft,
-                            child: SingleChildScrollView(
-                              scrollDirection: Axis.horizontal,
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  if (filterType == MenuFilterType.category)
-                                    Padding(
-                                      padding:
-                                          EdgeInsets.only(right: context.w(8)),
-                                      child: AppFilterChip(
-                                        label: 'All',
-                                        isSelected: filterValue == null,
-                                        onTap: () => _selectFilterValue(null),
+                    if (hasFilterChips) ...[
+                      SizedBox(height: context.h(9)),
+                      SizedBox(
+                        height: context.h(40),
+                        child: filterValueOptionsAsync.when(
+                          loading: () => const MenuFilterLoadingShimmer(),
+                          error: (err, _) => Text(
+                            'Could not load ${filterType.label.toLowerCase()}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTextStyles.bodySmall(context)
+                                .copyWith(color: AppColors.textMuted),
+                          ),
+                          data: (options) {
+                            return Align(
+                              alignment: Alignment.centerLeft,
+                              child: SingleChildScrollView(
+                                scrollDirection: Axis.horizontal,
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    if (filterType == MenuFilterType.category)
+                                      Padding(
+                                        padding: EdgeInsets.only(
+                                            right: context.w(8)),
+                                        child: AppFilterChip(
+                                          label: 'All',
+                                          isSelected: filterValue == null,
+                                          onTap: () => _selectFilterValue(null),
+                                        ),
                                       ),
-                                    ),
-                                  ...options.map((value) {
-                                    final isSelected = filterValue == value;
-                                    return Padding(
-                                      padding:
-                                          EdgeInsets.only(right: context.w(8)),
-                                      child: AppFilterChip(
-                                        label: value,
-                                        isSelected: isSelected,
-                                        onTap: () => _selectFilterValue(value),
-                                      ),
-                                    );
-                                  }),
-                                ],
+                                    ...options.map((value) {
+                                      final isSelected = filterValue == value;
+                                      return Padding(
+                                        padding: EdgeInsets.only(
+                                            right: context.w(8)),
+                                        child: AppFilterChip(
+                                          label: value,
+                                          isSelected: isSelected,
+                                          onTap: () =>
+                                              _selectFilterValue(value),
+                                        ),
+                                      );
+                                    }),
+                                  ],
+                                ),
                               ),
-                            ),
-                          );
-                        },
+                            );
+                          },
+                        ),
                       ),
-                    ),
+                    ],
                   ],
                 ),
               ),

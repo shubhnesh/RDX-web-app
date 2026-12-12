@@ -26,6 +26,10 @@ class RdxSearchBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final hasSearchText = controller?.text.trim().isNotEmpty ?? false;
+    final searchIconColor =
+        hasSearchText ? AppColors.primaryRedDark : AppColors.textPrimary;
+
     return Container(
       height: context.h(48),
       padding: EdgeInsets.symmetric(horizontal: context.w(16)),
@@ -44,7 +48,7 @@ class RdxSearchBar extends StatelessWidget {
               onSubmitted: onSubmitted,
               textCapitalization: TextCapitalization.sentences,
               textInputAction:
-                  onSubmitted == null ? null : TextInputAction.search,
+                  onSubmitted == null ? null : TextInputAction.done,
               style: AppTextStyles.bodyLarge(context),
               decoration: InputDecoration(
                 border: InputBorder.none,
@@ -81,9 +85,9 @@ class RdxSearchBar extends StatelessWidget {
             ),
           ),
           if (onSearch == null)
-            const Icon(
+            Icon(
               Icons.search,
-              color: AppColors.primaryRedDark,
+              color: searchIconColor,
               size: 30,
             )
           else
@@ -96,7 +100,7 @@ class RdxSearchBar extends StatelessWidget {
               padding: EdgeInsets.zero,
               icon: Icon(
                 Icons.search,
-                color: AppColors.primaryRedDark,
+                color: searchIconColor,
                 size: context.w(34),
               ),
             ),
