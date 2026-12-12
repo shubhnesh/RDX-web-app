@@ -129,7 +129,7 @@ class RdxHeader extends ConsumerWidget {
               key: const ValueKey('reward-points-pill'),
               padding: EdgeInsets.zero,
               decoration: BoxDecoration(
-                color: AppColors.surfaceLight,
+                color: AppColors.surfaceElevated,
                 borderRadius: BorderRadius.circular(context.w(20)),
               ),
               child: Stack(
@@ -201,7 +201,7 @@ class RdxHeader extends ConsumerWidget {
               width: context.w(44),
               height: context.h(44),
               decoration: const BoxDecoration(
-                color: AppColors.surfaceLight,
+                color: AppColors.surfaceElevated,
                 shape: BoxShape.circle,
               ),
               child: Stack(
@@ -251,11 +251,18 @@ class RdxHeader extends ConsumerWidget {
 
     return Container(
       decoration: BoxDecoration(
-        color: transparent ? Colors.transparent : AppColors.surfaceElevated,
-        borderRadius: BorderRadius.only(
-          bottomLeft: Radius.circular(context.w(12)),
-          bottomRight: Radius.circular(context.w(12)),
-        ),
+        color: transparent ? Colors.transparent : AppColors.backgroundDark,
+        borderRadius: transparent
+            ? BorderRadius.zero
+            : BorderRadius.only(
+                bottomLeft: Radius.circular(context.w(12)),
+                bottomRight: Radius.circular(context.w(12)),
+              ),
+        border: transparent
+            ? null
+            : const Border(
+                bottom: BorderSide(color: AppColors.borderStrong),
+              ),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,

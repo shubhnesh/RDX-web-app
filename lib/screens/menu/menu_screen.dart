@@ -37,6 +37,7 @@ class MenuScreen extends ConsumerStatefulWidget {
 class _MenuScreenState extends ConsumerState<MenuScreen> {
   final _searchController = TextEditingController();
   int _filterRequestSequence = 0;
+  double _headerBackgroundProgress = 0;
 
   @override
   void dispose() {
@@ -67,6 +68,17 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
 
   void _clearSearch() {
     ref.read(searchQueryProvider.notifier).state = '';
+  }
+
+  bool _onScrollNotification(ScrollNotification notification) {
+    if (notification is ScrollUpdateNotification) {
+      final progress =
+          (notification.metrics.pixels / context.h(56)).clamp(0.0, 1.0);
+      if (progress != _headerBackgroundProgress) {
+        setState(() => _headerBackgroundProgress = progress);
+      }
+    }
+    return false;
   }
 
   Future<void> _openAddressSelector(BuildContext context) async {
@@ -265,231 +277,249 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
       );
     }
 
-    return SafeArea(
-      bottom: false,
-      child: CustomScrollView(
-        slivers: [
-          // Same header box as the home screen (56 + 12 tall below the status
-          // bar, same horizontal gutter) so the header doesn't shift when
-          // switching between Home and Menu.
-          SliverToBoxAdapter(
-            child: SizedBox(
-              height: context.h(56) + context.h(12),
-              child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: context.screenGutter),
-                child: RdxHeader(
-                  address: selectedAddress,
-                  rewardWallet: rewardWallet,
-                  onAddressTap: () => _openAddressSelector(context),
-                  onRewardsTap: () => context.push(AppRoutes.rewards),
-                  onNotificationsTap: () =>
-                      context.push(AppRoutes.notifications),
+    return NotificationListener<ScrollNotification>(
+      onNotification: _onScrollNotification,
+      child: SafeArea(
+        bottom: false,
+        child: CustomScrollView(
+          slivers: [
+            SliverToBoxAdapter(
+              child: SizedBox(
+                height: context.h(56) + context.h(6),
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: AppColors.backgroundDark.withValues(
+                      alpha: _headerBackgroundProgress,
+                    ),
+                    border: Border(
+                      bottom: BorderSide(
+                        color: AppColors.borderStrong.withValues(
+                          alpha: _headerBackgroundProgress,
+                        ),
+                      ),
+                    ),
+                  ),
+                  child: Padding(
+                    padding: EdgeInsets.zero,
+                    child: RdxHeader(
+                      address: selectedAddress,
+                      rewardWallet: rewardWallet,
+                      onAddressTap: () => _openAddressSelector(context),
+                      onRewardsTap: () => context.push(AppRoutes.rewards),
+                      onNotificationsTap: () =>
+                          context.push(AppRoutes.notifications),
+                      transparent: true,
+                    ),
+                  ),
                 ),
               ),
             ),
-          ),
-          SliverPersistentHeader(
-            pinned: true,
-            delegate: _MenuSearchFilterHeaderDelegate(
-              height: filterHeaderHeight,
-              child: Container(
-                color: AppColors.background,
-                padding: EdgeInsets.fromLTRB(
-                  context.screenGutter,
-                  context.h(1),
-                  context.screenGutter,
-                  context.h(5),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: RdxSearchBar(
-                            controller: _searchController,
-                            showClearButton: true,
-                            onChanged: (_) => setState(() {}),
-                            onSubmitted: _submitSearch,
-                            onSearch: _submitSearch,
-                            onClear: _clearSearch,
+            SliverPersistentHeader(
+              pinned: true,
+              delegate: _MenuSearchFilterHeaderDelegate(
+                height: filterHeaderHeight,
+                child: Container(
+                  color: AppColors.background,
+                  padding: EdgeInsets.fromLTRB(
+                    0,
+                    context.h(1),
+                    0,
+                    context.h(5),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: RdxSearchBar(
+                              controller: _searchController,
+                              showClearButton: true,
+                              onChanged: (_) => setState(() {}),
+                              onSubmitted: _submitSearch,
+                              onSearch: _submitSearch,
+                              onClear: _clearSearch,
+                            ),
                           ),
-                        ),
-                        SizedBox(width: context.w(8)),
-                        Material(
-                          color: Colors.transparent,
-                          borderRadius: BorderRadius.circular(context.w(12)),
-                          child: InkWell(
-                            onTap: () => _openFilterSheet(context),
-                            borderRadius: BorderRadius.circular(context.w(20)),
-                            child: Container(
-                              height: context.h(48),
-                              width: context.h(48),
-                              decoration: BoxDecoration(
-                                color: AppColors.surfaceLight,
-                                borderRadius:
-                                    BorderRadius.circular(context.w(20)),
-                                border: Border.all(color: AppColors.border),
-                              ),
-                              alignment: Alignment.center,
-                              child: Icon(
-                                Icons.tune,
-                                color: filterType == MenuFilterType.category &&
-                                        sortOrder == MenuSortOrder.none
-                                    ? AppColors.textPrimary
-                                    : AppColors.primaryRedDark,
-                                size: context.w(24),
+                          SizedBox(width: context.w(8)),
+                          Material(
+                            color: Colors.transparent,
+                            borderRadius: BorderRadius.circular(context.w(12)),
+                            child: InkWell(
+                              onTap: () => _openFilterSheet(context),
+                              borderRadius:
+                                  BorderRadius.circular(context.w(20)),
+                              child: Container(
+                                height: context.h(48),
+                                width: context.h(48),
+                                decoration: BoxDecoration(
+                                  color: AppColors.surfaceLight,
+                                  borderRadius:
+                                      BorderRadius.circular(context.w(20)),
+                                  border: Border.all(color: AppColors.border),
+                                ),
+                                alignment: Alignment.center,
+                                child: Icon(
+                                  Icons.tune,
+                                  color:
+                                      filterType == MenuFilterType.category &&
+                                              sortOrder == MenuSortOrder.none
+                                          ? AppColors.textPrimary
+                                          : AppColors.primaryRedDark,
+                                  size: context.w(24),
+                                ),
                               ),
                             ),
+                          ),
+                        ],
+                      ),
+                      if (hasFilterChips) ...[
+                        SizedBox(height: context.h(9)),
+                        SizedBox(
+                          height: context.h(40),
+                          child: filterValueOptionsAsync.when(
+                            loading: () => const MenuFilterLoadingShimmer(),
+                            error: (err, _) => Text(
+                              'Could not load ${filterType.label.toLowerCase()}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTextStyles.bodySmall(context)
+                                  .copyWith(color: AppColors.textMuted),
+                            ),
+                            data: (options) {
+                              return Align(
+                                alignment: Alignment.centerLeft,
+                                child: SingleChildScrollView(
+                                  scrollDirection: Axis.horizontal,
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      if (filterType == MenuFilterType.category)
+                                        Padding(
+                                          padding: EdgeInsets.only(
+                                              right: context.w(8)),
+                                          child: AppFilterChip(
+                                            label: 'All',
+                                            isSelected: filterValue == null,
+                                            onTap: () =>
+                                                _selectFilterValue(null),
+                                          ),
+                                        ),
+                                      ...options.map((value) {
+                                        final isSelected = filterValue == value;
+                                        return Padding(
+                                          padding: EdgeInsets.only(
+                                              right: context.w(8)),
+                                          child: AppFilterChip(
+                                            label: value,
+                                            isSelected: isSelected,
+                                            onTap: () =>
+                                                _selectFilterValue(value),
+                                          ),
+                                        );
+                                      }),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
                           ),
                         ),
                       ],
-                    ),
-                    if (hasFilterChips) ...[
-                      SizedBox(height: context.h(9)),
-                      SizedBox(
-                        height: context.h(40),
-                        child: filterValueOptionsAsync.when(
-                          loading: () => const MenuFilterLoadingShimmer(),
-                          error: (err, _) => Text(
-                            'Could not load ${filterType.label.toLowerCase()}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTextStyles.bodySmall(context)
-                                .copyWith(color: AppColors.textMuted),
-                          ),
-                          data: (options) {
-                            return Align(
-                              alignment: Alignment.centerLeft,
-                              child: SingleChildScrollView(
-                                scrollDirection: Axis.horizontal,
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    if (filterType == MenuFilterType.category)
-                                      Padding(
-                                        padding: EdgeInsets.only(
-                                            right: context.w(8)),
-                                        child: AppFilterChip(
-                                          label: 'All',
-                                          isSelected: filterValue == null,
-                                          onTap: () => _selectFilterValue(null),
-                                        ),
-                                      ),
-                                    ...options.map((value) {
-                                      final isSelected = filterValue == value;
-                                      return Padding(
-                                        padding: EdgeInsets.only(
-                                            right: context.w(8)),
-                                        child: AppFilterChip(
-                                          label: value,
-                                          isSelected: isSelected,
-                                          onTap: () =>
-                                              _selectFilterValue(value),
-                                        ),
-                                      );
-                                    }),
-                                  ],
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                      ),
                     ],
-                  ],
+                  ),
                 ),
               ),
             ),
-          ),
-          if (hasNoProducts)
-            SliverFillRemaining(
-              hasScrollBody: false,
-              child: Transform.translate(
-                offset: Offset(0, -context.h(40)),
-                child: const EmptyStateMessage(message: 'No items found'),
-              ),
-            )
-          else
-            SliverPadding(
-              padding: EdgeInsets.fromLTRB(
-                context.screenGutter,
-                context.h(5),
-                context.screenGutter,
-                context.h(72) + (hasCartOffer ? context.h(60) : 0),
-              ),
-              sliver: SliverToBoxAdapter(
-                child: Column(
-                  children: [
-                    // Catalogue from Firestore `menu_items`, filtered above.
-                    // Grouped by subcategory (headers); cards still show category.
-                    productsAsync.when(
-                      loading: () => const MenuCatalogLoadingShimmer(),
-                      error: (err, _) => Padding(
-                        padding: EdgeInsets.symmetric(
-                          vertical: context.h(60),
-                        ),
-                        child: Column(
-                          children: [
-                            Text(
-                              'Could not load menu',
-                              style: AppTextStyles.bodyLarge(context),
-                            ),
-                            SizedBox(height: context.h(10)),
-                            Text(
-                              err.toString(),
-                              style: AppTextStyles.bodySmall(context)
-                                  .copyWith(color: AppColors.textMuted),
-                              textAlign: TextAlign.center,
-                            ),
-                            SizedBox(height: context.h(20)),
-                            TextButton(
-                              onPressed: () {
-                                ref.invalidate(productsProvider);
-                              },
-                              child: const Text('Retry'),
-                            ),
-                          ],
-                        ),
-                      ),
-                      data: (products) {
-                        return LayoutBuilder(
-                          builder: (context, constraints) {
-                            final spacing = context.w(10);
-                            final cardWidth =
-                                (constraints.maxWidth - spacing) / 2;
-
-                            return SizedBox(
-                              width: constraints.maxWidth,
-                              child: Wrap(
-                                alignment: WrapAlignment.start,
-                                crossAxisAlignment: WrapCrossAlignment.start,
-                                spacing: spacing,
-                                runSpacing: context.h(8),
-                                children: products
-                                    .map(
-                                      (p) => SizedBox(
-                                        width: cardWidth,
-                                        child: MenuItemCard(
-                                          product: p,
-                                          onAdd: () => _addToCart(p),
-                                        ),
-                                      ),
-                                    )
-                                    .toList(),
+            if (hasNoProducts)
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: Transform.translate(
+                  offset: Offset(0, -context.h(40)),
+                  child: const EmptyStateMessage(message: 'No items found'),
+                ),
+              )
+            else
+              SliverPadding(
+                padding: EdgeInsets.fromLTRB(
+                  0,
+                  context.h(5),
+                  0,
+                  context.h(72) + (hasCartOffer ? context.h(60) : 0),
+                ),
+                sliver: SliverToBoxAdapter(
+                  child: Column(
+                    children: [
+                      // Catalogue from Firestore `menu_items`, filtered above.
+                      // Grouped by subcategory (headers); cards still show category.
+                      productsAsync.when(
+                        loading: () => const MenuCatalogLoadingShimmer(),
+                        error: (err, _) => Padding(
+                          padding: EdgeInsets.symmetric(
+                            vertical: context.h(60),
+                          ),
+                          child: Column(
+                            children: [
+                              Text(
+                                'Could not load menu',
+                                style: AppTextStyles.bodyLarge(context),
                               ),
-                            );
-                          },
-                        );
-                      },
-                    ),
+                              SizedBox(height: context.h(10)),
+                              Text(
+                                err.toString(),
+                                style: AppTextStyles.bodySmall(context)
+                                    .copyWith(color: AppColors.textMuted),
+                                textAlign: TextAlign.center,
+                              ),
+                              SizedBox(height: context.h(20)),
+                              TextButton(
+                                onPressed: () {
+                                  ref.invalidate(productsProvider);
+                                },
+                                child: const Text('Retry'),
+                              ),
+                            ],
+                          ),
+                        ),
+                        data: (products) {
+                          return LayoutBuilder(
+                            builder: (context, constraints) {
+                              final spacing = context.w(10);
+                              final cardWidth =
+                                  (constraints.maxWidth - spacing) / 2;
 
-                    SizedBox(height: context.h(20)),
-                  ],
+                              return SizedBox(
+                                width: constraints.maxWidth,
+                                child: Wrap(
+                                  alignment: WrapAlignment.start,
+                                  crossAxisAlignment: WrapCrossAlignment.start,
+                                  spacing: spacing,
+                                  runSpacing: context.h(8),
+                                  children: products
+                                      .map(
+                                        (p) => SizedBox(
+                                          width: cardWidth,
+                                          child: MenuItemCard(
+                                            product: p,
+                                            onAdd: () => _addToCart(p),
+                                          ),
+                                        ),
+                                      )
+                                      .toList(),
+                                ),
+                              );
+                            },
+                          );
+                        },
+                      ),
+
+                      SizedBox(height: context.h(20)),
+                    ],
+                  ),
                 ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }

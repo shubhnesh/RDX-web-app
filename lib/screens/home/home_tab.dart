@@ -290,7 +290,7 @@ class HomeTab extends ConsumerWidget {
     }
 
     final videoHeight = context.h(320);
-    final overlap = context.h(12);
+    final overlap = context.h(6);
     final headerHeight = MediaQuery.paddingOf(context).top + context.h(56);
 
     return SafeArea(
@@ -476,8 +476,17 @@ class HomeTab extends ConsumerWidget {
           right: 0,
           child: Container(
             height: collapsedExtent,
-            color:
-                AppColors.surfaceElevated.withValues(alpha: collapseProgress),
+            decoration: BoxDecoration(
+              color:
+                  AppColors.backgroundDark.withValues(alpha: collapseProgress),
+              border: Border(
+                bottom: BorderSide(
+                  color: AppColors.borderStrong.withValues(
+                    alpha: collapseProgress,
+                  ),
+                ),
+              ),
+            ),
             child: SafeArea(
               bottom: false,
               child: Padding(
@@ -502,25 +511,14 @@ class HomeTab extends ConsumerWidget {
           top: videoHeight - context.h(12) - context.h(30) - context.h(10),
           child: IgnorePointer(
             child: Opacity(
-              opacity: 0.1,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  SizedBox(
-                    width: context.w(70),
-                    height: context.h(30),
-                    child: SvgPicture.asset(
-                      'assets/images/logo/rdx_logo_text.svg',
-                      fit: BoxFit.contain,
-                    ),
-                  ),
-                  Text(
-                    'We Serve Passion',
-                    style: AppTextStyles.overline(context)
-                        .copyWith(color: AppColors.primaryRedDark),
-                  ),
-                ],
+              opacity: 0.16,
+              child: SizedBox(
+                width: context.w(58),
+                height: context.h(24),
+                child: SvgPicture.asset(
+                  'assets/images/logo/rdx_logo_text.svg',
+                  fit: BoxFit.contain,
+                ),
               ),
             ),
           ),
