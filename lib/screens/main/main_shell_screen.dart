@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/router/app_router.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/error_utils.dart';
+import '../../models/product_model.dart';
 import '../../providers/address_provider.dart';
 import '../../providers/cart_provider.dart';
 import '../../providers/bottom_sheet_provider.dart';
@@ -154,7 +155,16 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen>
 
     if (path != AppRoutes.menu) return false;
 
-    final products = ref.watch(productsProvider);
+    final pageState = ref.watch(productsPaginationProvider);
+    final pageProducts = pageState.items;
+    final products = pageState.error != null && pageProducts.isEmpty
+        ? AsyncError<List<ProductModel>>(
+            pageState.error!,
+            StackTrace.current,
+          )
+        : pageState.isLoading && pageProducts.isEmpty
+            ? const AsyncLoading<List<ProductModel>>()
+            : AsyncData<List<ProductModel>>(pageProducts);
     final preparations = ref.watch(preparationsProvider);
     final filterType = ref.watch(selectedFilterTypeProvider);
     final filterResult = ref.watch(menuFilterResultProvider);
@@ -162,14 +172,13 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen>
     final addresses = ref.watch(addressControllerProvider);
     final rewards = ref.watch(rewardWalletProvider(0));
     final serverProgress = ref.watch(serverCartOfferProgressProvider);
-    final productPreparationOptions = products.asData?.value
-            .map((product) => product.preparation.trim())
-            .where((preparation) => preparation.isNotEmpty)
-            .toSet() ??
-        const <String>{};
+    final productPreparationOptions = pageProducts
+        .map((product) => product.preparation.trim())
+        .where((preparation) => preparation.isNotEmpty)
+        .toSet();
 
     final filterValueOptions = switch (filterType) {
-      MenuFilterType.tag => products,
+      MenuFilterType.tag => ref.watch(tagsProvider),
       MenuFilterType.preparation => preparations.hasError &&
               productPreparationOptions.isEmpty &&
               !products.isLoading

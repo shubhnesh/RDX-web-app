@@ -38,6 +38,7 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
   final _searchController = TextEditingController();
   int _filterRequestSequence = 0;
   double _headerBackgroundProgress = 0;
+  bool _isSchedulingEmptyPageLoad = false;
 
   @override
   void dispose() {
@@ -64,10 +65,47 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
   void _submitSearch([String? value]) {
     final query = (value ?? _searchController.text).trim();
     ref.read(searchQueryProvider.notifier).state = query;
+    unawaited(_reloadMenuPage());
   }
 
   void _clearSearch() {
     ref.read(searchQueryProvider.notifier).state = '';
+    unawaited(_reloadMenuPage());
+  }
+
+  Future<void> _reloadMenuPage({bool forceRefresh = false}) {
+    final filterResult = ref.read(menuFilterResultProvider);
+    final filterIds = filterResult?.valueOrNull;
+    if (filterIds == null) {
+      return ref
+          .read(productsPaginationProvider.notifier)
+          .loadInitial(forceRefresh: forceRefresh);
+    }
+
+    return ref.read(productsPaginationProvider.notifier).loadInitial(
+          forceRefresh: forceRefresh,
+          filterIds: filterIds,
+          filterType: ref.read(selectedFilterTypeProvider).name,
+          filterValue: ref.read(selectedFilterValueProvider),
+          sortOrder: ref.read(selectedMenuSortOrderProvider).name,
+        );
+  }
+
+  void _loadMoreUntilProductsAreAvailable() {
+    if (_isSchedulingEmptyPageLoad) return;
+    _isSchedulingEmptyPageLoad = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      _isSchedulingEmptyPageLoad = false;
+      if (!mounted) return;
+      final pageState = ref.read(productsPaginationProvider);
+      if (!pageState.hasMore ||
+          pageState.isLoading ||
+          pageState.isLoadingMore ||
+          pageState.error != null) {
+        return;
+      }
+      await ref.read(productsPaginationProvider.notifier).loadMore();
+    });
   }
 
   bool _onScrollNotification(ScrollNotification notification) {
@@ -76,6 +114,17 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
           (notification.metrics.pixels / context.h(56)).clamp(0.0, 1.0);
       if (progress != _headerBackgroundProgress) {
         setState(() => _headerBackgroundProgress = progress);
+      }
+    }
+    if (notification is ScrollUpdateNotification &&
+        notification.metrics.extentAfter < context.h(500)) {
+      final pageState = ref.read(productsPaginationProvider);
+      if (pageState.hasMore &&
+          !pageState.isLoading &&
+          !pageState.isLoadingMore) {
+        unawaited(
+          ref.read(productsPaginationProvider.notifier).loadMore(),
+        );
       }
     }
     return false;
@@ -134,6 +183,12 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
 
       ref.read(menuProvider.notifier).state = null;
       resultController.state = AsyncData(itemIds);
+      await ref.read(productsPaginationProvider.notifier).loadInitial(
+            filterIds: itemIds,
+            filterType: filterType.name,
+            filterValue: filterValue,
+            sortOrder: sortOrder.name,
+          );
       return true;
     } catch (error, stackTrace) {
       if (!mounted || requestSequence != _filterRequestSequence) return false;
@@ -184,7 +239,14 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
     final filterValue = ref.watch(selectedFilterValueProvider);
     final sortOrder = ref.watch(selectedMenuSortOrderProvider);
     final hasCartOffer = ref.watch(cartProgressOfferProvider) != null;
-    final allProductsAsync = ref.watch(productsProvider);
+    final pageState = ref.watch(productsPaginationProvider);
+    final pageProducts = pageState.items;
+    final allProductsAsync = pageState.error != null && pageProducts.isEmpty
+        ? AsyncError<List<MenuItemModel>>(
+            pageState.error!,
+            StackTrace.current,
+          )
+        : AsyncData<List<MenuItemModel>>(pageProducts);
     final preparationsAsync = ref.watch(preparationsProvider);
     final configuredPreparationOptions = preparationsAsync.asData?.value
             .map((preparation) => preparation.name)
@@ -213,14 +275,19 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
               : AsyncError<List<String>>(error, stackTrace),
     );
     final filterValueOptionsAsync = switch (filterType) {
-      MenuFilterType.tag => allProductsAsync.whenData(
-          (products) => products
-              .expand((product) => product.tags)
-              .where((tag) => tag.trim().isNotEmpty)
-              .toSet()
-              .toList()
-            ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase())),
-        ),
+      MenuFilterType.tag => ref.watch(tagsProvider).whenData((tags) {
+          final values = <String>{
+            ...tags
+                .map((tag) => tag.name.trim())
+                .where((tag) => tag.isNotEmpty),
+            ...allProducts
+                .expand((product) => product.tags)
+                .map((tag) => tag.trim())
+                .where((tag) => tag.isNotEmpty),
+          }.toList()
+            ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+          return values;
+        }),
       MenuFilterType.preparation => preparationOptionsAsync,
       _ => ref.watch(filterValueOptionsProvider),
     };
@@ -235,7 +302,17 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
     final rewardWallet = ref.watch(rewardWalletProvider(0));
     final serverProgressAsync = ref.watch(serverCartOfferProgressProvider);
     final filterResult = ref.watch(menuFilterResultProvider);
-    final hasNoProducts = productsAsync.asData?.value.isEmpty ?? false;
+    final hasNoProducts = (productsAsync.asData?.value.isEmpty ?? false) &&
+        !pageState.hasMore &&
+        !pageState.isLoading &&
+        !pageState.isLoadingMore;
+    if ((productsAsync.asData?.value.isEmpty ?? false) &&
+        pageState.hasMore &&
+        !pageState.isLoading &&
+        !pageState.isLoadingMore &&
+        pageState.error == null) {
+      _loadMoreUntilProductsAreAvailable();
+    }
     final hasFilterChips = filterType == MenuFilterType.category ||
         filterValueOptionsAsync.isLoading ||
         (filterValueOptionsAsync.asData?.value.isNotEmpty ?? false);
@@ -251,7 +328,7 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
         if (filterResult != null) filterResult,
       ],
       onRetry: () {
-        ref.invalidate(productsProvider);
+        unawaited(_reloadMenuPage(forceRefresh: true));
         ref.invalidate(categoriesProvider);
         ref.invalidate(tagsProvider);
         ref.invalidate(preparationsProvider);
@@ -322,9 +399,9 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
                 child: Container(
                   color: AppColors.background,
                   padding: EdgeInsets.fromLTRB(
-                    0,
+                    context.screenGutter,
                     context.h(1),
-                    0,
+                    context.screenGutter,
                     context.h(5),
                   ),
                   child: Column(
@@ -443,9 +520,9 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
             else
               SliverPadding(
                 padding: EdgeInsets.fromLTRB(
-                  0,
+                  context.screenGutter,
                   context.h(5),
-                  0,
+                  context.screenGutter,
                   context.h(72) + (hasCartOffer ? context.h(60) : 0),
                 ),
                 sliver: SliverToBoxAdapter(
@@ -475,7 +552,8 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
                               SizedBox(height: context.h(20)),
                               TextButton(
                                 onPressed: () {
-                                  ref.invalidate(productsProvider);
+                                  unawaited(
+                                      _reloadMenuPage(forceRefresh: true));
                                 },
                                 child: const Text('Retry'),
                               ),
@@ -513,6 +591,26 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
                           );
                         },
                       ),
+
+                      if (pageState.isLoadingMore)
+                        Padding(
+                          padding: EdgeInsets.symmetric(
+                            vertical: context.h(18),
+                          ),
+                          child: const Center(
+                            child: CircularProgressIndicator(),
+                          ),
+                        )
+                      else if (pageState.error != null &&
+                          pageState.items.isNotEmpty)
+                        TextButton(
+                          onPressed: () => unawaited(
+                            ref
+                                .read(productsPaginationProvider.notifier)
+                                .loadMore(),
+                          ),
+                          child: const Text('Could not load more items. Retry'),
+                        ),
 
                       SizedBox(height: context.h(20)),
                     ],

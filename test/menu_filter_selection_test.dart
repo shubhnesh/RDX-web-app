@@ -8,6 +8,7 @@ import 'package:rdx_app/models/category_model.dart';
 import 'package:rdx_app/models/menu_item_model.dart';
 import 'package:rdx_app/models/preparation_model.dart';
 import 'package:rdx_app/models/reward_models.dart';
+import 'package:rdx_app/core/cache/paginated_result.dart';
 import 'package:rdx_app/providers/address_provider.dart';
 import 'package:rdx_app/providers/category_provider.dart';
 import 'package:rdx_app/providers/filter_provider.dart';
@@ -109,12 +110,52 @@ class _PendingFilterProductService implements ProductService {
   final Future<List<String>> filterResult;
 
   @override
+  Future<PaginatedResult<MenuItemModel>> fetchProductsPage({
+    int page = 0,
+    int pageSize = ProductService.defaultPageSize,
+    bool forceRefresh = false,
+  }) async {
+    return PaginatedResult<MenuItemModel>(
+      items: page == 0
+          ? [
+              MenuItemModel.fromJson({
+                'id': 'drink-1',
+                'name': 'Lemonade',
+                'category': 'Beverage',
+              }),
+            ]
+          : const [],
+      page: page,
+      pageSize: pageSize,
+      hasMore: false,
+    );
+  }
+
+  @override
   Future<List<String>> filterMenuItemIds({
     required String filterType,
     required String? filterValue,
     required String sortOrder,
   }) {
     return filterResult;
+  }
+
+  @override
+  Future<PaginatedResult<MenuItemModel>> fetchFilteredProductsPage({
+    required List<String> itemIds,
+    required String filterType,
+    required String? filterValue,
+    required String sortOrder,
+    int page = 0,
+    int pageSize = ProductService.defaultPageSize,
+    bool forceRefresh = false,
+  }) async {
+    return PaginatedResult<MenuItemModel>(
+      items: const [],
+      page: page,
+      pageSize: pageSize,
+      hasMore: false,
+    );
   }
 
   @override

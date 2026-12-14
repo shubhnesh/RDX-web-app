@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../core/cache/paginated_result.dart';
 import '../models/product_model.dart';
 import '../services/product_service.dart';
 import 'filter_provider.dart';
@@ -95,24 +96,13 @@ final filteredProductsProvider =
 /// When [menuProvider] holds a Quick Pick subcategory (e.g. "Shake"),
 /// results are further narrowed to that subcategory.
 final menuProductsProvider = Provider<AsyncValue<List<ProductModel>>>((ref) {
-  final productsAsync = ref.watch(productsProvider);
+  final pageState = ref.watch(productsPaginationProvider);
   final query = ref.watch(searchQueryProvider).toLowerCase();
   final filterResult = ref.watch(menuFilterResultProvider);
   final quickPickSub = ref.watch(menuProvider);
 
-  List<ProductModel> presentResults(
-    List<ProductModel> products,
-    List<String>? serverIds,
-  ) {
-    final productsById = {for (final product in products) product.id: product};
-    final serverOrderedProducts = serverIds == null
-        ? products
-        : serverIds
-            .map((id) => productsById[id])
-            .whereType<ProductModel>()
-            .toList();
-
-    return serverOrderedProducts.where((product) {
+  List<ProductModel> presentResults(List<ProductModel> products) {
+    return products.where((product) {
       if (product.isDip || product.isConfiguredExtra) return false;
 
       final matchesQuery =
@@ -136,18 +126,23 @@ final menuProductsProvider = Provider<AsyncValue<List<ProductModel>>>((ref) {
     }).toList();
   }
 
-  if (filterResult == null) {
-    return productsAsync.whenData((products) => presentResults(products, null));
+  if (pageState.error != null && pageState.items.isEmpty) {
+    return AsyncError<List<ProductModel>>(
+      pageState.error!,
+      StackTrace.current,
+    );
+  }
+  if (pageState.isLoading && pageState.items.isEmpty) {
+    return const AsyncLoading<List<ProductModel>>();
   }
 
-  return filterResult.when(
-    data: (ids) => productsAsync.whenData(
-      (products) => presentResults(products, ids),
-    ),
-    loading: () => const AsyncLoading<List<ProductModel>>(),
-    error: (error, stackTrace) =>
-        AsyncError<List<ProductModel>>(error, stackTrace),
-  );
+  return filterResult?.when(
+        data: (_) => AsyncData(presentResults(pageState.items)),
+        loading: () => const AsyncLoading<List<ProductModel>>(),
+        error: (error, stackTrace) =>
+            AsyncError<List<ProductModel>>(error, stackTrace),
+      ) ??
+      AsyncData(presentResults(pageState.items));
 });
 
 // =============================================================================
@@ -203,15 +198,40 @@ class ProductsPaginationController extends StateNotifier<ProductsPageState> {
 
   final ProductService _service;
   static const pageSize = ProductService.defaultPageSize;
+  List<String>? _filterIds;
+  String? _filterType;
+  String? _filterValue;
+  String? _sortOrder;
+  int _loadGeneration = 0;
 
-  Future<void> loadInitial({bool forceRefresh = false}) async {
-    state = state.copyWith(isLoading: true, clearError: true);
+  Future<void> loadInitial({
+    bool forceRefresh = false,
+    List<String>? filterIds,
+    String? filterType,
+    String? filterValue,
+    String? sortOrder,
+  }) async {
+    final generation = ++_loadGeneration;
+    final filterChanged = (_filterIds == null) != (filterIds == null) ||
+        (filterIds != null &&
+            (_filterType != filterType ||
+                _filterValue != filterValue ||
+                _sortOrder != sortOrder));
+    _filterIds = filterIds;
+    _filterType = filterIds == null ? null : filterType;
+    _filterValue = filterIds == null ? null : filterValue;
+    _sortOrder = filterIds == null ? null : sortOrder;
+    state = state.copyWith(
+      items: filterChanged ? const [] : state.items,
+      page: filterChanged ? -1 : state.page,
+      hasMore: filterChanged ? true : state.hasMore,
+      isLoading: true,
+      clearError: true,
+      isFromCache: filterChanged ? false : state.isFromCache,
+    );
     try {
-      final result = await _service.fetchProductsPage(
-        page: 0,
-        pageSize: pageSize,
-        forceRefresh: forceRefresh,
-      );
+      final result = await _fetchPage(0, forceRefresh: forceRefresh);
+      if (generation != _loadGeneration) return;
       state = ProductsPageState(
         items: result.items,
         page: 0,
@@ -220,19 +240,19 @@ class ProductsPaginationController extends StateNotifier<ProductsPageState> {
         isFromCache: result.isFromCache,
       );
     } catch (e) {
+      if (generation != _loadGeneration) return;
       state = state.copyWith(isLoading: false, error: e.toString());
     }
   }
 
   Future<void> loadMore() async {
     if (!state.hasMore || state.isLoadingMore || state.isLoading) return;
+    final generation = _loadGeneration;
     state = state.copyWith(isLoadingMore: true, clearError: true);
     final nextPage = state.page + 1;
     try {
-      final result = await _service.fetchProductsPage(
-        page: nextPage,
-        pageSize: pageSize,
-      );
+      final result = await _fetchPage(nextPage);
+      if (generation != _loadGeneration) return;
       // Deduplicate by id when merging pages.
       final existingIds = state.items.map((p) => p.id).toSet();
       final merged = [
@@ -247,11 +267,42 @@ class ProductsPaginationController extends StateNotifier<ProductsPageState> {
         isFromCache: result.isFromCache,
       );
     } catch (e) {
+      if (generation != _loadGeneration) return;
       state = state.copyWith(isLoadingMore: false, error: e.toString());
     }
   }
 
-  Future<void> refresh() => loadInitial(forceRefresh: true);
+  Future<void> refresh({bool forceRefresh = true}) => loadInitial(
+        forceRefresh: forceRefresh,
+        filterIds: _filterIds,
+        filterType: _filterType,
+        filterValue: _filterValue,
+        sortOrder: _sortOrder,
+      );
+
+  Future<PaginatedResult<ProductModel>> _fetchPage(
+    int page, {
+    bool forceRefresh = false,
+  }) {
+    final filterIds = _filterIds;
+    if (filterIds == null) {
+      return _service.fetchProductsPage(
+        page: page,
+        pageSize: pageSize,
+        forceRefresh: forceRefresh,
+      );
+    }
+
+    return _service.fetchFilteredProductsPage(
+      itemIds: filterIds,
+      filterType: _filterType!,
+      filterValue: _filterValue,
+      sortOrder: _sortOrder!,
+      page: page,
+      pageSize: pageSize,
+      forceRefresh: forceRefresh,
+    );
+  }
 }
 
 final productsPaginationProvider =

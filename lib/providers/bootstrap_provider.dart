@@ -156,10 +156,9 @@ class AppRefreshController {
         break;
       case 1:
         await Future.wait([
-          force
-              ? _reloadStream(productsProvider)
-              : _reloadIfStale(
-                  productsProvider, CacheKeys.products, CacheTtl.products),
+          _ref
+              .read(productsPaginationProvider.notifier)
+              .refresh(forceRefresh: force),
           force
               ? _reloadStream(categoriesProvider)
               : _reloadIfStale(categoriesProvider, CacheKeys.categories,
