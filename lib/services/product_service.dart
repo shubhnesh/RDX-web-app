@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 
@@ -180,7 +182,7 @@ class ProductService {
     int pageSize,
   ) {
     final payload = _cache.getPayload(key);
-    if (payload is! Map) return null;
+    if (payload is! Map || payload['pageSize'] != pageSize) return null;
     final rawItems = payload['items'] as List<dynamic>? ?? const [];
     final items = rawItems
         .whereType<Map>()
@@ -352,8 +354,15 @@ class ProductService {
           return a.name.toLowerCase().compareTo(b.name.toLowerCase());
         });
         return list;
+      }).asyncMap((list) async {
+        final encoded = _encodeProducts(list);
+        final cached = _cache.getPayload(CacheKeys.products);
+        if (jsonEncode(cached) != jsonEncode(encoded)) {
+          await _invalidateDerivedProductCaches();
+        }
+        return list;
       }),
-      encode: (list) => list.map((p) => p.toJson()..['id'] = p.id).toList(),
+      encode: _encodeProducts,
       decode: (payload) {
         final raw = payload as List<dynamic>? ?? const [];
         return raw
@@ -362,6 +371,17 @@ class ProductService {
             .where((p) => p.isAvailable)
             .toList();
       },
+    );
+  }
+
+  List<Map<String, dynamic>> _encodeProducts(List<MenuItemModel> products) =>
+      products.map((product) => product.toJson()..['id'] = product.id).toList();
+
+  Future<void> _invalidateDerivedProductCaches() {
+    return _cache.removeWhere(
+      (key) =>
+          key.startsWith(CacheKeys.productsPagePrefix) ||
+          key.startsWith(CacheKeys.menuFilterResultsPrefix),
     );
   }
 }
