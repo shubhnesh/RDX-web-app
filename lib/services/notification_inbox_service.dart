@@ -226,6 +226,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 
 import '../core/errors/error_handler.dart';
 import '../models/customer_notification_model.dart';
+import '../models/menu_item_model.dart';
 
 class NotificationInboxService {
   NotificationInboxService({
@@ -347,18 +348,19 @@ class NotificationInboxService {
     StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? personalSub;
 
     QuerySnapshot<Map<String, dynamic>>? adminSnapshot;
-    QuerySnapshot<Map<String, dynamic>>? automaticSnapshot;
     QuerySnapshot<Map<String, dynamic>>? personalSnapshot;
+    List<QueryDocumentSnapshot<Map<String, dynamic>>>? automaticDocs;
     Object? adminError;
     Object? automaticError;
     Object? personalError;
+    var automaticGeneration = 0;
 
     void emit() {
       if (controller.isClosed) return;
 
       final docs = <QueryDocumentSnapshot<Map<String, dynamic>>>[
         if (adminSnapshot != null) ...adminSnapshot!.docs,
-        if (automaticSnapshot != null) ...automaticSnapshot!.docs,
+        if (automaticDocs != null) ...automaticDocs!,
         if (personalSnapshot != null) ...personalSnapshot!.docs,
       ];
 
@@ -389,6 +391,67 @@ class NotificationInboxService {
       controller.add(list.take(100).toList(growable: false));
     }
 
+    Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
+        filterAutomaticMessages(
+      QuerySnapshot<Map<String, dynamic>> snapshot,
+    ) async {
+      final menuNotifications = snapshot.docs.where(
+        (doc) => doc.data()['category'] == 'menu',
+      );
+      final itemIds = menuNotifications
+          .map((doc) => doc.data()['source_id'])
+          .whereType<String>()
+          .map((id) => id.trim())
+          .where((id) => id.isNotEmpty)
+          .toSet()
+          .toList();
+      final newItemIds = <String>{};
+
+      for (var start = 0; start < itemIds.length; start += 30) {
+        final itemSnapshot = await _firestore
+            .collection('menu_items')
+            .where(
+              FieldPath.documentId,
+              whereIn: itemIds.skip(start).take(30).toList(),
+            )
+            .get();
+        for (final item in itemSnapshot.docs) {
+          if (MenuItemModel.fromFirestore(item).isTaggedNew) {
+            newItemIds.add(item.id);
+          }
+        }
+      }
+
+      return snapshot.docs.where((doc) {
+        if (doc.data()['category'] != 'menu') return true;
+        final itemId = doc.data()['source_id'];
+        return itemId is String && newItemIds.contains(itemId.trim());
+      }).toList(growable: false);
+    }
+
+    void handleAutomaticError(
+      Object error,
+      StackTrace stackTrace, {
+      bool hasPartialData = false,
+    }) {
+      automaticError = error;
+      ErrorHandler.handle(
+        error,
+        stackTrace: stackTrace,
+        context: 'Notification inbox',
+        operation: 'load automatic notifications',
+      );
+      if (hasPartialData || adminSnapshot != null) {
+        emit();
+      } else if (personalSnapshot != null) {
+        emit();
+      } else if (adminError != null &&
+          personalError != null &&
+          !controller.isClosed) {
+        controller.addError(error, stackTrace);
+      }
+    }
+
     controller = StreamController<List<CustomerNotification>>(
       onListen: () {
         adminSub = adminBroadcasts.listen(
@@ -405,7 +468,7 @@ class NotificationInboxService {
               context: 'Notification inbox',
               operation: 'load admin broadcasts',
             );
-            if (automaticSnapshot != null) {
+            if (automaticDocs != null) {
               emit();
             } else if (personalSnapshot != null) {
               emit();
@@ -419,27 +482,33 @@ class NotificationInboxService {
 
         automaticSub = automaticMessages.listen(
           (snapshot) {
-            automaticSnapshot = snapshot;
-            automaticError = null;
-            emit();
+            final generation = ++automaticGeneration;
+            filterAutomaticMessages(snapshot).then(
+              (filtered) {
+                if (generation != automaticGeneration || controller.isClosed) {
+                  return;
+                }
+                automaticDocs = filtered;
+                automaticError = null;
+                emit();
+              },
+              onError: (Object error, StackTrace stackTrace) {
+                if (generation != automaticGeneration || controller.isClosed) {
+                  return;
+                }
+                automaticDocs = snapshot.docs
+                    .where((doc) => doc.data()['category'] != 'menu')
+                    .toList(growable: false);
+                handleAutomaticError(
+                  error,
+                  stackTrace,
+                  hasPartialData: true,
+                );
+              },
+            );
           },
           onError: (Object error, StackTrace stackTrace) {
-            automaticError = error;
-            ErrorHandler.handle(
-              error,
-              stackTrace: stackTrace,
-              context: 'Notification inbox',
-              operation: 'load automatic notifications',
-            );
-            if (adminSnapshot != null) {
-              emit();
-            } else if (personalSnapshot != null) {
-              emit();
-            } else if (adminError != null &&
-                personalError != null &&
-                !controller.isClosed) {
-              controller.addError(error, stackTrace);
-            }
+            handleAutomaticError(error, stackTrace);
           },
         );
 
@@ -457,7 +526,7 @@ class NotificationInboxService {
               context: 'Notification inbox',
               operation: 'load personal notifications',
             );
-            if (adminSnapshot != null || automaticSnapshot != null) {
+            if (adminSnapshot != null || automaticDocs != null) {
               emit();
             } else if (adminError != null &&
                 automaticError != null &&

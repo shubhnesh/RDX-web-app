@@ -158,6 +158,7 @@ class MenuItemModel {
 
   /// User-app UI helpers (not stored differently in Firestore).
   String get tag => tags.isNotEmpty ? tags.first.toUpperCase() : '';
+  bool get isTaggedNew => tags.any((tag) => tag.trim().toLowerCase() == 'new');
   String get dietaryTypeString => dietaryType.name; // veg | nonVeg | egg
   double get rating => 0.0;
   List<String> get preferences => const [];
