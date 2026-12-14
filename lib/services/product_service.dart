@@ -115,7 +115,8 @@ class ProductService {
       Query<Map<String, dynamic>> query = _col
           .orderBy('sort_order')
           .orderBy(FieldPath.documentId)
-          .limit(pageSize);
+          .limit(pageSize + 1);
+      var usesOffsetFallback = false;
 
       if (page > 0) {
         final previousKey = CacheKeys.productsPage(page - 1);
@@ -129,17 +130,20 @@ class ProductService {
         } else {
           // A direct page request without its preceding cursor is uncommon;
           // walk to the requested offset rather than returning a wrong page.
+          usesOffsetFallback = true;
           query = _col
               .orderBy('sort_order')
               .orderBy(FieldPath.documentId)
-              .limit(pageSize * (page + 1));
+              .limit(pageSize * (page + 1) + 1);
         }
       }
 
       final snapshot = await query.get();
       var docs = snapshot.docs;
-      if (page > 0 && docs.length > pageSize) {
+      if (usesOffsetFallback) {
         docs = docs.skip(page * pageSize).take(pageSize).toList();
+      } else {
+        docs = docs.take(pageSize).toList();
       }
 
       final items = docs
@@ -147,8 +151,10 @@ class ProductService {
           .where((p) => p.isAvailable)
           .toList();
 
-      final hasMore = snapshot.docs.length >= pageSize;
-      final lastDoc = snapshot.docs.isEmpty ? null : snapshot.docs.last;
+      final hasMore = usesOffsetFallback
+          ? snapshot.docs.length > (page + 1) * pageSize
+          : snapshot.docs.length > pageSize;
+      final lastDoc = docs.isEmpty ? null : docs.last;
 
       await _cache.put(key, {
         'items': _encodeProducts(items),
@@ -156,7 +162,7 @@ class ProductService {
         'pageSize': pageSize,
         if (lastDoc != null) ...{
           'lastSortOrder': lastDoc.data()['sort_order'] is num
-              ? (lastDoc.data()['sort_order'] as num).toInt()
+              ? lastDoc.data()['sort_order'] as num
               : 0,
           'lastId': lastDoc.id,
         },

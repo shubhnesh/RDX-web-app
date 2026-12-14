@@ -12,7 +12,7 @@ class ContactSupportScreen extends StatelessWidget {
 
   // Verified contact channels from the existing project.
   static const _phoneNumber = '+919528714534';
-  static const _emailAddress = 'kashyapshubhnesh@gmail.com';
+  static const _emailAddress = 'rdxfastfood@gmail.com';
 
   /// Support-themed hero image.
   static const _heroImageAsset = 'assets/images/support/support.png';
@@ -161,10 +161,9 @@ class ContactSupportScreen extends StatelessWidget {
             trailingLabel: 'Email',
             onTap: () => _launch(
               context,
-              Uri(
-                scheme: 'mailto',
-                path: _emailAddress,
-                queryParameters: {'subject': 'RDX Support Request'},
+              Uri.parse(
+                'mailto:$_emailAddress'
+                '?subject=${Uri.encodeComponent('RDX Support Request')}',
               ),
               'Could not open an email app.',
             ),
@@ -226,7 +225,7 @@ class ContactSupportScreen extends StatelessWidget {
                       SizedBox(height: context.h(8)),
                       const _TipLine(
                         text:
-                            'Long-press Call or Email tiles to copy the number or address.',
+                            'Long-press Call or Email tiles to copy the number or email address.',
                       ),
                     ],
                   ),
@@ -258,8 +257,7 @@ class ContactSupportScreen extends StatelessWidget {
           .httpsCallable('submitSupportRequest')
           .call({
         'subject': '$label support request',
-        'message':
-            'The user opened the $label contact option in the RDX app.',
+        'message': 'The user opened the $label contact option in the RDX app.',
         'category': 'customer_support',
       });
     } catch (_) {

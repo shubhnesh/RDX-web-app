@@ -264,6 +264,14 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
       configuredPreparationOptions,
       allProducts,
     );
+    final productTagOptions = allProducts
+        .expand((product) => product.tags)
+        .map((tag) => tag.trim())
+        .where((tag) => tag.isNotEmpty)
+        .toSet()
+        .toList()
+      ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    final tagsAsync = ref.watch(tagsProvider);
     final AsyncValue<List<String>> preparationOptionsAsync =
         preparationsAsync.when<AsyncValue<List<String>>>(
       data: (_) => AsyncData<List<String>>(preparationOptions),
@@ -275,19 +283,24 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
               : AsyncError<List<String>>(error, stackTrace),
     );
     final filterValueOptionsAsync = switch (filterType) {
-      MenuFilterType.tag => ref.watch(tagsProvider).whenData((tags) {
-          final values = <String>{
-            ...tags
-                .map((tag) => tag.name.trim())
-                .where((tag) => tag.isNotEmpty),
-            ...allProducts
-                .expand((product) => product.tags)
-                .map((tag) => tag.trim())
-                .where((tag) => tag.isNotEmpty),
-          }.toList()
-            ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
-          return values;
-        }),
+      MenuFilterType.tag => tagsAsync.when<AsyncValue<List<String>>>(
+          data: (tags) {
+            final values = <String>{
+              ...tags
+                  .map((tag) => tag.name.trim())
+                  .where((tag) => tag.isNotEmpty),
+              ...productTagOptions,
+            }.toList()
+              ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+            return AsyncData<List<String>>(values);
+          },
+          loading: () => productTagOptions.isNotEmpty
+              ? AsyncData<List<String>>(productTagOptions)
+              : const AsyncLoading<List<String>>(),
+          error: (error, stackTrace) => productTagOptions.isNotEmpty
+              ? AsyncData<List<String>>(productTagOptions)
+              : AsyncError<List<String>>(error, stackTrace),
+        ),
       MenuFilterType.preparation => preparationOptionsAsync,
       _ => ref.watch(filterValueOptionsProvider),
     };
