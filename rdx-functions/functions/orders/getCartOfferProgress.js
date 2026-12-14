@@ -164,6 +164,8 @@ function progressForFreebie(offer, offerId, lines, now) {
     isUnlocked: plan.rewardCount > 0,
     rewardCount: plan.rewardCount,
     qualifyingItemId: plan.qualifyingItemId,
+    qualifyingItemIds: plan.qualifyingItemIds,
+    qualifyingItemSizes: plan.qualifyingItemSizes,
     qualifyingItemQuantity: plan.qualifyingItemQuantity,
     remainingQuantity: plan.rewardCount > 0
       ? remainder === 0

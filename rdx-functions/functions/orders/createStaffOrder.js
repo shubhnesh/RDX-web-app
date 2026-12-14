@@ -20,6 +20,7 @@ const { requireRestaurantUser } = require("../auth/roles");
 const { generateOrderId } = require("./orderId");
 const { getFreebieRewardPlan } = require("./freebieRewards");
 const { calculatePromotionDiscount } = require("./promotionPricing");
+const { calculateOrderTotals } = require("./orderTotals");
 const razorpayPayments = require("./razorpayPayments");
 
 const db = admin.firestore();
@@ -385,11 +386,14 @@ exports.createStaffOrder = functions
       freebieOfferConfig = {
         title: String(offer.title || "Promotion").slice(0, 100),
         qualifyingItemId: rewardPlan.qualifyingItemId,
+        qualifyingItemIds: rewardPlan.qualifyingItemIds,
+        qualifyingItemSizes: rewardPlan.qualifyingItemSizes,
         qualifyingItemQuantity: rewardPlan.qualifyingItemQuantity,
         freeItemIds: rewardPlan.freeItemIds,
+        freeItemSizes: rewardPlan.freeItemSizes,
       };
 
-      for (const productId of rewardPlan.freeItemIds) {
+      for (const [index, productId] of rewardPlan.freeItemIds.entries()) {
         const productSnapshot = await db
           .collection("menu_items")
           .doc(productId)
@@ -407,12 +411,28 @@ exports.createStaffOrder = functions
             `${product.name || "A Freebie item"} is currently unavailable.`
           );
         }
+        const freeItemSize =
+          rewardPlan.freeItemSizes[index] || null;
+        if (
+          Array.isArray(product.sizes) &&
+          product.sizes.length > 0 &&
+          (!freeItemSize ||
+            !product.sizes.some(
+              (size) =>
+                String(size?.name || "").trim() === freeItemSize
+            ))
+        ) {
+          throw new functions.https.HttpsError(
+            "failed-precondition",
+            `${product.name || "A Freebie item"} has an invalid size.`
+          );
+        }
         orderItems.push({
           product_id: productId,
           name: product.name || "",
           quantity: rewardPlan.rewardCount,
           price: 0,
-          size: null,
+          size: freeItemSize,
           notes: `Freebie: ${String(offer.title || "Promotion").slice(0, 100)}`,
           spice_level: null,
           add_ons: [],
@@ -707,9 +727,6 @@ exports.createStaffOrder = functions
       }));
     }
 
-    const discountedSubtotal = round2(Math.max(itemTotal - couponDiscount, 0));
-    const taxes = round2((discountedSubtotal * gstPercent) / 100);
-
     const freeDelivery = freeDeliveryAbove > 0 && itemTotal >= freeDeliveryAbove;
     const deliveryFee =
       feesOn && isDelivery && !freeDelivery ? round2(deliveryFeeBase) : 0;
@@ -730,9 +747,14 @@ exports.createStaffOrder = functions
         ? round2(longDistanceFeeValue)
         : 0;
 
-    const total = round2(
-      discountedSubtotal + taxes + deliveryFee + lateNightFee + longDistanceFee
-    );
+    const { taxes, total } = calculateOrderTotals({
+      itemTotal,
+      gstPercent,
+      couponDiscount,
+      deliveryFee,
+      lateNightFee,
+      longDistanceFee,
+    });
 
     const method = paymentIntent
       ? "online"
@@ -779,9 +801,14 @@ exports.createStaffOrder = functions
       freebie_title: freebieOfferConfig?.title || null,
       freebie_qualifying_item_id:
         freebieOfferConfig?.qualifyingItemId || null,
+      freebie_qualifying_item_ids:
+        freebieOfferConfig?.qualifyingItemIds || null,
+      freebie_qualifying_item_sizes:
+        freebieOfferConfig?.qualifyingItemSizes || null,
       freebie_qualifying_item_quantity:
         freebieOfferConfig?.qualifyingItemQuantity || null,
       freebie_item_ids: freebieOfferConfig?.freeItemIds || [],
+      freebie_item_sizes: freebieOfferConfig?.freeItemSizes || [],
       created_by: uid,
       created_at: admin.firestore.FieldValue.serverTimestamp(),
       updated_at: admin.firestore.FieldValue.serverTimestamp(),

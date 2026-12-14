@@ -36,6 +36,7 @@ const { computeEarnPoints } = require("../rewards/earnOnDelivery");
 const { generateOrderId } = require("./orderId");
 const { getExtraScope, isExtraProduct } = require("./extraItems");
 const { calculatePromotionDiscount } = require("./promotionPricing");
+const { calculateOrderTotals } = require("./orderTotals");
 const { getFreebieRewardPlan } = require("./freebieRewards");
 const {
   buildAdminOrderNotification,
@@ -317,10 +318,23 @@ function toOrderResponse(orderId, order) {
     freebie_title: order.freebie_title || null,
     freebie_qualifying_item_id:
       order.freebie_qualifying_item_id || null,
+    freebie_qualifying_item_ids: Array.isArray(
+      order.freebie_qualifying_item_ids
+    )
+      ? order.freebie_qualifying_item_ids
+      : null,
+    freebie_qualifying_item_sizes: Array.isArray(
+      order.freebie_qualifying_item_sizes
+    )
+      ? order.freebie_qualifying_item_sizes
+      : null,
     freebie_qualifying_item_quantity:
       Number(order.freebie_qualifying_item_quantity) || null,
     freebie_item_ids: Array.isArray(order.freebie_item_ids)
       ? order.freebie_item_ids
+      : [],
+    freebie_item_sizes: Array.isArray(order.freebie_item_sizes)
+      ? order.freebie_item_sizes
       : [],
     reward_points_used: Number(order.reward_points_used) || 0,
     reward_discount: Number(order.reward_discount) || 0,
@@ -951,9 +965,7 @@ exports.createUserOrder = functions
       const isFreebie =
         offer.offer_type === "freebie" || offer.is_freebie === true;
       if (isFreebie) {
-        const rewardPlan = getFreebieRewardPlan(orderItems, offer, {
-          countAllCartItems: true,
-        });
+        const rewardPlan = getFreebieRewardPlan(orderItems, offer);
         if (!rewardPlan.valid) {
           throw new functions.https.HttpsError(
             "failed-precondition",
@@ -970,11 +982,14 @@ exports.createUserOrder = functions
         freebieOfferConfig = {
           title: String(offer.title || "Promotion").slice(0, 100),
           qualifyingItemId: rewardPlan.qualifyingItemId,
+          qualifyingItemIds: rewardPlan.qualifyingItemIds,
+          qualifyingItemSizes: rewardPlan.qualifyingItemSizes,
           qualifyingItemQuantity: rewardPlan.qualifyingItemQuantity,
           freeItemIds: rewardPlan.freeItemIds,
+          freeItemSizes: rewardPlan.freeItemSizes,
         };
 
-        for (const productId of rewardPlan.freeItemIds) {
+        for (const [index, productId] of rewardPlan.freeItemIds.entries()) {
           let product = productsById.get(productId);
           if (!product) {
             const productSnapshot = await db
@@ -997,6 +1012,22 @@ exports.createUserOrder = functions
               `${product.name || "A Freebie item"} is currently unavailable.`
             );
           }
+          const freeItemSize =
+            rewardPlan.freeItemSizes[index] || null;
+          if (
+            Array.isArray(product.sizes) &&
+            product.sizes.length > 0 &&
+            (!freeItemSize ||
+              !product.sizes.some(
+                (size) =>
+                  String(size?.name || "").trim() === freeItemSize
+              ))
+          ) {
+            throw new functions.https.HttpsError(
+              "failed-precondition",
+              `${product.name || "A Freebie item"} has an invalid size.`
+            );
+          }
 
           orderItems.push({
             product_id: productId,
@@ -1004,7 +1035,7 @@ exports.createUserOrder = functions
             quantity: rewardPlan.rewardCount,
             price: 0,
             image: product.image || product.image_url || "",
-            size: null,
+            size: freeItemSize,
             notes: `Freebie: ${String(offer.title || "Promotion").slice(0, 100)}`,
             spice_level: null,
             add_ons: [],
@@ -1170,9 +1201,14 @@ exports.createUserOrder = functions
       freebie_title: freebieOfferConfig?.title || null,
       freebie_qualifying_item_id:
         freebieOfferConfig?.qualifyingItemId || null,
+      freebie_qualifying_item_ids:
+        freebieOfferConfig?.qualifyingItemIds || null,
+      freebie_qualifying_item_sizes:
+        freebieOfferConfig?.qualifyingItemSizes || null,
       freebie_qualifying_item_quantity:
         freebieOfferConfig?.qualifyingItemQuantity || null,
       freebie_item_ids: freebieOfferConfig?.freeItemIds || [],
+      freebie_item_sizes: freebieOfferConfig?.freeItemSizes || [],
       reward_points_refunded: 0,
       reward_points_reversed: 0,
       delivery_fee: finalDeliveryFee,
@@ -1340,14 +1376,15 @@ exports.createUserOrder = functions
         const rewardPointsEarned = rewardPointsUsed > 0
           ? 0
           : potentialRewardPointsEarned;
-        const taxableAmount = Math.max(afterCoupon - rewardDiscount, 0);
-        const taxes = (taxableAmount * gstPercent) / 100;
-        const total =
-          taxableAmount +
-          taxes +
-          finalDeliveryFee +
-          lateNightFee +
-          longDistanceFee;
+        const { taxes, total } = calculateOrderTotals({
+          itemTotal,
+          gstPercent,
+          couponDiscount,
+          rewardDiscount,
+          deliveryFee: finalDeliveryFee,
+          lateNightFee,
+          longDistanceFee,
+        });
         const newBalance =
           balance - rewardPointsUsed + rewardPointsEarned;
         const now = admin.firestore.FieldValue.serverTimestamp();

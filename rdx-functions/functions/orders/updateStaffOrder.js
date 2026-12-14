@@ -271,9 +271,12 @@ exports.updateStaffOrder = functions
       if (builtItems != null && order.freebie_offer_id) {
         const rewardPlan = getFreebieRewardPlan(builtItems, {
           qualifying_item_id: order.freebie_qualifying_item_id,
+          qualifying_item_ids: order.freebie_qualifying_item_ids,
+          qualifying_item_sizes: order.freebie_qualifying_item_sizes,
           qualifying_item_quantity:
             order.freebie_qualifying_item_quantity,
           free_item_ids: order.freebie_item_ids,
+          free_item_sizes: order.freebie_item_sizes,
         });
         if (!rewardPlan.valid || rewardPlan.rewardCount < 1) {
           throw new functions.https.HttpsError(
