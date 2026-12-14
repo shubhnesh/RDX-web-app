@@ -118,6 +118,10 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
   }) async {
     final requestSequence = ++_filterRequestSequence;
     final resultController = ref.read(menuFilterResultProvider.notifier);
+
+    ref.read(selectedFilterTypeProvider.notifier).state = filterType;
+    ref.read(selectedFilterValueProvider.notifier).state = filterValue;
+    ref.read(selectedMenuSortOrderProvider.notifier).state = sortOrder;
     resultController.state = const AsyncLoading<List<String>>();
 
     try {
@@ -128,9 +132,6 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
           );
       if (!mounted || requestSequence != _filterRequestSequence) return false;
 
-      ref.read(selectedFilterTypeProvider.notifier).state = filterType;
-      ref.read(selectedFilterValueProvider.notifier).state = filterValue;
-      ref.read(selectedMenuSortOrderProvider.notifier).state = sortOrder;
       ref.read(menuProvider.notifier).state = null;
       resultController.state = AsyncData(itemIds);
       return true;
