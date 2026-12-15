@@ -30,38 +30,20 @@ Future<void> _initializeApp() async {
       await Firebase.initializeApp();
     }
     await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
-    if (!kIsWeb) {
-      switch (defaultTargetPlatform) {
-        case TargetPlatform.android:
-          await FirebaseAppCheck.instance.activate(
-            androidProvider: kDebugMode
-                ? AndroidProvider.debug
-                : AndroidProvider.playIntegrity,
-          );
-          debugPrint(
-            '[AppCheck] Activated Android '
-            '${kDebugMode ? 'debug' : 'Play Integrity'} provider.',
-          );
-          break;
-        case TargetPlatform.iOS:
-          await FirebaseAppCheck.instance.activate(
-            appleProvider: kDebugMode
-                ? AppleProvider.debug
-                : AppleProvider.appAttestWithDeviceCheckFallback,
-          );
-          debugPrint(
-            '[AppCheck] Activated Apple '
-            '${kDebugMode ? 'debug' : 'App Attest'} provider.',
-          );
-          break;
-        default:
-          break;
-      }
-    }
+    await _activateAppCheck();
     await Hive.initFlutter();
     await Hive.openBox<bool>(StorageKeys.preferencesBox);
     await Hive.openBox<String>(StorageKeys.themePreferencesBox);
-    await NotificationService.instance.initialize();
+    try {
+      await NotificationService.instance.initialize();
+    } on Exception catch (error, stackTrace) {
+      ErrorHandler.handle(
+        error,
+        stackTrace: stackTrace,
+        context: 'App startup',
+        operation: 'initialize notifications',
+      );
+    }
     await CacheService.instance.init();
 
     runApp(
@@ -77,6 +59,48 @@ Future<void> _initializeApp() async {
       context: 'App startup',
     );
     runApp(const StartupErrorApp(onRetry: _initializeApp));
+  }
+}
+
+Future<void> _activateAppCheck() async {
+  if (kIsWeb) return;
+
+  try {
+    switch (defaultTargetPlatform) {
+      case TargetPlatform.android:
+        await FirebaseAppCheck.instance.activate(
+          androidProvider: kDebugMode
+              ? AndroidProvider.debug
+              : AndroidProvider.playIntegrity,
+        );
+        debugPrint(
+          '[AppCheck] Activated Android '
+          '${kDebugMode ? 'debug' : 'Play Integrity'} provider.',
+        );
+        break;
+      case TargetPlatform.iOS:
+        await FirebaseAppCheck.instance.activate(
+          appleProvider: kDebugMode
+              ? AppleProvider.debug
+              : AppleProvider.appAttestWithDeviceCheckFallback,
+        );
+        debugPrint(
+          '[AppCheck] Activated Apple '
+          '${kDebugMode ? 'debug' : 'App Attest'} provider.',
+        );
+        break;
+      default:
+        break;
+    }
+  } on Exception catch (error, stackTrace) {
+    // App Check remains enforced by Firebase; an activation failure must not
+    // prevent the app from opening its cached/offline UI.
+    ErrorHandler.handle(
+      error,
+      stackTrace: stackTrace,
+      context: 'App startup',
+      operation: 'activate Firebase App Check',
+    );
   }
 }
 
