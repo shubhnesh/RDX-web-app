@@ -17,10 +17,16 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   ErrorHandler.install();
 
-  await _initializeApp();
+  try {
+    await _initializeApp();
+    _runMainApp();
+  } catch (_) {
+    _runStartupErrorApp();
+  }
 }
 
 Future<void> _initializeApp() async {
+  var startupOperation = 'initialize Firebase';
   try {
     // Firebase reads its config directly from the native platform files:
     //   Android -> android/app/google-services.json
@@ -29,37 +35,65 @@ Future<void> _initializeApp() async {
     if (Firebase.apps.isEmpty) {
       await Firebase.initializeApp();
     }
-    await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
-    await _activateAppCheck();
-    await Hive.initFlutter();
-    await Hive.openBox<bool>(StorageKeys.preferencesBox);
-    await Hive.openBox<String>(StorageKeys.themePreferencesBox);
+    startupOperation = 'set preferred orientation';
     try {
-      await NotificationService.instance.initialize();
-    } on Exception catch (error, stackTrace) {
+      await SystemChrome.setPreferredOrientations(
+        [DeviceOrientation.portraitUp],
+      );
+    } catch (error, stackTrace) {
       ErrorHandler.handle(
         error,
         stackTrace: stackTrace,
         context: 'App startup',
-        operation: 'initialize notifications',
+        operation: startupOperation,
       );
     }
+    startupOperation = 'activate Firebase App Check';
+    await _activateAppCheck();
+    startupOperation = 'initialize local storage';
+    await Hive.initFlutter();
+    await Hive.openBox<bool>(StorageKeys.preferencesBox);
+    await Hive.openBox<String>(StorageKeys.themePreferencesBox);
+    startupOperation = 'initialize notifications';
+    try {
+      await NotificationService.instance.initialize();
+    } catch (error, stackTrace) {
+      ErrorHandler.handle(
+        error,
+        stackTrace: stackTrace,
+        context: 'App startup',
+        operation: startupOperation,
+      );
+    }
+    startupOperation = 'initialize local cache';
     await CacheService.instance.init();
-
-    runApp(
-      const ProviderScope(
-        observers: [AppErrorProviderObserver()],
-        child: RdxApp(),
-      ),
-    );
   } catch (error, stackTrace) {
     ErrorHandler.handle(
       error,
       stackTrace: stackTrace,
       context: 'App startup',
+      operation: startupOperation,
     );
-    runApp(const StartupErrorApp(onRetry: _initializeApp));
+    Error.throwWithStackTrace(error, stackTrace);
   }
+}
+
+Future<void> _retryStartup() async {
+  await _initializeApp();
+  _runMainApp();
+}
+
+void _runMainApp() {
+  runApp(
+    const ProviderScope(
+      observers: [AppErrorProviderObserver()],
+      child: RdxApp(),
+    ),
+  );
+}
+
+void _runStartupErrorApp() {
+  runApp(const StartupErrorApp(onRetry: _retryStartup));
 }
 
 Future<void> _activateAppCheck() async {
@@ -92,7 +126,7 @@ Future<void> _activateAppCheck() async {
       default:
         break;
     }
-  } on Exception catch (error, stackTrace) {
+  } catch (error, stackTrace) {
     // App Check remains enforced by Firebase; an activation failure must not
     // prevent the app from opening its cached/offline UI.
     ErrorHandler.handle(
