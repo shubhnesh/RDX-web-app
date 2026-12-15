@@ -31,10 +31,11 @@ class OrderHistoryTab extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final ordersAsync = ref.watch(orderHistoryProvider);
+    final pageState = ref.watch(ordersPaginationProvider);
+    final ordersAsync = ref.watch(paginatedOrderHistoryProvider);
     final screenError = screenErrorForValues(
       values: <AsyncValue<dynamic>>[ordersAsync],
-      onRetry: () => ref.invalidate(userOrdersProvider),
+      onRetry: () => ref.read(ordersPaginationProvider.notifier).refresh(),
     );
     if (screenError != null) {
       return Scaffold(
@@ -57,7 +58,8 @@ class OrderHistoryTab extends ConsumerWidget {
                 Text('Could not load orders',
                     style: AppTextStyles.body(context)),
                 TextButton(
-                  onPressed: () => ref.invalidate(userOrdersProvider),
+                  onPressed: () =>
+                      ref.read(ordersPaginationProvider.notifier).refresh(),
                   child: const Text('Retry'),
                 ),
               ],
@@ -112,7 +114,7 @@ class OrderHistoryTab extends ConsumerWidget {
                 icon: Icons.receipt_long_rounded,
               ),
               SizedBox(height: context.h(14)),
-              if (pastOrders.isEmpty)
+              if (pastOrders.isEmpty && !pageState.hasMore)
                 _ordersEmptyState(
                   context,
                   icon: Icons.restaurant_menu_rounded,
@@ -128,6 +130,27 @@ class OrderHistoryTab extends ConsumerWidget {
                       : _pastOrderCard(context, order),
                 ),
               ),
+              if (pageState.hasMore)
+                Center(
+                  child: TextButton(
+                    onPressed: pageState.isLoading || pageState.isLoadingMore
+                        ? null
+                        : () => ref
+                            .read(ordersPaginationProvider.notifier)
+                            .loadMore(),
+                    child: pageState.isLoading || pageState.isLoadingMore
+                        ? const SizedBox(
+                            height: 20,
+                            width: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : Text(
+                            pageState.error == null
+                                ? 'Load more orders'
+                                : 'Retry loading orders',
+                          ),
+                  ),
+                ),
               SizedBox(height: context.h(24)),
             ],
           );

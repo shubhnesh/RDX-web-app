@@ -5,6 +5,24 @@ import 'package:flutter/foundation.dart';
 
 import '../models/order_model.dart';
 
+class UserOrdersPageCursor {
+  const UserOrdersPageCursor(this.document);
+
+  final DocumentSnapshot<Map<String, dynamic>> document;
+}
+
+class UserOrdersPage {
+  const UserOrdersPage({
+    required this.items,
+    required this.hasMore,
+    this.nextCursor,
+  });
+
+  final List<OrderModel> items;
+  final bool hasMore;
+  final UserOrdersPageCursor? nextCursor;
+}
+
 /// Complete Admin OrderService.
 ///
 /// • createStaffOrder / settleOrder  → Cloud Functions (secure)
@@ -298,6 +316,46 @@ class OrderService {
       return orders;
     });
   }
+
+  /// Fetches a page of orders belonging to the signed-in customer.
+  Future<UserOrdersPage> fetchUserOrdersPage({
+    UserOrdersPageCursor? cursor,
+    int pageSize = defaultUserOrdersPageSize,
+  }) async {
+    if (pageSize < 1) {
+      throw ArgumentError.value(pageSize, 'pageSize', 'Must be positive.');
+    }
+
+    final userId = _auth.currentUser?.uid;
+    if (userId == null || userId.trim().isEmpty) {
+      return const UserOrdersPage(items: [], hasMore: false);
+    }
+
+    Query<Map<String, dynamic>> query = _ordersCol
+        .where('customer_id', isEqualTo: userId)
+        .orderBy('created_at', descending: true)
+        .orderBy(FieldPath.documentId, descending: true)
+        .limit(pageSize + 1);
+    if (cursor != null) {
+      query = query.startAfterDocument(cursor.document);
+    }
+
+    final snapshot = await query.get();
+    final hasMore = snapshot.docs.length > pageSize;
+    final pageDocs = snapshot.docs.take(pageSize).toList();
+    final items = pageDocs
+        .map(OrderModel.fromFirestore)
+        .where((order) => order.status != OrderStatus.paymentPending)
+        .toList();
+
+    return UserOrdersPage(
+      items: items,
+      hasMore: hasMore,
+      nextCursor: pageDocs.isEmpty ? null : UserOrdersPageCursor(pageDocs.last),
+    );
+  }
+
+  static const int defaultUserOrdersPageSize = 20;
 
   Future<OrderModel?> fetchOrderById(String id) async {
     final doc = await _ordersCol.doc(id).get();

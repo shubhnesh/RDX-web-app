@@ -28,12 +28,21 @@ import '../../widgets/screen_loading_shimmers.dart';
 
 const double _cartProductCardImageHeight = 120;
 const double _cartProductCardReservedTagHeight = 32;
+const int _cartItemsPageSize = 8;
+const int _cartAddOnPageSize = 8;
 
-class CartScreen extends ConsumerWidget {
+class CartScreen extends ConsumerStatefulWidget {
   const CartScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<CartScreen> createState() => _CartScreenState();
+}
+
+class _CartScreenState extends ConsumerState<CartScreen> {
+  int _visibleCartItemCount = _cartItemsPageSize;
+
+  @override
+  Widget build(BuildContext context) {
     final cart = ref.watch(cartControllerProvider);
     final isCartHydrated = ref.watch(cartHydratedProvider);
     final total = ref.watch(cartTotalProvider);
@@ -101,72 +110,93 @@ class CartScreen extends ConsumerWidget {
                                 final cardWidth =
                                     (constraints.maxWidth - spacing) / 2;
 
-                                return Wrap(
-                                  spacing: spacing,
-                                  runSpacing: context.h(8),
-                                  children: cart
-                                      .map(
-                                        (item) => SizedBox(
-                                          width: cardWidth,
-                                          height: context.h(284),
-                                          child: _CartProductCard(
-                                            item: item,
-                                            onTap: () {
-                                              debugPrint(
-                                                '[CartScreen] Open product '
-                                                '${item.product.id} from cart.',
-                                              );
-                                              context.pushNamed(
-                                                'productDetail',
-                                                extra: item.product,
-                                              );
-                                            },
-                                            onRemove: () => unawaited(
-                                              _runCartMutation(
-                                                context,
-                                                'remove ${item.lineKey}',
-                                                () => ref
-                                                    .read(
-                                                      cartControllerProvider
-                                                          .notifier,
-                                                    )
-                                                    .removeProduct(
-                                                      item.lineKey,
-                                                    ),
+                                return Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    Wrap(
+                                      spacing: spacing,
+                                      runSpacing: context.h(8),
+                                      children: cart
+                                          .take(_visibleCartItemCount)
+                                          .map(
+                                            (item) => SizedBox(
+                                              width: cardWidth,
+                                              height: context.h(284),
+                                              child: _CartProductCard(
+                                                item: item,
+                                                onTap: () {
+                                                  debugPrint(
+                                                    '[CartScreen] Open '
+                                                    'product '
+                                                    '${item.product.id} '
+                                                    'from cart.',
+                                                  );
+                                                  context.pushNamed(
+                                                    'productDetail',
+                                                    extra: item.product,
+                                                  );
+                                                },
+                                                onRemove: () => unawaited(
+                                                  _runCartMutation(
+                                                    context,
+                                                    'remove ${item.lineKey}',
+                                                    () => ref
+                                                        .read(
+                                                          cartControllerProvider
+                                                              .notifier,
+                                                        )
+                                                        .removeProduct(
+                                                          item.lineKey,
+                                                        ),
+                                                  ),
+                                                ),
+                                                onDecrease: () => unawaited(
+                                                  _runCartMutation(
+                                                    context,
+                                                    'decrease ${item.lineKey}',
+                                                    () => ref
+                                                        .read(
+                                                          cartControllerProvider
+                                                              .notifier,
+                                                        )
+                                                        .decrementQuantity(
+                                                          item.lineKey,
+                                                        ),
+                                                  ),
+                                                ),
+                                                onIncrease: () => unawaited(
+                                                  _runCartMutation(
+                                                    context,
+                                                    'increase ${item.lineKey}',
+                                                    () => ref
+                                                        .read(
+                                                          cartControllerProvider
+                                                              .notifier,
+                                                        )
+                                                        .incrementQuantity(
+                                                          item.lineKey,
+                                                        ),
+                                                  ),
+                                                ),
                                               ),
                                             ),
-                                            onDecrease: () => unawaited(
-                                              _runCartMutation(
-                                                context,
-                                                'decrease ${item.lineKey}',
-                                                () => ref
-                                                    .read(
-                                                      cartControllerProvider
-                                                          .notifier,
-                                                    )
-                                                    .decrementQuantity(
-                                                      item.lineKey,
-                                                    ),
-                                              ),
-                                            ),
-                                            onIncrease: () => unawaited(
-                                              _runCartMutation(
-                                                context,
-                                                'increase ${item.lineKey}',
-                                                () => ref
-                                                    .read(
-                                                      cartControllerProvider
-                                                          .notifier,
-                                                    )
-                                                    .incrementQuantity(
-                                                      item.lineKey,
-                                                    ),
-                                              ),
-                                            ),
+                                          )
+                                          .toList(),
+                                    ),
+                                    if (cart.length > _visibleCartItemCount)
+                                      Center(
+                                        child: TextButton(
+                                          onPressed: () => setState(() {
+                                            _visibleCartItemCount +=
+                                                _cartItemsPageSize;
+                                          }),
+                                          child: const Text(
+                                            'Load more cart items',
                                           ),
                                         ),
-                                      )
-                                      .toList(),
+                                      ),
+                                  ],
                                 );
                               },
                             ),
@@ -317,13 +347,22 @@ class CartScreen extends ConsumerWidget {
   }
 }
 
-class _CartAddOnSection extends ConsumerWidget {
+class _CartAddOnSection extends ConsumerStatefulWidget {
   final List<CartItemModel> cart;
 
   const _CartAddOnSection({required this.cart});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_CartAddOnSection> createState() => _CartAddOnSectionState();
+}
+
+class _CartAddOnSectionState extends ConsumerState<_CartAddOnSection> {
+  int _visibleRecommendedCount = _cartAddOnPageSize;
+  int _visibleDipCount = _cartAddOnPageSize;
+
+  @override
+  Widget build(BuildContext context) {
+    final cart = widget.cart;
     final products = ref.watch(productsProvider).asData?.value ?? const [];
     final categories = ref.watch(categoriesProvider).asData?.value ?? const [];
     final serverProgressAsync = ref.watch(serverCartOfferProgressProvider);
@@ -394,6 +433,10 @@ class _CartAddOnSection extends ConsumerWidget {
             : a.name.toLowerCase().compareTo(b.name.toLowerCase());
       });
 
+    final visibleRecommendedProducts =
+        recommendedProducts.take(_visibleRecommendedCount).toList();
+    final visibleDipProducts = dipProducts.take(_visibleDipCount).toList();
+
     debugPrint(
       '[CartScreen] add-ons: products=${products.length}, '
       'dips=${dipProducts.length}, '
@@ -456,27 +499,29 @@ class _CartAddOnSection extends ConsumerWidget {
               height: context.h(278),
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
-                itemCount: recommendedProducts.take(8).length,
+                itemCount: visibleRecommendedProducts.length,
                 separatorBuilder: (_, __) => SizedBox(width: context.w(10)),
                 itemBuilder: (context, index) => _AddOnCard(
-                  product: recommendedProducts[index],
+                  product: visibleRecommendedProducts[index],
                   onAdd: () => unawaited(
                     _runCartMutation(
                       context,
-                      'add recommended ${recommendedProducts[index].id}',
+                      'add recommended '
+                      '${visibleRecommendedProducts[index].id}',
                       () => ref
                           .read(cartControllerProvider.notifier)
-                          .addProduct(recommendedProducts[index]),
+                          .addProduct(visibleRecommendedProducts[index]),
                     ),
                   ),
                   onAddSized: (size, quantity) => unawaited(
                     _runCartMutation(
                       context,
-                      'add recommended ${recommendedProducts[index].id} '
+                      'add recommended '
+                      '${visibleRecommendedProducts[index].id} '
                       'size=${size.name} quantity=$quantity',
                       () =>
                           ref.read(cartControllerProvider.notifier).addProduct(
-                                recommendedProducts[index],
+                                visibleRecommendedProducts[index],
                                 quantity: quantity,
                                 selectedSize: size.name,
                               ),
@@ -485,6 +530,15 @@ class _CartAddOnSection extends ConsumerWidget {
                 ),
               ),
             ),
+            if (recommendedProducts.length > _visibleRecommendedCount)
+              Center(
+                child: TextButton(
+                  onPressed: () => setState(() {
+                    _visibleRecommendedCount += _cartAddOnPageSize;
+                  }),
+                  child: const Text('Load more recommendations'),
+                ),
+              ),
             if (dipProducts.isNotEmpty || extraMatches.isNotEmpty)
               SizedBox(height: context.h(20)),
           ],
@@ -498,10 +552,10 @@ class _CartAddOnSection extends ConsumerWidget {
               height: context.h(278),
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
-                itemCount: dipProducts.length,
+                itemCount: visibleDipProducts.length,
                 separatorBuilder: (_, __) => SizedBox(width: context.w(10)),
                 itemBuilder: (context, index) {
-                  final product = dipProducts[index];
+                  final product = visibleDipProducts[index];
                   return _AddOnCard(
                     product: product,
                     onAdd: () => unawaited(
@@ -531,6 +585,15 @@ class _CartAddOnSection extends ConsumerWidget {
                 },
               ),
             ),
+            if (dipProducts.length > _visibleDipCount)
+              Center(
+                child: TextButton(
+                  onPressed: () => setState(() {
+                    _visibleDipCount += _cartAddOnPageSize;
+                  }),
+                  child: const Text('Load more dips'),
+                ),
+              ),
             if (extraMatches.isNotEmpty) SizedBox(height: context.h(20)),
           ],
           if (extraMatches.isNotEmpty) ...[
