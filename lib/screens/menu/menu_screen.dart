@@ -24,6 +24,7 @@ import '../../widgets/empty_state_message.dart';
 import '../../widgets/rdx_search_bar.dart';
 import '../../widgets/priority_bottom_sheet.dart';
 import '../../widgets/custom_button.dart';
+import '../../widgets/fade_rise_in.dart';
 import 'widgets/menu_item_card.dart';
 import '../../widgets/screen_loading_shimmers.dart';
 
@@ -37,8 +38,22 @@ class MenuScreen extends ConsumerStatefulWidget {
 class _MenuScreenState extends ConsumerState<MenuScreen> {
   final _searchController = TextEditingController();
   int _filterRequestSequence = 0;
+  int _lastBrowseRequest = 0;
   double _headerBackgroundProgress = 0;
   bool _isSchedulingEmptyPageLoad = false;
+  bool _isSearchActive = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _lastBrowseRequest = ref.read(menuBrowseRequestProvider);
+    _isSearchActive = ref.read(searchQueryProvider).trim().isNotEmpty;
+    if (ref.read(menuProvider)?.trim().isNotEmpty == true) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_reloadMenuPage(loadAll: true));
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -64,31 +79,49 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
 
   void _submitSearch([String? value]) {
     final query = (value ?? _searchController.text).trim();
+    _isSearchActive = query.isNotEmpty;
     ref.read(searchQueryProvider.notifier).state = query;
-    unawaited(_reloadMenuPage());
+    final hasQuickPick = ref.read(menuProvider)?.trim().isNotEmpty == true;
+    unawaited(_reloadMenuPage(loadAll: query.isNotEmpty || hasQuickPick));
   }
 
   void _clearSearch() {
+    _isSearchActive = false;
     ref.read(searchQueryProvider.notifier).state = '';
-    unawaited(_reloadMenuPage());
+    unawaited(
+      _reloadMenuPage(
+        loadAll: ref.read(menuProvider)?.trim().isNotEmpty == true,
+      ),
+    );
   }
 
-  Future<void> _reloadMenuPage({bool forceRefresh = false}) {
+  void _onSearchChanged(String value) {
+    if (value.trim().isNotEmpty) {
+      _isSearchActive = true;
+    }
+    setState(() {});
+  }
+
+  Future<void> _reloadMenuPage({
+    bool forceRefresh = false,
+    bool loadAll = false,
+  }) async {
+    final pagination = ref.read(productsPaginationProvider.notifier);
     final filterResult = ref.read(menuFilterResultProvider);
     final filterIds = filterResult?.valueOrNull;
     if (filterIds == null) {
-      return ref
-          .read(productsPaginationProvider.notifier)
-          .loadInitial(forceRefresh: forceRefresh);
+      await pagination.loadInitial(forceRefresh: forceRefresh);
+    } else {
+      await pagination.loadInitial(
+        forceRefresh: forceRefresh,
+        filterIds: filterIds,
+        filterType: ref.read(selectedFilterTypeProvider).name,
+        filterValue: ref.read(selectedFilterValueProvider),
+        sortOrder: ref.read(selectedMenuSortOrderProvider).name,
+      );
     }
 
-    return ref.read(productsPaginationProvider.notifier).loadInitial(
-          forceRefresh: forceRefresh,
-          filterIds: filterIds,
-          filterType: ref.read(selectedFilterTypeProvider).name,
-          filterValue: ref.read(selectedFilterValueProvider),
-          sortOrder: ref.read(selectedMenuSortOrderProvider).name,
-        );
+    if (loadAll && mounted) await pagination.loadAll();
   }
 
   void _loadMoreUntilProductsAreAvailable() {
@@ -109,7 +142,9 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
   }
 
   bool _onScrollNotification(ScrollNotification notification) {
-    if (notification is ScrollUpdateNotification) {
+    if (notification is ScrollUpdateNotification &&
+        notification.metrics.axis == Axis.vertical &&
+        notification.depth == 0) {
       final progress =
           (notification.metrics.pixels / context.h(56)).clamp(0.0, 1.0);
       if (progress != _headerBackgroundProgress) {
@@ -117,6 +152,8 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
       }
     }
     if (notification is ScrollUpdateNotification &&
+        notification.metrics.axis == Axis.vertical &&
+        notification.depth == 0 &&
         notification.metrics.extentAfter < context.h(500)) {
       final pageState = ref.read(productsPaginationProvider);
       if (pageState.hasMore &&
@@ -235,8 +272,23 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final browseRequest = ref.watch(menuBrowseRequestProvider);
+    if (browseRequest != _lastBrowseRequest) {
+      _lastBrowseRequest = browseRequest;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _searchController.clear();
+        unawaited(
+          _reloadMenuPage(
+            loadAll: ref.read(menuProvider)?.trim().isNotEmpty == true,
+          ),
+        );
+      });
+    }
+
     final filterType = ref.watch(selectedFilterTypeProvider);
     final filterValue = ref.watch(selectedFilterValueProvider);
+    final quickPickFilter = ref.watch(menuProvider)?.trim();
     final sortOrder = ref.watch(selectedMenuSortOrderProvider);
     final hasCartOffer = ref.watch(cartProgressOfferProvider) != null;
     final pageState = ref.watch(productsPaginationProvider);
@@ -329,7 +381,7 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
     final hasFilterChips = filterType == MenuFilterType.category ||
         filterValueOptionsAsync.isLoading ||
         (filterValueOptionsAsync.asData?.value.isNotEmpty ?? false);
-    final filterHeaderHeight = context.h(hasFilterChips ? 111 : 62);
+    final filterHeaderHeight = context.h(hasFilterChips ? 103 : 54);
     final screenError = screenErrorForValues(
       values: <AsyncValue<dynamic>>[
         allProductsAsync,
@@ -373,6 +425,9 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
       child: SafeArea(
         bottom: false,
         child: CustomScrollView(
+          physics: pageState.isLoading || pageState.isLoadingMore
+              ? const NeverScrollableScrollPhysics()
+              : null,
           slivers: [
             SliverToBoxAdapter(
               child: SizedBox(
@@ -415,7 +470,7 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
                     context.screenGutter,
                     context.h(1),
                     context.screenGutter,
-                    context.h(5),
+                    context.h(2),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -426,7 +481,8 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
                             child: RdxSearchBar(
                               controller: _searchController,
                               showClearButton: true,
-                              onChanged: (_) => setState(() {}),
+                              isSearchActive: _isSearchActive,
+                              onChanged: _onSearchChanged,
                               onSubmitted: _submitSearch,
                               onSearch: _submitSearch,
                               onClear: _clearSearch,
@@ -491,12 +547,37 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
                                               right: context.w(8)),
                                           child: AppFilterChip(
                                             label: 'All',
-                                            isSelected: filterValue == null,
+                                            isSelected: filterValue == null &&
+                                                (quickPickFilter == null ||
+                                                    quickPickFilter.isEmpty),
                                             onTap: () =>
                                                 _selectFilterValue(null),
                                           ),
                                         ),
-                                      ...options.map((value) {
+                                      if (filterType ==
+                                              MenuFilterType.category &&
+                                          quickPickFilter != null &&
+                                          quickPickFilter.isNotEmpty)
+                                        Padding(
+                                          padding: EdgeInsets.only(
+                                            right: context.w(8),
+                                          ),
+                                          child: AppFilterChip(
+                                            label: quickPickFilter,
+                                            isSelected: true,
+                                            onTap: () => _selectFilterValue(
+                                              filterValue,
+                                            ),
+                                          ),
+                                        ),
+                                      ...options
+                                          .where((value) =>
+                                              filterType !=
+                                                  MenuFilterType.category ||
+                                              quickPickFilter == null ||
+                                              value.toLowerCase() !=
+                                                  quickPickFilter.toLowerCase())
+                                          .map((value) {
                                         final isSelected = filterValue == value;
                                         return Padding(
                                           padding: EdgeInsets.only(
@@ -534,7 +615,7 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
               SliverPadding(
                 padding: EdgeInsets.fromLTRB(
                   context.screenGutter,
-                  context.h(5),
+                  context.h(2),
                   context.screenGutter,
                   context.h(72) + (hasCartOffer ? context.h(60) : 0),
                 ),
@@ -543,78 +624,92 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
                     children: [
                       // Catalogue from Firestore `menu_items`, filtered above.
                       // Grouped by subcategory (headers); cards still show category.
-                      productsAsync.when(
-                        loading: () => const MenuCatalogLoadingShimmer(),
-                        error: (err, _) => Padding(
-                          padding: EdgeInsets.symmetric(
-                            vertical: context.h(60),
+                      FadeRiseSwitcher(
+                        child: productsAsync.when(
+                          loading: () => const MenuCatalogLoadingShimmer(),
+                          error: (err, _) => Padding(
+                            padding: EdgeInsets.symmetric(
+                              vertical: context.h(60),
+                            ),
+                            child: Column(
+                              children: [
+                                Text(
+                                  'Could not load menu',
+                                  style: AppTextStyles.bodyLarge(context),
+                                ),
+                                SizedBox(height: context.h(10)),
+                                Text(
+                                  err.toString(),
+                                  style: AppTextStyles.bodySmall(context)
+                                      .copyWith(color: AppColors.textMuted),
+                                  textAlign: TextAlign.center,
+                                ),
+                                SizedBox(height: context.h(20)),
+                                TextButton(
+                                  onPressed: () {
+                                    unawaited(
+                                        _reloadMenuPage(forceRefresh: true));
+                                  },
+                                  child: const Text('Retry'),
+                                ),
+                              ],
+                            ),
                           ),
-                          child: Column(
-                            children: [
-                              Text(
-                                'Could not load menu',
-                                style: AppTextStyles.bodyLarge(context),
-                              ),
-                              SizedBox(height: context.h(10)),
-                              Text(
-                                err.toString(),
-                                style: AppTextStyles.bodySmall(context)
-                                    .copyWith(color: AppColors.textMuted),
-                                textAlign: TextAlign.center,
-                              ),
-                              SizedBox(height: context.h(20)),
-                              TextButton(
-                                onPressed: () {
-                                  unawaited(
-                                      _reloadMenuPage(forceRefresh: true));
-                                },
-                                child: const Text('Retry'),
-                              ),
-                            ],
-                          ),
-                        ),
-                        data: (products) {
-                          return LayoutBuilder(
-                            builder: (context, constraints) {
-                              final spacing = context.w(10);
-                              final cardWidth =
-                                  (constraints.maxWidth - spacing) / 2;
+                          data: (products) {
+                            return LayoutBuilder(
+                              builder: (context, constraints) {
+                                final spacing = context.w(10);
+                                final cardWidth =
+                                    (constraints.maxWidth - spacing) / 2;
 
-                              return SizedBox(
-                                width: constraints.maxWidth,
-                                child: Wrap(
-                                  alignment: WrapAlignment.start,
-                                  crossAxisAlignment: WrapCrossAlignment.start,
-                                  spacing: spacing,
-                                  runSpacing: context.h(8),
-                                  children: products
-                                      .map(
-                                        (p) => SizedBox(
-                                          width: cardWidth,
-                                          child: MenuItemCard(
-                                            product: p,
-                                            onAdd: () => _addToCart(p),
+                                return SizedBox(
+                                  width: constraints.maxWidth,
+                                  child: Wrap(
+                                    alignment: WrapAlignment.start,
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.start,
+                                    spacing: spacing,
+                                    runSpacing: context.h(8),
+                                    children: [
+                                      for (var index = 0;
+                                          index < products.length;
+                                          index++)
+                                        FadeRiseIn(
+                                          key: ValueKey(
+                                            'menu-product-${products[index].id}',
+                                          ),
+                                          delay: Duration(
+                                            milliseconds: (index % 8) * 35,
+                                          ),
+                                          child: SizedBox(
+                                            width: cardWidth,
+                                            child: MenuItemCard(
+                                              product: products[index],
+                                              onAdd: () =>
+                                                  _addToCart(products[index]),
+                                            ),
                                           ),
                                         ),
-                                      )
-                                      .toList(),
-                                ),
-                              );
-                            },
-                          );
-                        },
+                                    ],
+                                  ),
+                                );
+                              },
+                            );
+                          },
+                        ),
                       ),
-
-                      if (pageState.isLoadingMore)
-                        Padding(
-                          padding: EdgeInsets.symmetric(
-                            vertical: context.h(18),
-                          ),
-                          child: const Center(
-                            child: CircularProgressIndicator(),
-                          ),
-                        )
-                      else if (pageState.error != null &&
+                      FadeRiseSwitcher(
+                        child: pageState.isLoadingMore
+                            ? const MenuCatalogLoadingShimmer(
+                                key: ValueKey('menu-more-loading'),
+                                itemCount: 4,
+                              )
+                            : const SizedBox.shrink(
+                                key: ValueKey('menu-more-idle'),
+                              ),
+                      ),
+                      if (!pageState.isLoadingMore &&
+                          pageState.error != null &&
                           pageState.items.isNotEmpty)
                         TextButton(
                           onPressed: () => unawaited(

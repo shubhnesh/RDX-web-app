@@ -30,6 +30,7 @@ import '../../services/offer_service.dart';
 import '../../services/razorpay_payment_service.dart';
 import '../../widgets/app_back_button.dart';
 import '../../widgets/custom_button.dart';
+import '../../widgets/fade_rise_in.dart';
 import '../../widgets/quantity_pill.dart';
 import '../../widgets/rdx_compact_switch.dart';
 import '../../widgets/screen_loading_shimmers.dart';
@@ -569,539 +570,558 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     final estimatedTotal = (taxableBase + estimatedGst + deliveryFeeEstimate)
         .clamp(0.0, double.infinity);
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
+    return FadeRiseSwitcher(
+      child: Scaffold(
+        key: ValueKey(
+          'checkout-${isLoadingInitialData ? 'loading' : cart.isEmpty ? 'empty' : 'content'}',
+        ),
         backgroundColor: AppColors.background,
-        elevation: 0,
-        centerTitle: true,
-        leading: Padding(
-          padding: EdgeInsets.only(left: context.screenGutter),
-          child: const AppBackButton(),
+        appBar: AppBar(
+          backgroundColor: AppColors.background,
+          elevation: 0,
+          centerTitle: true,
+          leading: Padding(
+            padding: EdgeInsets.only(left: context.screenGutter),
+            child: const AppBackButton(),
+          ),
+          title: Text(
+            'Checkout',
+            style: AppTextStyles.h3(context),
+          ),
         ),
-        title: Text(
-          'Checkout',
-          style: AppTextStyles.h3(context),
-        ),
-      ),
-      body: isLoadingInitialData
-          ? const CheckoutLoadingShimmer()
-          : cart.isEmpty
-              ? Center(
-                  child: Text(
-                    'Your cart is empty',
-                    style: AppTextStyles.body(context),
-                  ),
-                )
-              : ListView(
-                  padding: context.defaultScreenPadding(),
-                  children: [
-                    // -------------------- ORDER RECAP --------------------
-                    _sectionCard(
-                      context,
-                      topPadding: 8,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Order Recap',
-                            style: AppTextStyles.h3(context),
-                          ),
-                          SizedBox(height: context.h(20)),
-                          ConstrainedBox(
-                            constraints: BoxConstraints(
-                              maxHeight: context.h(580),
-                            ),
-                            child: ListView.separated(
-                              shrinkWrap: true,
-                              physics: cart.length > 5
-                                  ? const ClampingScrollPhysics()
-                                  : const NeverScrollableScrollPhysics(),
-                              itemCount: cart.length,
-                              separatorBuilder: (_, __) =>
-                                  SizedBox(height: context.h(10)),
-                              itemBuilder: (context, index) {
-                                final item = cart[index];
-                                final selectedSize = item.selectedSize?.trim();
-                                final imagePlaceholder = Container(
-                                  color: AppColors.surfaceLight,
-                                  child: Icon(
-                                    Icons.restaurant,
-                                    color: AppColors.textMuted,
-                                    size: context.h(24),
-                                  ),
-                                );
-                                return Material(
-                                  color: AppColors.surfaceLight,
-                                  elevation: 2,
-                                  shadowColor: AppColors.overlayDarkStrong,
-                                  borderRadius:
-                                      BorderRadius.circular(context.w(14)),
-                                  clipBehavior: Clip.antiAlias,
-                                  child: Padding(
-                                    padding: EdgeInsets.all(context.w(10)),
-                                    child: Row(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.center,
-                                      children: [
-                                        ClipRRect(
-                                          borderRadius: BorderRadius.circular(
-                                              context.w(10)),
-                                          child: SizedBox(
-                                            height: context.h(72),
-                                            width: context.h(72),
-                                            child: item.product.imageUrl
-                                                    .trim()
-                                                    .isEmpty
-                                                ? imagePlaceholder
-                                                : CachedNetworkImage(
-                                                    imageUrl:
-                                                        item.product.imageUrl,
-                                                    fit: BoxFit.cover,
-                                                    placeholder: (_, __) =>
-                                                        imagePlaceholder,
-                                                    errorWidget: (_, __, ___) =>
-                                                        imagePlaceholder,
-                                                  ),
-                                          ),
-                                        ),
-                                        SizedBox(width: context.w(12)),
-                                        Expanded(
-                                          child: SizedBox(
-                                            height: context.h(88),
-                                            child: Column(
-                                              mainAxisAlignment:
-                                                  MainAxisAlignment.spaceEvenly,
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              children: [
-                                                if (selectedSize != null &&
-                                                    selectedSize.isNotEmpty)
-                                                  Text(
-                                                    selectedSize,
-                                                    maxLines: 1,
-                                                    overflow:
-                                                        TextOverflow.ellipsis,
-                                                    style: AppTextStyles.body(
-                                                      context,
-                                                    ).copyWith(
-                                                      color: AppColors
-                                                          .primaryRedDark,
-                                                    ),
-                                                  ),
-                                                Text(
-                                                  item.product.name,
-                                                  maxLines: 2,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                  style:
-                                                      AppTextStyles.bodyLarge(
-                                                    context,
-                                                  ),
-                                                ),
-                                                Text(
-                                                  '₹${item.unitPrice.toStringAsFixed(2)}',
-                                                  style:
-                                                      AppTextStyles.bodyLarge(
-                                                    context,
-                                                  ).copyWith(
-                                                          color: AppColors
-                                                              .primaryRedDark),
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                        ),
-                                        SizedBox(width: context.w(8)),
-                                        SizedBox(
-                                          width: context.w(120),
-                                          height: context.h(88),
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.end,
-                                            mainAxisAlignment:
-                                                MainAxisAlignment.spaceBetween,
-                                            children: [
-                                              Material(
-                                                color: AppColors.surface,
-                                                shape: const CircleBorder(),
-                                                child: InkWell(
-                                                  customBorder:
-                                                      const CircleBorder(),
-                                                  onTap: () => _removeCartItem(
-                                                    item.lineKey,
-                                                  ),
-                                                  child: Padding(
-                                                    padding: EdgeInsets.all(
-                                                      context.w(8),
-                                                    ),
-                                                    child: Icon(
-                                                      Icons.close_rounded,
-                                                      color:
-                                                          AppColors.textMuted,
-                                                      size: context.w(20),
-                                                    ),
-                                                  ),
-                                                ),
-                                              ),
-                                              SizedBox(height: context.h(12)),
-                                              _qtyStepper(
-                                                context,
-                                                item.lineKey,
-                                                item.quantity,
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                );
-                              },
-                            ),
-                          ),
-                        ],
-                      ),
+        body: isLoadingInitialData
+            ? const CheckoutLoadingShimmer()
+            : cart.isEmpty
+                ? Center(
+                    child: Text(
+                      'Your cart is empty',
+                      style: AppTextStyles.body(context),
                     ),
-                    SizedBox(height: context.h(20)),
-
-                    // -------------------- DELIVERY ADDRESS --------------------
-                    _deliveryAddressCard(
-                      context,
-                      selectedAddress: selectedAddress,
-                    ),
-                    SizedBox(height: context.h(20)),
-
-                    // -------------------- COUPONS & OFFERS --------------------
-                    _sectionCard(
-                      context,
-                      topPadding: 0,
-                      bottomPadding: 0,
-                      child: Theme(
-                        data: Theme.of(context).copyWith(
-                          dividerColor: Colors.transparent,
-                        ),
-                        child: ExpansionTile(
-                          key: ValueKey<bool>(shouldExpandCoupons),
-                          tilePadding: EdgeInsets.symmetric(
-                            horizontal: context.w(4),
-                            vertical: context.h(2),
-                          ),
-                          childrenPadding: EdgeInsets.only(
-                            bottom: context.h(8),
-                          ),
-                          initiallyExpanded: _couponExpanded,
-                          onExpansionChanged: (expanded) {
-                            setState(() => _couponExpanded = expanded);
-                          },
-                          trailing: Icon(
-                            _couponExpanded
-                                ? Icons.expand_less_rounded
-                                : Icons.expand_more_rounded,
-                            color: _couponExpanded
-                                ? AppColors.primaryRedDark
-                                : AppColors.textMuted,
-                          ),
-                          title: _couponHeading(context),
+                  )
+                : ListView(
+                    padding: context.defaultScreenPadding(),
+                    children: [
+                      // -------------------- ORDER RECAP --------------------
+                      _sectionCard(
+                        context,
+                        topPadding: 8,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            _couponSection(
-                              context,
-                              appliedCoupon: appliedCoupon,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    SizedBox(height: context.h(20)),
-
-                    // -------------------- REWARDS --------------------
-                    _sectionCard(
-                      context,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('Use reward points',
-                              style: AppTextStyles.h3(context)),
-                          SizedBox(height: context.h(12)),
-                          rewardWalletAsync.when(
-                            loading: () => const SizedBox.shrink(),
-                            error: (_, __) => const SizedBox.shrink(),
-                            data: (_) {
-                              final wallet = orderRewardWallet;
-                              if (wallet == null) {
-                                return const SizedBox.shrink();
-                              }
-
-                              if (!wallet.enabled) {
-                                return Text(
-                                  'Rewards are temporarily unavailable.',
-                                  style: AppTextStyles.bodySmall(context),
-                                );
-                              }
-
-                              final availableForOrder =
-                                  wallet.maxRedeemableForOrder;
-                              final isAvailable = availableForOrder > 0;
-                              final detailsStyle =
-                                  AppTextStyles.bodySmall(context).copyWith(
-                                color: AppColors.textSecondary,
-                              );
-                              return Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          'Total points: ${wallet.balance}',
-                                          style: detailsStyle,
-                                        ),
-                                        SizedBox(height: context.h(3)),
-                                        Text(
-                                          'Available for this order: '
-                                          '$availableForOrder points '
-                                          '(₹${(availableForOrder * wallet.pointsToRupee).toStringAsFixed(2)})',
-                                          style: detailsStyle,
-                                        ),
-                                        if (rewardPointsToUse > 0) ...[
-                                          SizedBox(height: context.h(3)),
-                                          Text(
-                                            'Using $rewardPointsToUse points',
-                                            style: detailsStyle.copyWith(
-                                              color: AppColors.success,
-                                            ),
-                                          ),
-                                        ],
-                                      ],
-                                    ),
-                                  ),
-                                  RdxCompactSwitch(
-                                    value: _useRewards && isAvailable,
-                                    onChanged: isAvailable
-                                        ? (value) =>
-                                            setState(() => _useRewards = value)
-                                        : null,
-                                  ),
-                                ],
-                              );
-                            },
-                          ),
-                        ],
-                      ),
-                    ),
-                    SizedBox(height: context.h(20)),
-
-                    // -------------------- PAYMENT METHOD --------------------
-                    _sectionCard(
-                      context,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Payment Method',
-                            style: AppTextStyles.h3(context),
-                          ),
-                          SizedBox(height: context.h(20)),
-                          if (supportsRazorpay) ...[
-                            _paymentTile(
-                              context,
-                              PaymentMethod.onlinePayment,
-                              Icons.currency_rupee,
-                              'UPI / Card',
-                              'secured by RazorPay',
-                              selectedPayment,
+                            Text(
+                              'Order Recap',
+                              style: AppTextStyles.h3(context),
                             ),
                             SizedBox(height: context.h(20)),
-                          ],
-                          _paymentTile(
-                            context,
-                            PaymentMethod.cashOnDelivery,
-                            Icons.payments_outlined,
-                            'Cash on Delivery',
-                            null,
-                            selectedPayment,
-                          ),
-                        ],
-                      ),
-                    ),
-                    SizedBox(height: context.h(20)),
-
-                    // -------------------- BILL DETAILS (ESTIMATED) --------------------
-                    _sectionCard(
-                      context,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Bill Details',
-                            style: AppTextStyles.h3(context),
-                          ),
-                          SizedBox(height: context.h(20)),
-                          _billRow(
-                            context,
-                            'Item total',
-                            itemTotal,
-                          ),
-                          if (activeDiscount > 0)
-                            _billRow(
-                              context,
-                              selectedOffer != null
-                                  ? 'Offer discount'
-                                  : appliedCoupon != null
-                                      ? 'Coupon discount (${appliedCoupon.code})'
-                                      : 'Coupon discount',
-                              -activeDiscount,
-                            ),
-                          if (rewardDiscount > 0)
-                            _billRow(
-                              context,
-                              rewardPointsToUse > 0
-                                  ? 'Reward points ($rewardPointsToUse pts)'
-                                  : 'Reward points',
-                              -rewardDiscount,
-                            ),
-                          if (deliveryFeeEstimate > 0)
-                            _billRow(
-                              context,
-                              'Delivery fee',
-                              deliveryFeeEstimate,
-                              isAddition: true,
-                            )
-                          else if (feesLoaded)
-                            _billRow(
-                              context,
-                              'Delivery fee',
-                              0,
-                              trailingText: 'FREE',
-                            ),
-                          // Late-night + long-distance fees are not shown on the
-                          // customer app (admin / settings controlled only).
-                          // Tax is charged on the amount AFTER coupon + reward
-                          // deductions, so show that base when deductions exist.
-                          if (totalSavings > 0 && taxableBase > 0)
-                            _billRow(
-                              context,
-                              'Taxable amount',
-                              taxableBase,
-                              muted: true,
-                            ),
-                          if (estimatedGst > 0)
-                            _billRow(
-                              context,
-                              gstLabel,
-                              estimatedGst,
-                              isAddition: true,
-                            ),
-                          Padding(
-                            padding: EdgeInsets.symmetric(
-                              vertical: context.h(20),
-                            ),
-                            child: const Divider(
-                              color: AppColors.border,
-                            ),
-                          ),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                'Estimated total',
-                                style: AppTextStyles.h3(context),
+                            ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxHeight: context.h(580),
                               ),
-                              Text(
-                                checkoutFeesAsync.hasValue
-                                    ? '₹${estimatedTotal.toStringAsFixed(2)}'
-                                    : 'Calculating…',
-                                style: AppTextStyles.h2(context)
-                                    .copyWith(color: AppColors.primaryRedDark),
+                              child: ListView.separated(
+                                shrinkWrap: true,
+                                physics: cart.length > 5
+                                    ? const ClampingScrollPhysics()
+                                    : const NeverScrollableScrollPhysics(),
+                                itemCount: cart.length,
+                                separatorBuilder: (_, __) =>
+                                    SizedBox(height: context.h(10)),
+                                itemBuilder: (context, index) {
+                                  final item = cart[index];
+                                  final selectedSize =
+                                      item.selectedSize?.trim();
+                                  final imagePlaceholder = Container(
+                                    color: AppColors.surfaceLight,
+                                    child: Icon(
+                                      Icons.restaurant,
+                                      color: AppColors.textMuted,
+                                      size: context.h(24),
+                                    ),
+                                  );
+                                  return Material(
+                                    color: AppColors.surfaceLight,
+                                    elevation: 2,
+                                    shadowColor: AppColors.overlayDarkStrong,
+                                    borderRadius:
+                                        BorderRadius.circular(context.w(14)),
+                                    clipBehavior: Clip.antiAlias,
+                                    child: InkWell(
+                                      onTap: () => context.push(
+                                        AppRoutes.productDetail,
+                                        extra: item.product,
+                                      ),
+                                      child: Padding(
+                                        padding: EdgeInsets.all(context.w(10)),
+                                        child: Row(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.center,
+                                          children: [
+                                            ClipRRect(
+                                              borderRadius:
+                                                  BorderRadius.circular(
+                                                      context.w(10)),
+                                              child: SizedBox(
+                                                height: context.h(72),
+                                                width: context.h(72),
+                                                child: item.product.imageUrl
+                                                        .trim()
+                                                        .isEmpty
+                                                    ? imagePlaceholder
+                                                    : CachedNetworkImage(
+                                                        imageUrl: item
+                                                            .product.imageUrl,
+                                                        fit: BoxFit.cover,
+                                                        placeholder: (_, __) =>
+                                                            imagePlaceholder,
+                                                        errorWidget: (_, __,
+                                                                ___) =>
+                                                            imagePlaceholder,
+                                                      ),
+                                              ),
+                                            ),
+                                            SizedBox(width: context.w(12)),
+                                            Expanded(
+                                              child: SizedBox(
+                                                height: context.h(88),
+                                                child: Column(
+                                                  mainAxisAlignment:
+                                                      MainAxisAlignment
+                                                          .spaceEvenly,
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
+                                                  children: [
+                                                    if (selectedSize != null &&
+                                                        selectedSize.isNotEmpty)
+                                                      Text(
+                                                        selectedSize,
+                                                        maxLines: 1,
+                                                        overflow: TextOverflow
+                                                            .ellipsis,
+                                                        style:
+                                                            AppTextStyles.body(
+                                                          context,
+                                                        ).copyWith(
+                                                          color: AppColors
+                                                              .primaryRedDark,
+                                                        ),
+                                                      ),
+                                                    Text(
+                                                      item.product.name,
+                                                      maxLines: 1,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                      style: AppTextStyles
+                                                          .bodyLarge(
+                                                        context,
+                                                      ),
+                                                    ),
+                                                    Text(
+                                                      '₹${item.unitPrice.toStringAsFixed(2)}',
+                                                      style: AppTextStyles
+                                                          .bodyLarge(
+                                                        context,
+                                                      ).copyWith(
+                                                          color: AppColors
+                                                              .primaryRedDark),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                            ),
+                                            SizedBox(width: context.w(8)),
+                                            SizedBox(
+                                              width: context.w(120),
+                                              height: context.h(88),
+                                              child: Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.end,
+                                                mainAxisAlignment:
+                                                    MainAxisAlignment
+                                                        .spaceBetween,
+                                                children: [
+                                                  Material(
+                                                    color: AppColors.surface,
+                                                    shape: const CircleBorder(),
+                                                    child: InkWell(
+                                                      customBorder:
+                                                          const CircleBorder(),
+                                                      onTap: () =>
+                                                          _removeCartItem(
+                                                        item.lineKey,
+                                                      ),
+                                                      child: Padding(
+                                                        padding: EdgeInsets.all(
+                                                          context.w(8),
+                                                        ),
+                                                        child: Icon(
+                                                          Icons.close_rounded,
+                                                          color: AppColors
+                                                              .textMuted,
+                                                          size: context.w(20),
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  SizedBox(
+                                                      height: context.h(12)),
+                                                  _qtyStepper(
+                                                    context,
+                                                    item.lineKey,
+                                                    item.quantity,
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      SizedBox(height: context.h(20)),
+
+                      // -------------------- DELIVERY ADDRESS --------------------
+                      _deliveryAddressCard(
+                        context,
+                        selectedAddress: selectedAddress,
+                      ),
+                      SizedBox(height: context.h(20)),
+
+                      // -------------------- COUPONS & OFFERS --------------------
+                      _sectionCard(
+                        context,
+                        topPadding: 0,
+                        bottomPadding: 0,
+                        child: Theme(
+                          data: Theme.of(context).copyWith(
+                            dividerColor: Colors.transparent,
+                          ),
+                          child: ExpansionTile(
+                            key: ValueKey<bool>(shouldExpandCoupons),
+                            tilePadding: EdgeInsets.symmetric(
+                              horizontal: context.w(4),
+                              vertical: context.h(2),
+                            ),
+                            childrenPadding: EdgeInsets.only(
+                              bottom: context.h(8),
+                            ),
+                            initiallyExpanded: _couponExpanded,
+                            onExpansionChanged: (expanded) {
+                              setState(() => _couponExpanded = expanded);
+                            },
+                            trailing: Icon(
+                              _couponExpanded
+                                  ? Icons.expand_less_rounded
+                                  : Icons.expand_more_rounded,
+                              color: _couponExpanded
+                                  ? AppColors.primaryRedDark
+                                  : AppColors.textMuted,
+                            ),
+                            title: _couponHeading(context),
+                            children: [
+                              _couponSection(
+                                context,
+                                appliedCoupon: appliedCoupon,
                               ),
                             ],
                           ),
-                          if (totalSavings > 0) ...[
-                            SizedBox(height: context.h(8)),
-                            Text(
-                              'You are saving ${formatBillAmount(totalSavings)} on this order',
-                              style: AppTextStyles.bodySmall(context)
-                                  .copyWith(color: AppColors.success),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                    SizedBox(height: context.h(30)),
-
-                    // -------------------- PLACE ORDER BUTTON --------------------
-                    if (_submissionError != null) ...[
-                      Container(
-                        width: double.infinity,
-                        margin: EdgeInsets.only(bottom: context.h(16)),
-                        padding: EdgeInsets.all(context.w(14)),
-                        decoration: BoxDecoration(
-                          color: AppColors.surfaceElevated,
-                          borderRadius: BorderRadius.circular(context.w(12)),
-                          border: Border.all(color: AppColors.primaryRedDark),
                         ),
-                        child: Row(
+                      ),
+                      SizedBox(height: context.h(20)),
+
+                      // -------------------- REWARDS --------------------
+                      _sectionCard(
+                        context,
+                        child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Icon(
-                              Icons.error_outline_rounded,
-                              color: AppColors.primaryRedDark,
-                              size: context.w(20),
-                            ),
-                            SizedBox(width: context.w(10)),
-                            Expanded(
-                              child: Text(
-                                _submissionError!,
-                                style: AppTextStyles.body(context).copyWith(
-                                  color: AppColors.textPrimary,
-                                ),
-                              ),
+                            Text('Use reward points',
+                                style: AppTextStyles.h3(context)),
+                            SizedBox(height: context.h(12)),
+                            rewardWalletAsync.when(
+                              loading: () => const SizedBox.shrink(),
+                              error: (_, __) => const SizedBox.shrink(),
+                              data: (_) {
+                                final wallet = orderRewardWallet;
+                                if (wallet == null) {
+                                  return const SizedBox.shrink();
+                                }
+
+                                if (!wallet.enabled) {
+                                  return Text(
+                                    'Rewards are temporarily unavailable.',
+                                    style: AppTextStyles.bodySmall(context),
+                                  );
+                                }
+
+                                final availableForOrder =
+                                    wallet.maxRedeemableForOrder;
+                                final isAvailable = availableForOrder > 0;
+                                final detailsStyle =
+                                    AppTextStyles.bodySmall(context).copyWith(
+                                  color: AppColors.textSecondary,
+                                );
+                                return Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            'Total points: ${wallet.balance}',
+                                            style: detailsStyle,
+                                          ),
+                                          SizedBox(height: context.h(3)),
+                                          Text(
+                                            'Available for this order: '
+                                            '$availableForOrder points '
+                                            '(₹${(availableForOrder * wallet.pointsToRupee).toStringAsFixed(2)})',
+                                            style: detailsStyle,
+                                          ),
+                                          if (rewardPointsToUse > 0) ...[
+                                            SizedBox(height: context.h(3)),
+                                            Text(
+                                              'Using $rewardPointsToUse points',
+                                              style: detailsStyle.copyWith(
+                                                color: AppColors.success,
+                                              ),
+                                            ),
+                                          ],
+                                        ],
+                                      ),
+                                    ),
+                                    RdxCompactSwitch(
+                                      value: _useRewards && isAvailable,
+                                      onChanged: isAvailable
+                                          ? (value) => setState(
+                                              () => _useRewards = value)
+                                          : null,
+                                    ),
+                                  ],
+                                );
+                              },
                             ),
                           ],
                         ),
                       ),
-                    ],
-                    CustomButton(
-                      label: 'Place Order',
-                      isLoading: _isPlacingOrder,
-                      disabledBackgroundColor: AppColors.surfaceElevated,
-                      disabledTextColor: AppColors.textSecondary,
-                      onPressed: _isPlacingOrder || !checkoutReady
-                          ? null
-                          : () {
-                              if (!_validateCheckoutRequirements(
-                                address: selectedAddress,
-                                paymentMethod: selectedPayment,
-                              )) {
-                                return;
-                              }
-                              unawaited(_placeOrder(
-                                address: selectedAddress,
-                                paymentMethod: selectedPayment,
-                                cart: cart,
-                                couponCode: selectedOffer == null &&
-                                        appliedCoupon != null &&
-                                        activeDiscount > 0
-                                    ? appliedCoupon.code
-                                    : null,
-                                offerId: selectedOffer?.id,
-                                rewardPointsToUse: rewardPointsToUse,
-                              ));
-                            },
-                    ),
-                    SizedBox(height: context.h(20)),
-                    Center(
-                      child: Text(
-                        'By placing your order, you agree to our Terms of Data Service.',
-                        style: AppTextStyles.bodySmall(context),
-                        textAlign: TextAlign.center,
+                      SizedBox(height: context.h(20)),
+
+                      // -------------------- PAYMENT METHOD --------------------
+                      _sectionCard(
+                        context,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Payment Method',
+                              style: AppTextStyles.h3(context),
+                            ),
+                            SizedBox(height: context.h(20)),
+                            if (supportsRazorpay) ...[
+                              _paymentTile(
+                                context,
+                                PaymentMethod.onlinePayment,
+                                Icons.currency_rupee,
+                                'UPI / Card',
+                                'secured by RazorPay',
+                                selectedPayment,
+                              ),
+                              SizedBox(height: context.h(20)),
+                            ],
+                            _paymentTile(
+                              context,
+                              PaymentMethod.cashOnDelivery,
+                              Icons.payments_outlined,
+                              'Cash on Delivery',
+                              null,
+                              selectedPayment,
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                    SizedBox(height: context.h(20)),
-                  ],
-                ),
+                      SizedBox(height: context.h(20)),
+
+                      // -------------------- BILL DETAILS (ESTIMATED) --------------------
+                      _sectionCard(
+                        context,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Bill Details',
+                              style: AppTextStyles.h3(context),
+                            ),
+                            SizedBox(height: context.h(20)),
+                            _billRow(
+                              context,
+                              'Item total',
+                              itemTotal,
+                            ),
+                            if (activeDiscount > 0)
+                              _billRow(
+                                context,
+                                selectedOffer != null
+                                    ? 'Offer discount'
+                                    : appliedCoupon != null
+                                        ? 'Coupon discount (${appliedCoupon.code})'
+                                        : 'Coupon discount',
+                                -activeDiscount,
+                              ),
+                            if (rewardDiscount > 0)
+                              _billRow(
+                                context,
+                                rewardPointsToUse > 0
+                                    ? 'Reward points ($rewardPointsToUse pts)'
+                                    : 'Reward points',
+                                -rewardDiscount,
+                              ),
+                            if (deliveryFeeEstimate > 0)
+                              _billRow(
+                                context,
+                                'Delivery fee',
+                                deliveryFeeEstimate,
+                                isAddition: true,
+                              )
+                            else if (feesLoaded)
+                              _billRow(
+                                context,
+                                'Delivery fee',
+                                0,
+                                trailingText: 'FREE',
+                              ),
+                            // Late-night + long-distance fees are not shown on the
+                            // customer app (admin / settings controlled only).
+                            // Tax is charged on the amount AFTER coupon + reward
+                            // deductions, so show that base when deductions exist.
+                            if (totalSavings > 0 && taxableBase > 0)
+                              _billRow(
+                                context,
+                                'Taxable amount',
+                                taxableBase,
+                                muted: true,
+                              ),
+                            if (estimatedGst > 0)
+                              _billRow(
+                                context,
+                                gstLabel,
+                                estimatedGst,
+                                isAddition: true,
+                              ),
+                            Padding(
+                              padding: EdgeInsets.symmetric(
+                                vertical: context.h(20),
+                              ),
+                              child: const Divider(
+                                color: AppColors.border,
+                              ),
+                            ),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  'Estimated total',
+                                  style: AppTextStyles.h3(context),
+                                ),
+                                Text(
+                                  checkoutFeesAsync.hasValue
+                                      ? '₹${estimatedTotal.toStringAsFixed(2)}'
+                                      : 'Calculating…',
+                                  style: AppTextStyles.h2(context).copyWith(
+                                      color: AppColors.primaryRedDark),
+                                ),
+                              ],
+                            ),
+                            if (totalSavings > 0) ...[
+                              SizedBox(height: context.h(8)),
+                              Text(
+                                'You are saving ${formatBillAmount(totalSavings)} on this order',
+                                style: AppTextStyles.bodySmall(context)
+                                    .copyWith(color: AppColors.success),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      SizedBox(height: context.h(30)),
+
+                      // -------------------- PLACE ORDER BUTTON --------------------
+                      if (_submissionError != null) ...[
+                        Container(
+                          width: double.infinity,
+                          margin: EdgeInsets.only(bottom: context.h(16)),
+                          padding: EdgeInsets.all(context.w(14)),
+                          decoration: BoxDecoration(
+                            color: AppColors.surfaceElevated,
+                            borderRadius: BorderRadius.circular(context.w(12)),
+                            border: Border.all(color: AppColors.primaryRedDark),
+                          ),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Icon(
+                                Icons.error_outline_rounded,
+                                color: AppColors.primaryRedDark,
+                                size: context.w(20),
+                              ),
+                              SizedBox(width: context.w(10)),
+                              Expanded(
+                                child: Text(
+                                  _submissionError!,
+                                  style: AppTextStyles.body(context).copyWith(
+                                    color: AppColors.textPrimary,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                      CustomButton(
+                        label: 'Place Order',
+                        isLoading: _isPlacingOrder,
+                        disabledBackgroundColor: AppColors.surfaceElevated,
+                        disabledTextColor: AppColors.textSecondary,
+                        onPressed: _isPlacingOrder || !checkoutReady
+                            ? null
+                            : () {
+                                if (!_validateCheckoutRequirements(
+                                  address: selectedAddress,
+                                  paymentMethod: selectedPayment,
+                                )) {
+                                  return;
+                                }
+                                unawaited(_placeOrder(
+                                  address: selectedAddress,
+                                  paymentMethod: selectedPayment,
+                                  cart: cart,
+                                  couponCode: selectedOffer == null &&
+                                          appliedCoupon != null &&
+                                          activeDiscount > 0
+                                      ? appliedCoupon.code
+                                      : null,
+                                  offerId: selectedOffer?.id,
+                                  rewardPointsToUse: rewardPointsToUse,
+                                ));
+                              },
+                      ),
+                      SizedBox(height: context.h(20)),
+                      Center(
+                        child: Text(
+                          'By placing your order, you agree to our Terms of Data Service.',
+                          style: AppTextStyles.bodySmall(context),
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                      SizedBox(height: context.h(20)),
+                    ],
+                  ),
+      ),
     );
   }
 

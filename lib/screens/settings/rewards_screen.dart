@@ -13,12 +13,24 @@ import '../../models/reward_models.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/reward_provider.dart';
 import '../../widgets/app_back_button.dart';
+import '../../widgets/fade_rise_in.dart';
+import '../../widgets/shimmer_skeleton.dart';
 
-class RewardsScreen extends ConsumerWidget {
+class RewardsScreen extends ConsumerStatefulWidget {
   const RewardsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<RewardsScreen> createState() => _RewardsScreenState();
+}
+
+class _RewardsScreenState extends ConsumerState<RewardsScreen> {
+  static const _activityPageSize = 10;
+
+  int _visibleActivityCount = _activityPageSize;
+  bool _isLoadingMoreActivity = false;
+
+  @override
+  Widget build(BuildContext context) {
     final authState = ref.watch(authStateProvider);
     if (authState.isScreenError) {
       return Scaffold(
@@ -52,20 +64,26 @@ class RewardsScreen extends ConsumerWidget {
         ),
         title: Text('Rewards', style: AppTextStyles.h3(context)),
       ),
-      body: authState.when(
-        loading: () => _rewardsScreenShimmer(context),
-        error: (_, __) => Center(
-          child: Padding(
-            padding: EdgeInsets.all(context.screenGutter),
-            child: _errorCard(
-              context,
-              message: 'Could not verify your sign-in. Please try again.',
-              onRetry: () => ref.invalidate(authStateProvider),
+      body: FadeRiseSwitcher(
+        child: authState.when(
+          loading: () => KeyedSubtree(
+            key: const ValueKey('rewards-loading'),
+            child: _rewardsScreenShimmer(context),
+          ),
+          error: (_, __) => Center(
+            child: Padding(
+              padding: EdgeInsets.all(context.screenGutter),
+              child: _errorCard(
+                context,
+                message: 'Could not verify your sign-in. Please try again.',
+                onRetry: () => ref.invalidate(authStateProvider),
+              ),
             ),
           ),
+          data: (user) => user == null
+              ? _signInPrompt(context)
+              : _rewardsBody(context, ref),
         ),
-        data: (user) =>
-            user == null ? _signInPrompt(context) : _rewardsBody(context, ref),
       ),
     );
   }
@@ -76,7 +94,7 @@ class RewardsScreen extends ConsumerWidget {
 
   Widget _rewardsScreenShimmer(BuildContext context) {
     return ListView(
-      physics: const AlwaysScrollableScrollPhysics(),
+      physics: const NeverScrollableScrollPhysics(),
       padding: context.defaultScreenPadding(top: context.h(12)),
       children: [
         _PulseBox(
@@ -168,7 +186,7 @@ class RewardsScreen extends ConsumerWidget {
                   bottom: context.h(32),
                 ),
                 children: List.generate(
-                  3,
+                  _activityPageSize,
                   (_) => Padding(
                     padding: EdgeInsets.only(bottom: context.h(8)),
                     child: _PulseBox(
@@ -384,9 +402,10 @@ class RewardsScreen extends ConsumerWidget {
   Widget _activity(BuildContext context, List<RewardTransaction> items) {
     final sorted = [...items]
       ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    final visible = sorted.take(_visibleActivityCount).toList(growable: false);
 
     final groups = <DateTime, List<RewardTransaction>>{};
-    for (final item in sorted) {
+    for (final item in visible) {
       final local = item.createdAt.toLocal();
       final day = DateTime(local.year, local.month, local.day);
       groups.putIfAbsent(day, () => []).add(item);
@@ -414,7 +433,11 @@ class RewardsScreen extends ConsumerWidget {
           child: Column(
             children: [
               for (var i = 0; i < entries.length; i++) ...[
-                _transactionTile(context, entries[i]),
+                FadeRiseIn(
+                  key: ValueKey('reward-activity-${entries[i].id}'),
+                  delay: Duration(milliseconds: (i % _activityPageSize) * 25),
+                  child: _transactionTile(context, entries[i]),
+                ),
                 if (i != entries.length - 1)
                   Divider(
                     height: 1,
@@ -429,9 +452,96 @@ class RewardsScreen extends ConsumerWidget {
       );
     });
 
+    if (_isLoadingMoreActivity) {
+      children.add(_activityPageShimmer(context));
+    } else if (_visibleActivityCount < sorted.length) {
+      children.add(
+        Center(
+          child: TextButton(
+            onPressed: _loadMoreActivity,
+            child: const Text('Load more activity'),
+          ),
+        ),
+      );
+    }
+
     return ListView(
       padding: EdgeInsets.only(bottom: context.h(32)),
       children: children,
+    );
+  }
+
+  Future<void> _loadMoreActivity() async {
+    if (_isLoadingMoreActivity) return;
+
+    setState(() => _isLoadingMoreActivity = true);
+    await Future<void>.delayed(const Duration(milliseconds: 220));
+    if (!mounted) return;
+
+    setState(() {
+      _visibleActivityCount += _activityPageSize;
+      _isLoadingMoreActivity = false;
+    });
+  }
+
+  Widget _activityPageShimmer(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(top: context.h(12)),
+      child: Shimmer(
+        child: Container(
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(context.w(16)),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Column(
+            children: [
+              for (var index = 0; index < _activityPageSize; index++) ...[
+                Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: context.w(14),
+                    vertical: context.h(12),
+                  ),
+                  child: Row(
+                    children: [
+                      ShimmerCircle(size: context.w(40)),
+                      SizedBox(width: context.w(12)),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            ShimmerBox(
+                              width: context.w(140),
+                              height: context.h(16),
+                            ),
+                            SizedBox(height: context.h(5)),
+                            ShimmerBox(
+                              width: context.w(110),
+                              height: context.h(12),
+                            ),
+                          ],
+                        ),
+                      ),
+                      SizedBox(width: context.w(8)),
+                      ShimmerBox(
+                        width: context.w(46),
+                        height: context.h(16),
+                      ),
+                    ],
+                  ),
+                ),
+                if (index != _activityPageSize - 1)
+                  Divider(
+                    height: 1,
+                    thickness: 1,
+                    color: AppColors.border,
+                    indent: context.w(66),
+                  ),
+              ],
+            ],
+          ),
+        ),
+      ),
     );
   }
 

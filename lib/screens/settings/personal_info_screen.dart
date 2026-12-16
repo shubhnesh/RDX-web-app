@@ -291,7 +291,7 @@ class _PersonalInfoScreenState extends ConsumerState<PersonalInfoScreen> {
       ),
       child: Row(
         children: [
-          Icon(icon, color: AppColors.textMuted, size: context.w(24)),
+          Icon(icon, color: AppColors.primaryRedDark, size: context.w(24)),
           SizedBox(width: context.w(12)),
           Expanded(
             child: TextField(

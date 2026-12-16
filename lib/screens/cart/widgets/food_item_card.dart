@@ -50,7 +50,7 @@ class FoodItemCard extends StatelessWidget {
         ? product.ingredients.join(', ')
         : product.description;
     final radius = BorderRadius.circular(context.w(12));
-    final category = categoryLabel ?? product.category;
+    final category = categoryLabel ?? product.subCategory;
 
     return Material(
       color: AppColors.surface,

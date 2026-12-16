@@ -13,6 +13,7 @@ import 'package:rdx_app/models/product_model.dart';
 import 'package:rdx_app/providers/coupon_provider.dart';
 import 'package:rdx_app/providers/offer_provider.dart';
 import 'package:rdx_app/providers/product_provider.dart';
+import 'package:rdx_app/widgets/fade_rise_in.dart';
 import 'package:rdx_app/widgets/promo_style_card.dart';
 import 'package:rdx_app/widgets/screen_loading_shimmers.dart';
 
@@ -224,32 +225,39 @@ class _PromoCouponCarouselState extends ConsumerState<PromoCouponCarousel> {
     final couponsAsync = ref.watch(couponsProvider);
     final offersAsync = ref.watch(offersProvider);
     final products = ref.watch(productsProvider).asData?.value ?? const [];
-    return couponsAsync.when(
-      loading: () => _loadingOrNewItems(context, products),
-      error: (_, __) => offersAsync.when(
-        loading: () => _loadingOrNewItems(context, products),
-        error: (_, __) => const SizedBox.shrink(),
-        data: (snapshot) {
-          final promos = _featuredPromotions(
-            const ActiveCouponsSnapshot(coupons: [], isFromCache: false),
-            snapshot,
-            products,
-          );
-          if (promos.isEmpty) return const SizedBox.shrink();
-          return _buildCarousel(context, promos);
-        },
+    return FadeRiseSwitcher(
+      child: KeyedSubtree(
+        key: ValueKey(
+          'promotions-${couponsAsync.isLoading && !couponsAsync.hasValue}',
+        ),
+        child: couponsAsync.when(
+          loading: () => _loadingOrNewItems(context, products),
+          error: (_, __) => offersAsync.when(
+            loading: () => _loadingOrNewItems(context, products),
+            error: (_, __) => const SizedBox.shrink(),
+            data: (snapshot) {
+              final promos = _featuredPromotions(
+                const ActiveCouponsSnapshot(coupons: [], isFromCache: false),
+                snapshot,
+                products,
+              );
+              if (promos.isEmpty) return const SizedBox.shrink();
+              return _buildCarousel(context, promos);
+            },
+          ),
+          data: (couponSnapshot) {
+            final offersSnapshot = offersAsync.asData?.value ??
+                const ActiveOffersSnapshot(offers: [], isFromCache: true);
+            final promos = _featuredPromotions(
+              couponSnapshot,
+              offersSnapshot,
+              products,
+            );
+            if (promos.isEmpty) return const SizedBox.shrink();
+            return _buildCarousel(context, promos);
+          },
+        ),
       ),
-      data: (couponSnapshot) {
-        final offersSnapshot = offersAsync.asData?.value ??
-            const ActiveOffersSnapshot(offers: [], isFromCache: true);
-        final promos = _featuredPromotions(
-          couponSnapshot,
-          offersSnapshot,
-          products,
-        );
-        if (promos.isEmpty) return const SizedBox.shrink();
-        return _buildCarousel(context, promos);
-      },
     );
   }
 

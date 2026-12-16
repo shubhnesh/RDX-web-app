@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:intl/intl.dart';
 import 'package:rdx_app/widgets/custom_button.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/text_styles.dart';
@@ -13,6 +14,7 @@ import '../../models/order_model.dart';
 import '../../providers/order_history_provider.dart';
 import '../main/main_bottom_nav.dart';
 import '../../widgets/priority_bottom_sheet.dart';
+import '../../widgets/fade_rise_in.dart';
 import '../../widgets/screen_loading_shimmers.dart';
 import '../../widgets/pay_pending_order_button.dart';
 
@@ -46,115 +48,120 @@ class OrderHistoryTab extends ConsumerWidget {
 
     return SafeArea(
       bottom: false,
-      child: ordersAsync.when(
-        loading: () => const OrderHistoryLoadingShimmer(),
-        error: (error, stackTrace) {
-          debugPrint('[OrderHistoryTab] Could not load orders: $error');
-          debugPrintStack(stackTrace: stackTrace);
-          return Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text('Could not load orders',
-                    style: AppTextStyles.body(context)),
-                TextButton(
-                  onPressed: () =>
-                      ref.read(ordersPaginationProvider.notifier).refresh(),
-                  child: const Text('Retry'),
-                ),
-              ],
-            ),
-          );
-        },
-        data: (orders) {
-          final activeOrder = orders.where((o) => o.isActive).toList();
-          final pastOrders = orders.where((o) => !o.isActive).toList();
+      child: FadeRiseSwitcher(
+        child: ordersAsync.when(
+          loading: () => const OrderHistoryLoadingShimmer(
+            key: ValueKey('orders-loading'),
+          ),
+          error: (error, stackTrace) {
+            debugPrint('[OrderHistoryTab] Could not load orders: $error');
+            debugPrintStack(stackTrace: stackTrace);
+            return Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text('Could not load orders',
+                      style: AppTextStyles.body(context)),
+                  TextButton(
+                    onPressed: () =>
+                        ref.read(ordersPaginationProvider.notifier).refresh(),
+                    child: const Text('Retry'),
+                  ),
+                ],
+              ),
+            );
+          },
+          data: (orders) {
+            final activeOrder = orders.where((o) => o.isActive).toList();
+            final pastOrders = orders.where((o) => !o.isActive).toList();
 
-          return ListView(
-            padding: context.defaultScreenPadding(
-              top: context.h(24),
-              bottom: MainBottomNav.contentClearance(context),
-            ),
-            children: [
-              Text('Orders', style: AppTextStyles.h1(context)),
-              SizedBox(height: context.h(6)),
-              Text(
-                'Track and manage your culinary journey.',
-                style: AppTextStyles.body(context).copyWith(
-                  color: AppColors.textMuted,
+            return ListView(
+              key: const ValueKey('orders-content'),
+              padding: context.defaultScreenPadding(
+                top: context.h(24),
+                bottom: MainBottomNav.contentClearance(context),
+              ),
+              children: [
+                Text('Orders', style: AppTextStyles.h1(context)),
+                SizedBox(height: context.h(6)),
+                Text(
+                  'Track and manage your culinary journey.',
+                  style: AppTextStyles.body(context).copyWith(
+                    color: AppColors.textMuted,
+                  ),
                 ),
-              ),
-              SizedBox(height: context.h(24)),
-              _ordersSectionHeading(
-                context,
-                title: 'Active Orders',
-                icon: Icons.local_fire_department_rounded,
-              ),
-              SizedBox(height: context.h(14)),
-              if (activeOrder.isEmpty)
-                _ordersEmptyState(
+                SizedBox(height: context.h(24)),
+                _ordersSectionHeading(
                   context,
-                  icon: Icons.delivery_dining_rounded,
-                  title: 'Nothing on the way',
-                  message:
-                      'Your active orders will appear here while they are being prepared.',
-                )
-              else ...[
-                ...activeOrder.map(
+                  title: 'Active Orders',
+                  icon: Icons.local_fire_department_rounded,
+                ),
+                SizedBox(height: context.h(14)),
+                if (activeOrder.isEmpty)
+                  _ordersEmptyState(
+                    context,
+                    icon: Icons.delivery_dining_rounded,
+                    title: 'Nothing on the way',
+                    message:
+                        'Your active orders will appear here while they are being prepared.',
+                  )
+                else ...[
+                  ...activeOrder.map(
+                    (order) => Padding(
+                      padding: EdgeInsets.only(bottom: context.h(12)),
+                      child: _activeOrderCard(context, order),
+                    ),
+                  ),
+                ],
+                SizedBox(height: context.h(30)),
+                _ordersSectionHeading(
+                  context,
+                  title: 'Past Orders',
+                  icon: Icons.receipt_long_rounded,
+                ),
+                SizedBox(height: context.h(14)),
+                if (pastOrders.isEmpty && !pageState.hasMore)
+                  _ordersEmptyState(
+                    context,
+                    icon: Icons.restaurant_menu_rounded,
+                    title: 'Your order story starts here',
+                    message:
+                        'Once an order is delivered, you will find its details here.',
+                  ),
+                ...pastOrders.map(
                   (order) => Padding(
                     padding: EdgeInsets.only(bottom: context.h(12)),
-                    child: _activeOrderCard(context, order),
+                    child: order.order.status == OrderStatus.cancelled
+                        ? _activeOrderCard(context, order, showActions: false)
+                        : _pastOrderCard(context, order),
                   ),
                 ),
+                if (pageState.hasMore)
+                  Center(
+                    child: TextButton(
+                      onPressed: pageState.isLoading || pageState.isLoadingMore
+                          ? null
+                          : () => ref
+                              .read(ordersPaginationProvider.notifier)
+                              .loadMore(),
+                      child: pageState.isLoading || pageState.isLoadingMore
+                          ? const SizedBox(
+                              height: 20,
+                              width: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : Text(
+                              pageState.error == null
+                                  ? 'Load more orders'
+                                  : 'Retry loading orders',
+                            ),
+                    ),
+                  ),
+                SizedBox(height: context.h(24)),
               ],
-              SizedBox(height: context.h(30)),
-              _ordersSectionHeading(
-                context,
-                title: 'Past Orders',
-                icon: Icons.receipt_long_rounded,
-              ),
-              SizedBox(height: context.h(14)),
-              if (pastOrders.isEmpty && !pageState.hasMore)
-                _ordersEmptyState(
-                  context,
-                  icon: Icons.restaurant_menu_rounded,
-                  title: 'Your order story starts here',
-                  message:
-                      'Once an order is delivered, you will find its details here.',
-                ),
-              ...pastOrders.map(
-                (order) => Padding(
-                  padding: EdgeInsets.only(bottom: context.h(12)),
-                  child: order.order.status == OrderStatus.cancelled
-                      ? _activeOrderCard(context, order, showActions: false)
-                      : _pastOrderCard(context, order),
-                ),
-              ),
-              if (pageState.hasMore)
-                Center(
-                  child: TextButton(
-                    onPressed: pageState.isLoading || pageState.isLoadingMore
-                        ? null
-                        : () => ref
-                            .read(ordersPaginationProvider.notifier)
-                            .loadMore(),
-                    child: pageState.isLoading || pageState.isLoadingMore
-                        ? const SizedBox(
-                            height: 20,
-                            width: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : Text(
-                            pageState.error == null
-                                ? 'Load more orders'
-                                : 'Retry loading orders',
-                          ),
-                  ),
-                ),
-              SizedBox(height: context.h(24)),
-            ],
-          );
-        },
+            );
+          },
+        ),
       ),
     );
   }
@@ -167,19 +174,18 @@ class OrderHistoryTab extends ConsumerWidget {
     return Row(
       children: [
         Container(
-          height: context.h(38),
-          width: context.h(38),
+          padding: EdgeInsets.all(context.w(6)),
           decoration: BoxDecoration(
-            color: AppColors.primaryRedDark.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(context.h(12)),
+            color: AppColors.primaryRedDark.withValues(alpha: 0.14),
+            borderRadius: BorderRadius.circular(context.w(10)),
           ),
           child: Icon(
             icon,
             color: AppColors.primaryRedDark,
-            size: context.h(21),
+            size: context.w(20),
           ),
         ),
-        SizedBox(width: context.w(12)),
+        SizedBox(width: context.w(10)),
         Text(
           title,
           style: AppTextStyles.h3(context).copyWith(
@@ -270,7 +276,7 @@ class OrderHistoryTab extends ConsumerWidget {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  'ORDER ${order.id}',
+                  DateFormat('d MMM yyyy, h:mm a').format(order.order.placedAt),
                   style: AppTextStyles.bodySmall(context),
                 ),
                 Container(
@@ -292,12 +298,10 @@ class OrderHistoryTab extends ConsumerWidget {
                 ),
               ],
             ),
-            SizedBox(height: context.h(6)),
-            Text(order.date, style: AppTextStyles.bodySmall(context)),
             SizedBox(height: context.h(14)),
             Row(
               children: [
-                _historyImage(context, order.imageUrl, size: context.h(56)),
+                _historyImage(context, order.imageUrl, size: context.h(64)),
                 SizedBox(width: context.w(24)),
                 Expanded(
                   child: Column(
@@ -402,7 +406,8 @@ class OrderHistoryTab extends ConsumerWidget {
               children: [
                 Expanded(
                   child: Text(
-                    'ORDER ${order.id}',
+                    DateFormat('d MMM yyyy, h:mm a')
+                        .format(order.order.placedAt),
                     style: AppTextStyles.bodySmall(context),
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -424,8 +429,6 @@ class OrderHistoryTab extends ConsumerWidget {
                 ),
               ],
             ),
-            SizedBox(height: context.h(6)),
-            Text(order.date, style: AppTextStyles.bodySmall(context)),
             SizedBox(height: context.h(12)),
             Row(
               children: [

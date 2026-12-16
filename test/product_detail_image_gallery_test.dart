@@ -88,6 +88,7 @@ void main() {
       'name': 'Empty Details Item',
       'description': '  ',
       'ingredients': [' ', ''],
+      'tags': ['  ', ''],
       'price': 10,
     });
 
@@ -107,12 +108,47 @@ void main() {
 
     expect(find.text('Description'), findsNothing);
     expect(find.text('Ingredients'), findsNothing);
+    expect(find.byType(Wrap), findsNothing);
 
     final dividers = find.byType(Divider);
     expect(dividers, findsNWidgets(2));
     expect(
       tester.getTopLeft(dividers.last).dy,
       lessThan(tester.getTopLeft(find.text('Notes')).dy),
+    );
+  });
+
+  testWidgets('shows non-empty menu tags immediately after the description',
+      (tester) async {
+    const description = 'Freshly prepared with a house-made sauce.';
+    final product = ProductModel.fromJson({
+      'id': 'tagged-item',
+      'name': 'Tagged Item',
+      'description': description,
+      'tags': ['Popular', 'Chef Special', '  '],
+      'price': 10,
+    });
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          cartControllerProvider.overrideWith(
+            (ref) => CartController(_EmptyCartService()),
+          ),
+        ],
+        child: MaterialApp(
+          home: ProductDetailScreen(product: product),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('Popular'), findsOneWidget);
+    expect(find.text('Chef Special'), findsOneWidget);
+    expect(find.text('  '), findsNothing);
+    expect(
+      tester.getTopLeft(find.text('Popular')).dy,
+      greaterThan(tester.getBottomLeft(find.text(description)).dy),
     );
   });
 }

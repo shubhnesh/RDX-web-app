@@ -4,11 +4,53 @@ import 'package:rdx_app/core/theme/app_colors.dart';
 import 'package:rdx_app/widgets/rdx_search_bar.dart';
 
 void main() {
+  testWidgets('unfocuses the search field when the keyboard closes',
+      (tester) async {
+    final controller = TextEditingController();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: RdxSearchBar(
+            controller: controller,
+            onChanged: (_) {},
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byType(TextField));
+    await tester.pump();
+    expect(tester.widget<TextField>(find.byType(TextField)).focusNode!.hasFocus,
+        isTrue);
+
+    tester.view.physicalSize = const Size(900, 600);
+    await tester.pump();
+    expect(tester.widget<TextField>(find.byType(TextField)).focusNode!.hasFocus,
+        isTrue);
+
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    await tester.pump();
+    expect(tester.widget<TextField>(find.byType(TextField)).focusNode!.hasFocus,
+        isTrue);
+    tester.view.viewInsets = FakeViewPadding.zero;
+    await tester.pump();
+    await tester.pump();
+
+    expect(tester.widget<TextField>(find.byType(TextField)).focusNode!.hasFocus,
+        isFalse);
+
+    controller.dispose();
+    tester.view.resetViewInsets();
+    tester.view.resetPhysicalSize();
+  });
+
   testWidgets('search submits on action and clear resets the query',
       (tester) async {
     final controller = TextEditingController();
     final submittedQueries = <String>[];
     var cleared = false;
+    var isSearchActive = false;
 
     await tester.pumpWidget(
       MaterialApp(
@@ -17,10 +59,16 @@ void main() {
             builder: (context, setState) => RdxSearchBar(
               controller: controller,
               showClearButton: true,
-              onChanged: (_) => setState(() {}),
+              isSearchActive: isSearchActive,
+              onChanged: (value) => setState(() {
+                if (value.trim().isNotEmpty) isSearchActive = true;
+              }),
               onSubmitted: submittedQueries.add,
               onSearch: () => submittedQueries.add(controller.text),
-              onClear: () => cleared = true,
+              onClear: () => setState(() {
+                cleared = true;
+                isSearchActive = false;
+              }),
             ),
           ),
         ),
@@ -37,6 +85,14 @@ void main() {
 
     await tester.tap(find.byIcon(Icons.search));
     expect(submittedQueries, ['pizza']);
+
+    await tester.enterText(find.byType(TextField), '');
+    await tester.pump();
+    expect(find.byIcon(Icons.close_rounded), findsOneWidget);
+    expect(
+      tester.widget<Icon>(find.byIcon(Icons.search)).color,
+      AppColors.primaryRedDark,
+    );
 
     await tester.tap(find.byIcon(Icons.close_rounded));
     await tester.pump();

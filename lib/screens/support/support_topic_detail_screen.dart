@@ -58,6 +58,7 @@ class SupportTopicDetailScreen extends StatelessWidget {
                 SizedBox(height: context.h(8)),
                 CustomButton(
                   label: 'Contact Support',
+                  type: CustomButtonType.secondary,
                   onPressed: () => context.push(AppRoutes.contactSupport),
                 ),
               ],

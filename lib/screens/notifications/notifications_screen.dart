@@ -11,6 +11,9 @@ import '../../core/utils/responsive.dart';
 import '../../models/customer_notification_model.dart';
 import '../../providers/notification_provider.dart';
 import '../../widgets/app_back_button.dart';
+import '../../widgets/fade_rise_in.dart';
+import '../../widgets/screen_loading_shimmers.dart';
+import '../../widgets/shimmer_skeleton.dart';
 
 class NotificationsScreen extends ConsumerWidget {
   const NotificationsScreen({
@@ -69,51 +72,86 @@ class NotificationsScreen extends ConsumerWidget {
         ),
         title: Text('Notifications', style: AppTextStyles.h3(context)),
       ),
-      body: notificationsAsync.when(
-        loading: () => initialNotification == null
-            ? const Center(
-                child:
-                    CircularProgressIndicator(color: AppColors.primaryRedDark),
-              )
-            : _NotificationContent(notifications: [initialNotification!]),
-        error: (_, __) => initialNotification == null
-            ? _LoadError(
-                onRetry: () => ref.invalidate(customerNotificationsProvider),
-              )
-            : _NotificationContent(notifications: [initialNotification!]),
-        data: (notifications) {
-          final visibleNotifications = [...notifications];
-          final initial = initialNotification;
-          if (initial != null &&
-              !visibleNotifications.any((item) => item.id == initial.id)) {
-            visibleNotifications.insert(0, initial);
-          }
-          return _NotificationContent(notifications: visibleNotifications);
-        },
+      body: FadeRiseSwitcher(
+        child: notificationsAsync.when(
+          loading: () => initialNotification == null
+              ? const NotificationsLoadingShimmer(
+                  key: ValueKey('notifications-loading'),
+                )
+              : _NotificationContent(
+                  key: const ValueKey('notifications-initial'),
+                  notifications: [initialNotification!],
+                ),
+          error: (_, __) => initialNotification == null
+              ? _LoadError(
+                  key: const ValueKey('notifications-error'),
+                  onRetry: () => ref.invalidate(customerNotificationsProvider),
+                )
+              : _NotificationContent(
+                  key: const ValueKey('notifications-initial-error'),
+                  notifications: [initialNotification!],
+                ),
+          data: (notifications) {
+            final visibleNotifications = [...notifications];
+            final initial = initialNotification;
+            if (initial != null &&
+                !visibleNotifications.any((item) => item.id == initial.id)) {
+              visibleNotifications.insert(0, initial);
+            }
+            return _NotificationContent(
+              key: const ValueKey('notifications-content'),
+              notifications: visibleNotifications,
+            );
+          },
+        ),
       ),
     );
   }
 }
 
-class _NotificationContent extends StatelessWidget {
-  const _NotificationContent({required this.notifications});
+class _NotificationContent extends StatefulWidget {
+  const _NotificationContent({super.key, required this.notifications});
 
   final List<CustomerNotification> notifications;
 
   @override
-  Widget build(BuildContext context) {
-    if (notifications.isEmpty) return const _EmptyNotifications();
+  State<_NotificationContent> createState() => _NotificationContentState();
+}
 
-    final sorted = [...notifications]..sort((a, b) {
+class _NotificationContentState extends State<_NotificationContent> {
+  static const _pageSize = 10;
+
+  int _visibleCount = _pageSize;
+  bool _isLoadingMore = false;
+
+  Future<void> _loadMore() async {
+    if (_isLoadingMore || _visibleCount >= widget.notifications.length) return;
+
+    setState(() => _isLoadingMore = true);
+    await Future<void>.delayed(const Duration(milliseconds: 220));
+    if (!mounted) return;
+
+    setState(() {
+      _visibleCount += _pageSize;
+      _isLoadingMore = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.notifications.isEmpty) return const _EmptyNotifications();
+
+    final sorted = [...widget.notifications]..sort((a, b) {
         final aDate = a.createdAt;
         final bDate = b.createdAt;
         if (aDate == null) return bDate == null ? 0 : 1;
         if (bDate == null) return -1;
         return bDate.compareTo(aDate);
       });
+    final visible = sorted.take(_visibleCount).toList(growable: false);
 
     final groups = <DateTime?, List<CustomerNotification>>{};
-    for (final notification in sorted) {
+    for (final notification in visible) {
       final createdAt = notification.createdAt?.toLocal();
       final day = createdAt == null
           ? null
@@ -143,7 +181,11 @@ class _NotificationContent extends StatelessWidget {
           child: Column(
             children: [
               for (var i = 0; i < entries.length; i++) ...[
-                _notificationCard(context, entries[i]),
+                FadeRiseIn(
+                  key: ValueKey('notification-${entries[i].id}'),
+                  delay: Duration(milliseconds: (i % 8) * 35),
+                  child: _notificationCard(context, entries[i]),
+                ),
                 if (i != entries.length - 1)
                   Divider(
                     height: 1,
@@ -158,12 +200,86 @@ class _NotificationContent extends StatelessWidget {
       );
     });
 
+    if (_isLoadingMore) {
+      children.add(_notificationPageShimmer(context));
+    } else if (_visibleCount < sorted.length) {
+      children.add(
+        Center(
+          child: TextButton(
+            onPressed: _loadMore,
+            child: const Text('Load more notifications'),
+          ),
+        ),
+      );
+    }
+
     return ListView(
       padding: context.defaultScreenPadding(
         top: context.h(12),
         bottom: context.h(24),
       ),
       children: children,
+    );
+  }
+
+  Widget _notificationPageShimmer(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(top: context.h(12)),
+      child: Shimmer(
+        child: Container(
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(context.w(16)),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Column(
+            children: [
+              for (var index = 0; index < _pageSize; index++) ...[
+                Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: context.w(14),
+                    vertical: context.h(14),
+                  ),
+                  child: Row(
+                    children: [
+                      ShimmerCircle(size: context.w(42)),
+                      SizedBox(width: context.w(12)),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            ShimmerBox(
+                              width: context.w(150),
+                              height: context.h(14),
+                            ),
+                            SizedBox(height: context.h(8)),
+                            ShimmerBox(
+                              width: double.infinity,
+                              height: context.h(11),
+                            ),
+                            SizedBox(height: context.h(5)),
+                            ShimmerBox(
+                              width: context.w(205),
+                              height: context.h(11),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (index != _pageSize - 1)
+                  Divider(
+                    height: 1,
+                    thickness: 1,
+                    color: AppColors.border,
+                    indent: context.w(66),
+                  ),
+              ],
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -318,7 +434,7 @@ class _EmptyNotifications extends StatelessWidget {
 }
 
 class _LoadError extends StatelessWidget {
-  const _LoadError({required this.onRetry});
+  const _LoadError({super.key, required this.onRetry});
 
   final VoidCallback onRetry;
 

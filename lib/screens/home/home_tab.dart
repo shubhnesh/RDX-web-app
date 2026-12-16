@@ -19,6 +19,7 @@ import '../../providers/address_provider.dart';
 import '../../providers/category_provider.dart';
 import '../../providers/cart_provider.dart';
 import '../../providers/coupon_provider.dart';
+import '../../providers/filter_provider.dart';
 import '../../providers/offer_provider.dart';
 import '../../providers/product_provider.dart';
 import '../../providers/reward_provider.dart';
@@ -29,6 +30,8 @@ import '../../widgets/promo_style_card.dart';
 import '../menu/widgets/menu_item_card.dart';
 import '../../widgets/screen_loading_shimmers.dart';
 import '../../widgets/priority_bottom_sheet.dart';
+import '../../widgets/shimmer_skeleton.dart';
+import '../../widgets/fade_rise_in.dart';
 
 class _QuickPick {
   final String label;
@@ -42,8 +45,51 @@ class _QuickPick {
   });
 }
 
-class HomeTab extends ConsumerWidget {
+class HomeTab extends ConsumerStatefulWidget {
   const HomeTab({super.key});
+
+  @override
+  ConsumerState<HomeTab> createState() => _HomeTabState();
+}
+
+class _HomeTabState extends ConsumerState<HomeTab> {
+  static const int _sectionsPerPage = 4;
+  static const int _totalSectionCount = 7;
+
+  int _loadedSectionCount = _sectionsPerPage;
+  bool _isLoadingSectionPage = false;
+
+  void _exploreMenu({String? category}) {
+    ref.read(menuProvider.notifier).state = category;
+    ref.read(selectedFilterTypeProvider.notifier).state =
+        MenuFilterType.category;
+    ref.read(selectedFilterValueProvider.notifier).state = null;
+    ref.read(selectedMenuSortOrderProvider.notifier).state = MenuSortOrder.none;
+    ref.read(menuFilterResultProvider.notifier).state = null;
+    ref.read(searchQueryProvider.notifier).state = '';
+    ref.read(menuBrowseRequestProvider.notifier).state++;
+    context.go(AppRoutes.menu);
+  }
+
+  bool _onHomeScroll(ScrollNotification notification) {
+    if (notification is! ScrollUpdateNotification ||
+        notification.metrics.axis != Axis.vertical ||
+        notification.metrics.extentAfter >= context.h(420) ||
+        _isLoadingSectionPage ||
+        _loadedSectionCount >= _totalSectionCount) {
+      return false;
+    }
+
+    _isLoadingSectionPage = true;
+    setState(() {
+      _loadedSectionCount =
+          math.min(_loadedSectionCount + _sectionsPerPage, _totalSectionCount);
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _isLoadingSectionPage = false;
+    });
+    return false;
+  }
 
   Future<void> _openAddressSelector(
     BuildContext context,
@@ -94,14 +140,22 @@ class HomeTab extends ConsumerWidget {
               clipBehavior: Clip.antiAlias,
               child: Column(
                 children: [
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      pick.label,
-                      style: AppTextStyles.h3(context),
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      context.w(10),
+                      context.h(12),
+                      context.w(10),
+                      0,
+                    ),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        pick.label,
+                        style: AppTextStyles.h3(context),
+                      ),
                     ),
                   ),
-                  SizedBox(height: context.h(5)),
+                  SizedBox(height: context.h(14)),
                   Expanded(
                     child: _QuickPickProducts(
                       pick: pick,
@@ -135,6 +189,7 @@ class HomeTab extends ConsumerWidget {
     if (key.contains('burger') || key.contains('sandwich')) {
       return Icons.lunch_dining_rounded;
     }
+    if (key.contains('roll')) return Icons.fastfood_rounded;
     if (key.contains('shake') ||
         key.contains('drink') ||
         key.contains('beverage') ||
@@ -162,8 +217,15 @@ class HomeTab extends ConsumerWidget {
     'noodles',
     'burger',
     'burgers',
+    'roll',
+    'rolls',
   ];
-  static const _allowedBeverageSubs = ['shake', 'shakes'];
+  static const _allowedBeverageSubs = [
+    'shake',
+    'shakes',
+    'mojito',
+    'mojitos',
+  ];
 
   /// Loose subcategory name match (handles plurals / partial names).
   static bool _subNameMatches(String name, String allowed) {
@@ -221,20 +283,35 @@ class HomeTab extends ConsumerWidget {
     addFromCategory(starters, _allowedStarterSubs);
     addFromCategory(beverages, _allowedBeverageSubs);
 
-    // Fallback: if pizza/noodles/burger live under another parent category
-    // (e.g. Chinese / Mains), still surface them as Quick Picks.
-    if (picks.length < 4) {
-      for (final c in categories) {
-        if (identical(c, starters) || identical(c, beverages)) continue;
-        addFromCategory(c, _allowedStarterSubs);
+    // Include quick-pick subcategories even when they are nested under a
+    // different parent category.
+    for (final category in categories) {
+      if (identical(category, starters) || identical(category, beverages)) {
+        continue;
       }
+      addFromCategory(category, _allowedStarterSubs);
+      addFromCategory(category, _allowedBeverageSubs);
     }
+
+    void addFallbackPick(String label) {
+      if (picks.any((pick) => _subNameMatches(pick.label, label))) return;
+      picks.add(
+        _QuickPick(
+          label: label,
+          subCategoryId: '',
+          icon: _iconFor(label),
+        ),
+      );
+    }
+
+    addFallbackPick('Roll');
+    addFallbackPick('Mojito');
 
     return picks;
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     // Preload the full catalog so Quick Pick sheets open with data ready.
     final allProductsAsync = ref.watch(productsProvider);
     final productsAsync = ref.watch(popularProductsProvider);
@@ -257,7 +334,11 @@ class HomeTab extends ConsumerWidget {
             (offersAsync.isLoading && !offersAsync.hasValue) ||
             (addressesAsync.isLoading && !addressesAsync.hasValue) ||
             (rewardWalletAsync.isLoading && !rewardWalletAsync.hasValue);
-    if (isLoadingInitialData) return const HomeScreenShimmer();
+    if (isLoadingInitialData) {
+      return const FadeRiseSwitcher(
+        child: HomeScreenShimmer(key: ValueKey('home-screen-loading')),
+      );
+    }
 
     final screenError = screenErrorForValues(
       values: <AsyncValue<dynamic>>[
@@ -292,136 +373,233 @@ class HomeTab extends ConsumerWidget {
     final videoHeight = context.h(320);
     final overlap = context.h(6);
     final headerHeight = MediaQuery.paddingOf(context).top + context.h(56);
+    final contentSections = <Widget>[
+      FadeRiseIn(
+        key: const ValueKey('whats-new-section'),
+        delay: Duration.zero,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildSectionHeader(
+              context,
+              'What\'s New',
+              icon: Icons.confirmation_number_rounded,
+              subtitle: 'Fresh offers and updates, just for you.',
+            ),
+            SizedBox(height: context.h(14)),
+            const PromoCouponCarousel(),
+            SizedBox(height: context.h(36)),
+          ],
+        ),
+      ),
+      FadeRiseIn(
+        key: const ValueKey('popular-section'),
+        delay: const Duration(milliseconds: 80),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildSectionHeader(
+              context,
+              'Popular Right Now',
+              icon: Icons.star_rounded,
+              subtitle: 'Tasty favorites loved by everyone.',
+            ),
+            SizedBox(height: context.h(14)),
+            FadeRiseSwitcher(
+              child: productsAsync.when(
+                data: (products) {
+                  if (products.isEmpty) {
+                    return Padding(
+                      padding: EdgeInsets.symmetric(vertical: context.h(32)),
+                      child: Center(
+                        child: Text(
+                          'No popular items yet',
+                          style: AppTextStyles.body(context)
+                              .copyWith(color: AppColors.textMuted),
+                        ),
+                      ),
+                    );
+                  }
+                  return _buildProductList(context, products);
+                },
+                loading: () => const HomeProductCarouselLoadingShimmer(),
+                error: (_, __) => Padding(
+                  padding: EdgeInsets.symmetric(vertical: context.h(40)),
+                  child: Center(
+                    child: Text(
+                      'Something went wrong',
+                      style: AppTextStyles.body(context),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            SizedBox(height: context.h(36)),
+          ],
+        ),
+      ),
+      FadeRiseIn(
+        key: const ValueKey('top-selling-section'),
+        delay: Duration.zero,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildSectionHeader(
+              context,
+              'Top Selling This Week',
+              icon: Icons.trending_up_rounded,
+              subtitle: 'This week\'s most-loved dishes.',
+            ),
+            SizedBox(height: context.h(14)),
+            FadeRiseSwitcher(
+              child: topSellingProductsAsync.when(
+                data: (products) {
+                  if (products.isEmpty) {
+                    return Padding(
+                      padding: EdgeInsets.symmetric(vertical: context.h(24)),
+                      child: Center(
+                        child: Text(
+                          'Top sellers will appear after orders are placed.',
+                          textAlign: TextAlign.center,
+                          style: AppTextStyles.body(context)
+                              .copyWith(color: AppColors.textMuted),
+                        ),
+                      ),
+                    );
+                  }
+                  return _buildTopSellingProducts(context, products);
+                },
+                loading: () => const HomeProductCarouselLoadingShimmer(),
+                error: (_, __) => Padding(
+                  padding: EdgeInsets.symmetric(vertical: context.h(20)),
+                  child: Center(
+                    child: Column(
+                      children: [
+                        Text(
+                          'Could not load top sellers.',
+                          style: AppTextStyles.body(context),
+                        ),
+                        TextButton(
+                          onPressed: () =>
+                              ref.invalidate(topSellingProductsProvider),
+                          child: const Text('Retry'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            SizedBox(height: context.h(36)),
+          ],
+        ),
+      ),
+      FadeRiseIn(
+        key: const ValueKey('combos-section'),
+        delay: const Duration(milliseconds: 160),
+        child: _buildCategoryProductsSection(
+          context,
+          productsAsync: allProductsAsync,
+          title: 'Combo Cravings',
+          subtitle: 'The perfect pairings for every craving.',
+          categoryMatch: 'combo',
+          icon: Icons.lunch_dining_rounded,
+          onExplore: () => _exploreMenu(category: 'Combos'),
+        ),
+      ),
+      FadeRiseIn(
+        key: const ValueKey('shakes-section'),
+        delay: const Duration(milliseconds: 80),
+        child: _buildCategoryProductsSection(
+          context,
+          productsAsync: allProductsAsync,
+          title: 'Shakes',
+          subtitle: 'Cool, creamy sips for every mood.',
+          categoryMatch: 'shake',
+          icon: Icons.local_cafe_rounded,
+          onExplore: () => _exploreMenu(category: 'Shakes'),
+        ),
+      ),
+      FadeRiseIn(
+        key: const ValueKey('starters-section'),
+        delay: const Duration(milliseconds: 160),
+        child: _buildCategoryProductsSection(
+          context,
+          productsAsync: allProductsAsync,
+          title: 'Starters',
+          subtitle: 'Kick off your meal with a delicious bite.',
+          categoryMatch: 'starter',
+          icon: Icons.restaurant_rounded,
+          onExplore: () => _exploreMenu(category: 'Starters'),
+        ),
+      ),
+    ];
+    final visibleProductSectionCount =
+        (_loadedSectionCount - 1).clamp(0, contentSections.length);
+    final remainingSectionShimmers = math.min(
+      _sectionsPerPage,
+      _totalSectionCount - _loadedSectionCount,
+    );
 
-    return SafeArea(
-      top: false,
-      bottom: false,
-      child: CustomScrollView(
-        slivers: [
-          SliverPersistentHeader(
-            pinned: true,
-            delegate: _HomeHeroHeaderDelegate(
-              maxExtent: videoHeight,
-              minExtent: headerHeight + overlap,
-              builder: (context, shrinkOffset) => _buildHomeHero(
-                context,
-                ref: ref,
-                shrinkOffset: shrinkOffset,
-                videoHeight: videoHeight,
-                collapsedExtent: headerHeight + overlap,
-              ),
-            ),
-          ),
-          SliverToBoxAdapter(
-            child: Transform.translate(
-              offset: Offset(0, -overlap),
-              child: _buildQuickPicksSection(
-                context,
-                ref,
-                categoriesAsync,
-                selectedQuickPick,
-              ),
-            ),
-          ),
-          SliverPadding(
-            padding: EdgeInsets.fromLTRB(
-              context.screenGutter,
-              0,
-              context.screenGutter,
-              context.h(72) + (hasCartOffer ? context.h(60) : 0),
-            ),
-            sliver: SliverList(
-              delegate: SliverChildListDelegate([
-                _buildSectionHeader(
-                  context,
-                  'What\'s New',
-                  icon: Icons.confirmation_number_rounded,
+    return FadeRiseSwitcher(
+      child: SafeArea(
+        top: false,
+        bottom: false,
+        child: NotificationListener<ScrollNotification>(
+          onNotification: _onHomeScroll,
+          child: CustomScrollView(
+            slivers: [
+              SliverPersistentHeader(
+                pinned: true,
+                delegate: _HomeHeroHeaderDelegate(
+                  maxExtent: videoHeight,
+                  minExtent: headerHeight + overlap,
+                  builder: (context, shrinkOffset) => _buildHomeHero(
+                    context,
+                    ref: ref,
+                    shrinkOffset: shrinkOffset,
+                    videoHeight: videoHeight,
+                    collapsedExtent: headerHeight + overlap,
+                  ),
                 ),
-                SizedBox(height: context.h(14)),
-                const PromoCouponCarousel(),
-                SizedBox(height: context.h(28)),
-                _buildSectionHeader(
-                  context,
-                  'Popular Right Now',
-                  icon: Icons.star_rounded,
-                ),
-                SizedBox(height: context.h(14)),
-                productsAsync.when(
-                  data: (products) {
-                    if (products.isEmpty) {
-                      return Padding(
-                        padding: EdgeInsets.symmetric(vertical: context.h(32)),
-                        child: Center(
-                          child: Text(
-                            'No popular items yet',
-                            style: AppTextStyles.body(context)
-                                .copyWith(color: AppColors.textMuted),
-                          ),
-                        ),
-                      );
-                    }
-                    return _buildProductList(context, products);
-                  },
-                  loading: () => const HomeProductCarouselLoadingShimmer(),
-                  error: (e, _) => Padding(
-                    padding: EdgeInsets.symmetric(vertical: context.h(40)),
-                    child: Center(
-                      child: Text(
-                        'Something went wrong',
-                        style: AppTextStyles.body(context),
-                      ),
+              ),
+              SliverToBoxAdapter(
+                child: FadeRiseIn(
+                  key: const ValueKey('quick-picks-section'),
+                  delay: Duration.zero,
+                  child: Transform.translate(
+                    offset: Offset(0, -overlap),
+                    child: _buildQuickPicksSection(
+                      context,
+                      ref,
+                      categoriesAsync,
+                      selectedQuickPick,
                     ),
                   ),
                 ),
-                SizedBox(height: context.h(28)),
-                _buildSectionHeader(
-                  context,
-                  'Top Selling This Week',
-                  icon: Icons.trending_up_rounded,
+              ),
+              SliverPadding(
+                padding: EdgeInsets.fromLTRB(
+                  context.screenGutter,
+                  0,
+                  context.screenGutter,
+                  context.h(72) + (hasCartOffer ? context.h(60) : 0),
                 ),
-                SizedBox(height: context.h(14)),
-                topSellingProductsAsync.when(
-                  data: (products) {
-                    if (products.isEmpty) {
-                      return Padding(
-                        padding: EdgeInsets.symmetric(vertical: context.h(24)),
-                        child: Center(
-                          child: Text(
-                            'Top sellers will appear after orders are placed.',
-                            textAlign: TextAlign.center,
-                            style: AppTextStyles.body(context)
-                                .copyWith(color: AppColors.textMuted),
-                          ),
-                        ),
-                      );
-                    }
-                    return _buildTopSellingProducts(context, products);
-                  },
-                  loading: () => const HomeProductCarouselLoadingShimmer(),
-                  error: (error, _) => Padding(
-                    padding: EdgeInsets.symmetric(vertical: context.h(20)),
-                    child: Center(
-                      child: Column(
-                        children: [
-                          Text(
-                            'Could not load top sellers.',
-                            style: AppTextStyles.body(context),
-                          ),
-                          TextButton(
-                            onPressed: () =>
-                                ref.invalidate(topSellingProductsProvider),
-                            child: const Text('Retry'),
-                          ),
-                        ],
+                sliver: SliverList(
+                  delegate: SliverChildListDelegate([
+                    ...contentSections.take(visibleProductSectionCount),
+                    for (var index = 0;
+                        index < remainingSectionShimmers;
+                        index++)
+                      _HomeSectionLoadingShimmer(
+                        key: ValueKey('home-section-shimmer-$index'),
                       ),
-                    ),
-                  ),
+                  ]),
                 ),
-                SizedBox(height: context.h(20)),
-              ]),
-            ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -545,7 +723,7 @@ class HomeTab extends ConsumerWidget {
           context.w(8),
           context.h(36),
           context.w(8),
-          context.h(8),
+          context.h(28),
         ),
         decoration: BoxDecoration(
           color: AppColors.background,
@@ -558,6 +736,7 @@ class HomeTab extends ConsumerWidget {
               context,
               'Quick Picks',
               icon: Icons.local_fire_department_rounded,
+              subtitle: 'Choose a favorite to find more like it.',
             ),
             SizedBox(height: context.h(16)),
             categoriesAsync.when(
@@ -593,54 +772,152 @@ class HomeTab extends ConsumerWidget {
     BuildContext context,
     String title, {
     required IconData icon,
-    VoidCallback? onSeeAll,
+    VoidCallback? onExplore,
+    String? subtitle,
   }) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(
-          child: Row(
-            children: [
-              Container(
-                padding: EdgeInsets.all(context.w(6)),
-                decoration: BoxDecoration(
-                  color: AppColors.primaryRedDark.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(context.w(10)),
-                ),
-                child: Icon(
-                  icon,
-                  color: AppColors.primaryRedDark,
-                  size: context.w(20),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Expanded(
+              child: Row(
+                children: [
+                  Container(
+                    padding: EdgeInsets.all(context.w(6)),
+                    decoration: BoxDecoration(
+                      color: AppColors.primaryRedDark.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(context.w(10)),
+                    ),
+                    child: Icon(
+                      icon,
+                      color: AppColors.primaryRedDark,
+                      size: context.w(20),
+                    ),
+                  ),
+                  SizedBox(width: context.w(10)),
+                  Flexible(
+                    child: Text(
+                      title,
+                      style: AppTextStyles.h3Bold(context),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (onExplore != null)
+              InkWell(
+                onTap: onExplore,
+                borderRadius: BorderRadius.circular(context.w(8)),
+                child: Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: context.w(8),
+                    vertical: context.h(4),
+                  ),
+                  child: Text(
+                    'Explore',
+                    style: AppTextStyles.bodySemi(context)
+                        .copyWith(color: AppColors.primaryRedDark),
+                  ),
                 ),
               ),
-              SizedBox(width: context.w(10)),
-              Flexible(
-                child: Text(
-                  title,
-                  style: AppTextStyles.h3Bold(context),
-                ),
-              ),
-            ],
-          ),
+          ],
         ),
-        if (onSeeAll != null)
-          InkWell(
-            onTap: onSeeAll,
-            borderRadius: BorderRadius.circular(context.w(8)),
-            child: Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: context.w(8),
-                vertical: context.h(4),
-              ),
+        if (subtitle != null && subtitle.trim().isNotEmpty) ...[
+          SizedBox(height: context.h(5)),
+          Padding(
+            padding: EdgeInsets.only(left: context.w(42)),
+            child: Text(
+              subtitle,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextStyles.bodySmall(context)
+                  .copyWith(color: AppColors.textMuted),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildCategoryProductsSection(
+    BuildContext context, {
+    required AsyncValue<List<ProductModel>> productsAsync,
+    required String title,
+    required String categoryMatch,
+    required IconData icon,
+    required VoidCallback onExplore,
+    String? subtitle,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildSectionHeader(
+          context,
+          title,
+          icon: icon,
+          onExplore: onExplore,
+          subtitle: subtitle,
+        ),
+        SizedBox(height: context.h(14)),
+        productsAsync.when(
+          data: (products) {
+            final matchingProducts = _productsForCategory(
+              products,
+              categoryMatch,
+            );
+            if (matchingProducts.isEmpty) {
+              return Padding(
+                padding: EdgeInsets.symmetric(vertical: context.h(24)),
+                child: Center(
+                  child: Text(
+                    'More $title coming soon',
+                    style: AppTextStyles.body(context)
+                        .copyWith(color: AppColors.textMuted),
+                  ),
+                ),
+              );
+            }
+            return _CategoryProductsCarousel(products: matchingProducts);
+          },
+          loading: () => _HomeCategoryLoadingShimmer(
+            height: context.h(330),
+          ),
+          error: (_, __) => Padding(
+            padding: EdgeInsets.symmetric(vertical: context.h(24)),
+            child: Center(
               child: Text(
-                'See All',
-                style: AppTextStyles.bodySemi(context)
-                    .copyWith(color: AppColors.primaryRedDark),
+                'Could not load $title.',
+                style: AppTextStyles.body(context),
               ),
             ),
           ),
+        ),
+        SizedBox(height: context.h(36)),
       ],
     );
+  }
+
+  static List<ProductModel> _productsForCategory(
+    List<ProductModel> products,
+    String categoryMatch,
+  ) {
+    final matching = products.where((product) {
+      if (!product.isAvailable || product.isConfiguredExtra || product.isDip) {
+        return false;
+      }
+      return _subNameMatches(product.category, categoryMatch) ||
+          _subNameMatches(product.subCategory, categoryMatch);
+    }).toList()
+      ..sort((a, b) {
+        final byOrder = a.sortOrder.compareTo(b.sortOrder);
+        return byOrder != 0
+            ? byOrder
+            : a.name.toLowerCase().compareTo(b.name.toLowerCase());
+      });
+
+    return matching.take(5).toList();
   }
 
   Widget _buildMenuRow(
@@ -651,84 +928,86 @@ class HomeTab extends ConsumerWidget {
   ) {
     if (picks.isEmpty) return const SizedBox.shrink();
 
-    return SizedBox(
-      height: context.h(56),
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: EdgeInsets.symmetric(horizontal: context.w(12)),
-        itemCount: picks.length,
-        separatorBuilder: (_, __) => SizedBox(width: context.w(10)),
-        itemBuilder: (context, index) {
-          final pick = picks[index];
-          final isSelected = selectedMenu != null &&
-              selectedMenu.toLowerCase() == pick.label.toLowerCase();
-          final lower = pick.label.toLowerCase();
-          final flip = lower.contains('momo') || lower.contains('dumpling');
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const columnCount = 4;
+        final gap = context.w(6);
+        final tabWidth =
+            (constraints.maxWidth - gap * (columnCount - 1)) / columnCount;
 
-          return _PressableScale(
-            onTap: () => _openQuickPickSheet(context, ref, pick),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 90),
-              curve: Curves.easeOut,
-              padding: EdgeInsets.only(
-                left: context.w(6),
-                right: context.w(18),
-              ),
-              decoration: BoxDecoration(
-                color:
-                    isSelected ? AppColors.primaryRedDark : AppColors.surface,
-                borderRadius: BorderRadius.circular(context.w(40)),
-                border: Border.all(
-                  color:
-                      isSelected ? AppColors.primaryRedDark : AppColors.border,
+        return Wrap(
+          spacing: gap,
+          runSpacing: context.h(6),
+          children: [
+            for (final pick in picks)
+              SizedBox(
+                width: tabWidth,
+                height: context.h(34),
+                child: _buildQuickPickTab(
+                  context,
+                  ref,
+                  pick,
+                  selectedMenu,
                 ),
-                boxShadow: isSelected
-                    ? [
-                        BoxShadow(
-                          color:
-                              AppColors.primaryRedDark.withValues(alpha: 0.35),
-                          blurRadius: 14,
-                          offset: const Offset(0, 5),
-                        ),
-                      ]
-                    : null,
               ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: context.w(40),
-                    height: context.w(40),
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: isSelected
-                          ? Colors.white.withValues(alpha: 0.22)
-                          : AppColors.surfaceLight,
-                    ),
-                    alignment: Alignment.center,
-                    child: Transform.rotate(
-                      angle: flip ? math.pi : 0,
-                      child: Icon(
-                        pick.icon,
-                        size: context.w(22),
-                        color:
-                            isSelected ? Colors.white : AppColors.textPrimary,
-                      ),
-                    ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildQuickPickTab(
+    BuildContext context,
+    WidgetRef ref,
+    _QuickPick pick,
+    String? selectedMenu,
+  ) {
+    final isSelected = selectedMenu != null &&
+        selectedMenu.toLowerCase() == pick.label.toLowerCase();
+
+    return _PressableScale(
+      onTap: () => _openQuickPickSheet(context, ref, pick),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 90),
+        curve: Curves.easeOut,
+        padding: EdgeInsets.symmetric(horizontal: context.w(5)),
+        decoration: BoxDecoration(
+          color: isSelected ? AppColors.primaryRedDark : AppColors.surface,
+          borderRadius: BorderRadius.circular(context.w(24)),
+          border: Border.all(
+            color: isSelected ? AppColors.primaryRedDark : AppColors.border,
+          ),
+          boxShadow: isSelected
+              ? [
+                  BoxShadow(
+                    color: AppColors.primaryRedDark.withValues(alpha: 0.25),
+                    blurRadius: 8,
+                    offset: const Offset(0, 2),
                   ),
-                  SizedBox(width: context.w(10)),
-                  Text(
-                    pick.label,
-                    maxLines: 1,
-                    style: AppTextStyles.bodySemi(context).copyWith(
-                      color: isSelected ? Colors.white : AppColors.textPrimary,
-                    ),
-                  ),
-                ],
+                ]
+              : null,
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              pick.icon,
+              size: context.w(17),
+              color: isSelected ? Colors.white : AppColors.textPrimary,
+            ),
+            SizedBox(width: context.w(3)),
+            Flexible(
+              child: Text(
+                pick.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTextStyles.bodySmallSemi(context).copyWith(
+                  color: isSelected ? Colors.white : AppColors.textPrimary,
+                ),
               ),
             ),
-          );
-        },
+          ],
+        ),
       ),
     );
   }
@@ -902,6 +1181,93 @@ class _TopSellingProducts extends ConsumerWidget {
   }
 }
 
+class _CategoryProductsCarousel extends ConsumerWidget {
+  const _CategoryProductsCarousel({required this.products});
+
+  final List<ProductModel> products;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final cardWidth = screenWidth < 500 ? screenWidth * 0.68 : context.w(250);
+
+    return SizedBox(
+      height: context.h(330),
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: products.length,
+        separatorBuilder: (_, __) => SizedBox(width: context.w(12)),
+        itemBuilder: (context, index) {
+          final product = products[index];
+          return SizedBox(
+            width: cardWidth,
+            child: MenuItemCard(
+              product: product,
+              showCartControl: false,
+              onAdd: () => unawaited(
+                _addProductToCart(context, ref, product),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _HomeSectionLoadingShimmer extends StatelessWidget {
+  const _HomeSectionLoadingShimmer({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(bottom: context.h(28)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Shimmer(
+            child: Row(
+              children: [
+                ShimmerBox(
+                  width: context.w(35),
+                  height: context.w(35),
+                  radius: context.w(10),
+                ),
+                SizedBox(width: context.w(10)),
+                ShimmerBox(width: context.w(150), height: context.h(20)),
+                const Spacer(),
+                ShimmerBox(width: context.w(55), height: context.h(14)),
+              ],
+            ),
+          ),
+          SizedBox(height: context.h(14)),
+          _HomeCategoryLoadingShimmer(height: context.h(330)),
+        ],
+      ),
+    );
+  }
+}
+
+class _HomeCategoryLoadingShimmer extends StatelessWidget {
+  const _HomeCategoryLoadingShimmer({required this.height});
+
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    return Shimmer(
+      child: SizedBox(
+        height: height,
+        width: double.infinity,
+        child: ShimmerBox(
+          height: height,
+          radius: context.w(16),
+        ),
+      ),
+    );
+  }
+}
+
 class _QuickPickProducts extends ConsumerWidget {
   final _QuickPick pick;
   final ScrollController scrollController;
@@ -944,7 +1310,7 @@ class _QuickPickProducts extends ConsumerWidget {
               }
               if (productSubName == label) return true;
               // Loose match so "Pizza" / "Pizzas" / "Noodle" / "Noodles" still hit.
-              return HomeTab._subNameMatches(productSubName, label);
+              return _HomeTabState._subNameMatches(productSubName, label);
             }).toList()
               ..sort((a, b) {
                 final order = a.sortOrder.compareTo(b.sortOrder);

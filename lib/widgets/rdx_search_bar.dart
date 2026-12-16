@@ -4,7 +4,7 @@ import '../core/theme/app_colors.dart';
 import '../core/theme/text_styles.dart';
 import '../core/utils/responsive.dart';
 
-class RdxSearchBar extends StatelessWidget {
+class RdxSearchBar extends StatefulWidget {
   const RdxSearchBar({
     super.key,
     required this.onChanged,
@@ -14,6 +14,7 @@ class RdxSearchBar extends StatelessWidget {
     this.onSearch,
     this.onClear,
     this.showClearButton = false,
+    this.isSearchActive = false,
   });
 
   final ValueChanged<String> onChanged;
@@ -23,10 +24,47 @@ class RdxSearchBar extends StatelessWidget {
   final VoidCallback? onSearch;
   final VoidCallback? onClear;
   final bool showClearButton;
+  final bool isSearchActive;
+
+  @override
+  State<RdxSearchBar> createState() => _RdxSearchBarState();
+}
+
+class _RdxSearchBarState extends State<RdxSearchBar>
+    with WidgetsBindingObserver {
+  final FocusNode _focusNode = FocusNode();
+  bool _wasKeyboardVisible = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didChangeMetrics() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+
+      final isKeyboardVisible = View.of(context).viewInsets.bottom > 0;
+      if (_wasKeyboardVisible && !isKeyboardVisible && _focusNode.hasFocus) {
+        _focusNode.unfocus();
+      }
+      _wasKeyboardVisible = isKeyboardVisible;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
-    final hasSearchText = controller?.text.trim().isNotEmpty ?? false;
+    final hasSearchText = widget.isSearchActive ||
+        (widget.controller?.text.trim().isNotEmpty ?? false);
     final searchIconColor =
         hasSearchText ? AppColors.primaryRedDark : AppColors.textPrimary;
 
@@ -43,29 +81,30 @@ class RdxSearchBar extends StatelessWidget {
           SizedBox(width: context.w(8)),
           Expanded(
             child: TextField(
-              controller: controller,
-              onChanged: onChanged,
-              onSubmitted: onSubmitted,
+              controller: widget.controller,
+              focusNode: _focusNode,
+              onChanged: widget.onChanged,
+              onSubmitted: widget.onSubmitted,
               textCapitalization: TextCapitalization.sentences,
               textInputAction:
-                  onSubmitted == null ? null : TextInputAction.done,
+                  widget.onSubmitted == null ? null : TextInputAction.done,
               style: AppTextStyles.bodyLarge(context),
               decoration: InputDecoration(
                 border: InputBorder.none,
                 isCollapsed: true,
-                hintText: hintText,
+                hintText: widget.hintText,
                 hintStyle: AppTextStyles.bodyLarge(context)
                     .copyWith(color: AppColors.textMuted),
               ),
             ),
           ),
-          if (showClearButton && (controller?.text.isNotEmpty ?? false)) ...[
+          if (widget.showClearButton && hasSearchText) ...[
             SizedBox(width: context.w(8)),
             IconButton(
               onPressed: () {
-                controller?.clear();
-                onChanged('');
-                onClear?.call();
+                widget.controller?.clear();
+                widget.onChanged('');
+                widget.onClear?.call();
               },
               tooltip: 'Clear search',
               visualDensity: VisualDensity.compact,
@@ -81,10 +120,10 @@ class RdxSearchBar extends StatelessWidget {
           ],
           SizedBox(
             width: context.w(
-              showClearButton && (controller?.text.isNotEmpty ?? false) ? 0 : 8,
+              widget.showClearButton && hasSearchText ? 0 : 8,
             ),
           ),
-          if (onSearch == null)
+          if (widget.onSearch == null)
             Icon(
               Icons.search,
               color: searchIconColor,
@@ -92,7 +131,7 @@ class RdxSearchBar extends StatelessWidget {
             )
           else
             IconButton(
-              onPressed: onSearch,
+              onPressed: widget.onSearch,
               tooltip: 'Search',
               visualDensity: VisualDensity.compact,
               constraints:

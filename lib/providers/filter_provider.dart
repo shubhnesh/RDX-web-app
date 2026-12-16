@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../models/category_model.dart';
 import '../models/preparation_model.dart';
 import '../models/regionality_model.dart';
 import '../models/tag_model.dart';
@@ -89,6 +90,7 @@ final filterValueOptionsProvider = Provider<AsyncValue<List<String>>>((ref) {
   switch (type) {
     case MenuFilterType.category:
       return ref.watch(categoriesProvider).whenData((list) => list
+          .where((category) => category.menuType == MenuCategoryType.main)
           .map((category) => category.name)
           .where((name) => name.trim().toLowerCase() != 'dips')
           .toList());

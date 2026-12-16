@@ -11,6 +11,7 @@ class ContactSupportButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return CustomButton(
       label: 'Contact Support',
+      type: CustomButtonType.secondary,
       onPressed: () => context.push(AppRoutes.contactSupport),
     );
   }

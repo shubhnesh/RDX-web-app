@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-
-import '../admin-lib/models/order_model.dart' as admin;
+import 'package:rdx_app/models/order_model.dart' as admin;
 
 void main() {
   test('admin treats unpaid app orders as awaiting payment, not pending', () {

@@ -34,37 +34,48 @@ class _OrderConfirmationScreenState
     extends ConsumerState<OrderConfirmationScreen>
     with SingleTickerProviderStateMixin {
   late final AnimationController _entryController;
-  Timer? _entryTimer;
+    late final CurvedAnimation _iconReveal;
+    late final CurvedAnimation _contentReveal;
 
   @override
   void initState() {
     super.initState();
     _entryController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 3200),
+      duration: const Duration(milliseconds: 2400),
     );
-    _entryTimer = Timer(const Duration(milliseconds: 900), () {
+    _iconReveal = CurvedAnimation(
+      parent: _entryController,
+      curve: const Interval(0, 0.3, curve: Curves.easeInOutCubic),
+    );
+    _contentReveal = CurvedAnimation(
+      parent: _entryController,
+      curve: const Interval(0.3, 1, curve: Curves.easeInOutCubic),
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _entryController.forward();
     });
   }
 
   @override
   void dispose() {
-    _entryTimer?.cancel();
+    _iconReveal.dispose();
+    _contentReveal.dispose();
     _entryController.dispose();
     super.dispose();
   }
 
-  Widget _fadeIn(int index, Widget child) {
-    final start = (index * 0.045).clamp(0.0, 0.88).toDouble();
-    final end = (start + 0.14).clamp(0.0, 1.0).toDouble();
+  Widget _fadeSlideIn(Animation<double> animation, Widget child) {
     return FadeTransition(
-      opacity: _entryController.drive(
-        CurveTween(
-          curve: Interval(start, end, curve: Curves.easeOutCubic),
+      opacity: animation,
+      child: AnimatedBuilder(
+        animation: animation,
+        child: child,
+        builder: (context, child) => Transform.translate(
+          offset: Offset(18 * (1 - animation.value), 0),
+          child: child,
         ),
       ),
-      child: child,
     );
   }
 
@@ -107,9 +118,12 @@ class _OrderConfirmationScreenState
       body: SafeArea(
         child: confirmedOrder == null
             ? Center(
-                child: Text(
-                  'Order details are unavailable.',
-                  style: AppTextStyles.body(context),
+                child: _fadeSlideIn(
+                  _contentReveal,
+                  Text(
+                    'Order details are unavailable.',
+                    style: AppTextStyles.body(context),
+                  ),
                 ),
               )
             : Column(
@@ -123,8 +137,8 @@ class _OrderConfirmationScreenState
                         context.h(20),
                       ),
                       children: [
-                        _fadeIn(
-                          0,
+                        _fadeSlideIn(
+                          _iconReveal,
                           Center(
                             child: Container(
                               width: context.w(104),
@@ -144,8 +158,8 @@ class _OrderConfirmationScreenState
                           ),
                         ),
                         SizedBox(height: context.h(20)),
-                        _fadeIn(
-                          1,
+                        _fadeSlideIn(
+                          _contentReveal,
                           Text(
                             isCancelled
                                 ? 'Order Cancelled'
@@ -159,8 +173,8 @@ class _OrderConfirmationScreenState
                           ),
                         ),
                         SizedBox(height: context.h(8)),
-                        _fadeIn(
-                          2,
+                        _fadeSlideIn(
+                          _contentReveal,
                           Text(
                             isCancelled
                                 ? 'Your order has been cancelled.'
@@ -177,8 +191,8 @@ class _OrderConfirmationScreenState
                           ),
                         ),
                         SizedBox(height: context.h(24)),
-                        _fadeIn(
-                          3,
+                        _fadeSlideIn(
+                          _contentReveal,
                           _orderSummary(context, confirmedOrder),
                         ),
                       ],
@@ -191,47 +205,50 @@ class _OrderConfirmationScreenState
                       gutter,
                       context.h(16),
                     ),
-                    child: isCancelled
-                        ? Column(
-                            children: [
-                              CustomButton(
-                                label: 'Contact Support',
-                                type: CustomButtonType.secondary,
-                                onPressed: () =>
-                                    context.push(AppRoutes.contactSupport),
-                              ),
-                              SizedBox(height: context.h(10)),
-                              CustomButton(
-                                label: 'Close',
-                                onPressed: () => context.go(AppRoutes.home),
-                              ),
-                            ],
-                          )
-                        : Column(
-                            children: [
-                              if (paymentPending) ...[
-                                PayPendingOrderButton(order: confirmedOrder),
-                                SizedBox(height: context.h(10)),
-                              ],
-                              CustomButton(
-                                label: paymentPending
-                                    ? 'Track Order / Retry Later'
-                                    : 'Track Order',
-                                trailingIcon: Icons.arrow_forward,
-                                onPressed: () => context.push(
-                                  AppRoutes.trackOrder,
-                                  extra: confirmedOrder,
+                    child: _fadeSlideIn(
+                      _contentReveal,
+                      isCancelled
+                          ? Column(
+                              children: [
+                                CustomButton(
+                                  label: 'Contact Support',
+                                  type: CustomButtonType.secondary,
+                                  onPressed: () =>
+                                      context.push(AppRoutes.contactSupport),
                                 ),
-                              ),
-                              SizedBox(height: context.h(10)),
-                              CustomButton(
-                                label: 'Return to Home',
-                                type: CustomButtonType.secondary,
-                                onPressed: () =>
-                                    _returnToHome(context, confirmedOrder),
-                              ),
-                            ],
-                          ),
+                                SizedBox(height: context.h(10)),
+                                CustomButton(
+                                  label: 'Close',
+                                  onPressed: () => context.go(AppRoutes.home),
+                                ),
+                              ],
+                            )
+                          : Column(
+                              children: [
+                                if (paymentPending) ...[
+                                  PayPendingOrderButton(order: confirmedOrder),
+                                  SizedBox(height: context.h(10)),
+                                ],
+                                CustomButton(
+                                  label: paymentPending
+                                      ? 'Track Order / Retry Later'
+                                      : 'Track Order',
+                                  trailingIcon: Icons.arrow_forward,
+                                  onPressed: () => context.push(
+                                    AppRoutes.trackOrder,
+                                    extra: confirmedOrder,
+                                  ),
+                                ),
+                                SizedBox(height: context.h(10)),
+                                CustomButton(
+                                  label: 'Return to Home',
+                                  type: CustomButtonType.secondary,
+                                  onPressed: () =>
+                                      _returnToHome(context, confirmedOrder),
+                                ),
+                              ],
+                            ),
+                    ),
                   ),
                 ],
               ),
@@ -256,9 +273,6 @@ class _OrderConfirmationScreenState
   }
 
   Widget _orderSummary(BuildContext context, OrderModel order) {
-    var fadeIndex = 4;
-    Widget fadeData(Widget child) => _fadeIn(fadeIndex++, child);
-
     return Container(
       width: double.infinity,
       padding: EdgeInsets.all(context.w(16)),
@@ -270,132 +284,114 @@ class _OrderConfirmationScreenState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          fadeData(
-            Text('ORDER SUMMARY', style: AppTextStyles.bodySmallSemi(context)),
-          ),
+          Text('ORDER SUMMARY', style: AppTextStyles.bodySmallSemi(context)),
           SizedBox(height: context.h(12)),
-          fadeData(_detailRow(context, 'Order ID', order.id)),
-          fadeData(
-            _detailRow(
-              context,
-              'Placed',
-              DateFormat('d MMM yyyy, h:mm a')
-                  .format(order.createdAt.toLocal()),
-            ),
+          _detailRow(context, 'Order ID', order.id),
+          _detailRow(
+            context,
+            'Placed',
+            DateFormat('d MMM yyyy, h:mm a').format(order.createdAt.toLocal()),
           ),
           if (order.items.isNotEmpty) ...[
             SizedBox(height: context.h(8)),
             const Divider(color: AppColors.border),
             ...order.items.map(
-              (item) => fadeData(
-                Padding(
-                  padding: EdgeInsets.symmetric(vertical: context.h(8)),
-                  child: Row(
-                    children: [
-                      Container(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: context.w(14),
-                          vertical: context.h(5),
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.surfaceLight,
-                          borderRadius: BorderRadius.circular(context.h(8)),
-                        ),
-                        child: Text(
-                          '${item.quantity}x',
-                          style: AppTextStyles.bodySmall(context),
-                        ),
+              (item) => Padding(
+                padding: EdgeInsets.symmetric(vertical: context.h(8)),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: context.w(14),
+                        vertical: context.h(5),
                       ),
-                      SizedBox(width: context.w(14)),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            if (item.size?.isNotEmpty == true) ...[
-                              Text(
-                                item.size!,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppTextStyles.bodySmallSemi(context)
-                                    .copyWith(color: AppColors.primaryRedDark),
-                              ),
-                              SizedBox(height: context.h(2)),
-                            ],
+                      decoration: BoxDecoration(
+                        color: AppColors.surfaceLight,
+                        borderRadius: BorderRadius.circular(context.h(8)),
+                      ),
+                      child: Text(
+                        '${item.quantity}x',
+                        style: AppTextStyles.bodySmall(context),
+                      ),
+                    ),
+                    SizedBox(width: context.w(14)),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (item.size?.isNotEmpty == true) ...[
                             Text(
-                              item.name,
-                              maxLines: 2,
+                              item.size!,
+                              maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: AppTextStyles.bodyLarge(context),
+                              style: AppTextStyles.bodySmallSemi(context)
+                                  .copyWith(color: AppColors.primaryRedDark),
                             ),
-                            if (item.isExtra && item.extraFor != null) ...[
-                              SizedBox(height: context.h(2)),
-                              Text(
-                                'Extra for ${item.extraFor}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style:
-                                    AppTextStyles.bodySmall(context).copyWith(
-                                  color: AppColors.textMuted,
-                                ),
-                              ),
-                            ],
+                            SizedBox(height: context.h(2)),
                           ],
-                        ),
+                          Text(
+                            item.name,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTextStyles.bodyLarge(context),
+                          ),
+                          if (item.isExtra && item.extraFor != null) ...[
+                            SizedBox(height: context.h(2)),
+                            Text(
+                              'Extra for ${item.extraFor}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTextStyles.bodySmall(context).copyWith(
+                                color: AppColors.textMuted,
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
-                      SizedBox(width: context.w(12)),
-                      Text(
-                        _money(item.price),
-                        style: AppTextStyles.bodyLarge(context),
-                      ),
-                    ],
-                  ),
+                    ),
+                    SizedBox(width: context.w(12)),
+                    Text(
+                      _money(item.price),
+                      style: AppTextStyles.bodyLarge(context),
+                    ),
+                  ],
                 ),
               ),
             ),
           ],
           const Divider(color: AppColors.border),
-          fadeData(
-            _detailRow(
-              context,
-              'Order status',
-              order.status.label,
-              valueColor: widget.isCancelled ? AppColors.primaryRedDark : null,
-            ),
+          _detailRow(
+            context,
+            'Order status',
+            order.status.label,
+            valueColor: widget.isCancelled ? AppColors.primaryRedDark : null,
           ),
-          fadeData(_detailRow(context, 'Payment', order.paymentMethodLabel)),
-          fadeData(
-            _detailRow(context, 'Payment status', order.paymentStatus.label),
-          ),
+          _detailRow(context, 'Payment', order.paymentMethodLabel),
+          _detailRow(context, 'Payment status', order.paymentStatus.label),
           ...order.billLines.map(
-            (line) => fadeData(
-              _detailRow(
-                context,
-                line.label,
-                line.formattedAmount,
-                valueColor: line.isDeduction ? AppColors.success : null,
-              ),
+            (line) => _detailRow(
+              context,
+              line.label,
+              line.formattedAmount,
+              valueColor: line.isDeduction ? AppColors.success : null,
             ),
           ),
           SizedBox(height: context.h(4)),
-          fadeData(
-            _detailRow(
-              context,
-              'Total',
-              _money(order.total),
-              emphasized: true,
-              valueColor: AppColors.primaryRedDark,
-            ),
+          _detailRow(
+            context,
+            'Total',
+            _money(order.total),
+            emphasized: true,
+            valueColor: AppColors.primaryRedDark,
           ),
           if (order.hasRewardRedemption ||
               order.rewardPointsReversed > 0 ||
               order.rewardPointsRefunded > 0) ...[
             SizedBox(height: context.h(8)),
-            fadeData(
-              _rewardNote(
-                context,
-                order,
-                isCancelled: widget.isCancelled,
-              ),
+            _rewardNote(
+              context,
+              order,
+              isCancelled: widget.isCancelled,
             ),
           ],
         ],

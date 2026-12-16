@@ -117,161 +117,207 @@ class _TrackOrderScreenState extends ConsumerState<TrackOrderScreen>
               child:
                   Text('No active order', style: AppTextStyles.body(context)),
             )
-          : ListView(
-              padding: EdgeInsets.fromLTRB(gutter, 12, gutter, 24),
-              children: [
-                // ETA header
-                // Center(
-                //   child: Column(
-                //     children: [
-                //       Text(
-                //         isCancelled ? 'ORDER STATUS' : 'ESTIMATED ARRIVAL',
-                //         style: AppTextStyles.bodySmall(context).copyWith(
-                //           color: AppColors.primaryRedDark,
-                //           letterSpacing: 0.8,
-                //           fontWeight: FontWeight.w600,
-                //         ),
-                //       ),
-                //       const SizedBox(height: 8),
-                //       Text(
-                //         isCancelled
-                //             ? 'Order Cancelled'
-                //             : DateFormat('h:mm a').format(eta),
-                //         style: AppTextStyles.h1(context),
-                //       ),
-                //       if (!isCancelled) ...[
-                //         const SizedBox(height: 8),
-                //         Row(
-                //           mainAxisSize: MainAxisSize.min,
-                //           children: [
-                //             Container(
-                //               height: 8,
-                //               width: 8,
-                //               decoration: const BoxDecoration(
-                //                 color: AppColors.primaryRedDark,
-                //                 shape: BoxShape.circle,
-                //               ),
-                //             ),
-                //             const SizedBox(width: 8),
-                //             Text(
-                //               'Arriving in approx. 12 mins',
-                //               style: AppTextStyles.body(context),
-                //             ),
-                //           ],
-                //         ),
-                //       ],
-                //     ],
-                //   ),
-                // ),
-                // const SizedBox(height: 28),
-
-                // Status timeline card
-                Container(
-                  padding: EdgeInsets.fromLTRB(
-                    context.w(20),
-                    context.h(24),
-                    context.w(20),
-                    context.h(20),
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.surface,
-                    borderRadius: BorderRadius.circular(context.h(14)),
-                  ),
-                  child: isCancelled
-                      ? Padding(
-                          padding:
-                              EdgeInsets.symmetric(vertical: context.w(24)),
-                          child: Row(
-                            children: [
-                              Icon(Icons.cancel_outlined,
-                                  color: AppColors.primaryRedDark,
-                                  size: context.h(28)),
-                              SizedBox(width: context.w(24)),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text('Order Cancelled',
-                                        style: AppTextStyles.bodyLarge(context)
-                                            .copyWith(
-                                                fontWeight: FontWeight.w600)),
-                                    SizedBox(height: context.h(2)),
-                                    Text('This order has been cancelled.',
-                                        style: AppTextStyles.bodySmall(context)
-                                            .copyWith(
-                                                color: AppColors.textMuted)),
-                                  ],
-                                ),
+          : Padding(
+              padding: EdgeInsets.fromLTRB(
+                gutter,
+                context.h(12),
+                gutter,
+                context.h(12),
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  children: [
+                    _orderDetailsSection(context, trackedOrder),
+                    SizedBox(height: context.h(16)),
+                    Container(
+                      padding: EdgeInsets.fromLTRB(
+                        context.w(20),
+                        context.h(24),
+                        context.w(20),
+                        context.h(20),
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.surface,
+                        borderRadius: BorderRadius.circular(context.h(14)),
+                      ),
+                      child: isCancelled
+                          ? Padding(
+                              padding:
+                                  EdgeInsets.symmetric(vertical: context.w(24)),
+                              child: Row(
+                                children: [
+                                  Icon(Icons.cancel_outlined,
+                                      color: AppColors.primaryRedDark,
+                                      size: context.h(28)),
+                                  SizedBox(width: context.w(24)),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text('Order Cancelled',
+                                            style:
+                                                AppTextStyles.bodyLarge(context)
+                                                    .copyWith(
+                                                        fontWeight:
+                                                            FontWeight.w600)),
+                                        SizedBox(height: context.h(2)),
+                                        Text('This order has been cancelled.',
+                                            style:
+                                                AppTextStyles.bodySmall(context)
+                                                    .copyWith(
+                                                        color: AppColors
+                                                            .textMuted)),
+                                      ],
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ],
-                          ),
-                        )
-                      : Column(
-                          children: [
-                            _statusStep(
-                              context,
-                              title: isPaymentPending
-                                  ? 'Payment Pending'
-                                  : 'Order Placed',
-                              subtitle: isPaymentPending
-                                  ? 'Complete payment to confirm your order'
-                                  : 'Your order has been received',
-                              time: DateFormat('h:mm a')
-                                  .format(trackedOrder.placedAt),
-                              isDone: true,
-                              isActive: status == OrderStatus.pending,
-                              icon: Icons.check,
+                            )
+                          : Column(
+                              children: [
+                                _statusStep(
+                                  context,
+                                  title: isPaymentPending
+                                      ? 'Payment Pending'
+                                      : 'Order Placed',
+                                  subtitle: isPaymentPending
+                                      ? 'Complete payment to confirm your order'
+                                      : 'Your order has been received',
+                                  time: DateFormat('h:mm a')
+                                      .format(trackedOrder.placedAt),
+                                  isDone: true,
+                                  isActive: status == OrderStatus.pending,
+                                  icon: Icons.check,
+                                ),
+                                _statusStep(
+                                  context,
+                                  title: 'Preparing Order',
+                                  subtitle:
+                                      'Chef is handcrafting your selection',
+                                  time: null,
+                                  isDone: isPreparing || isReady || isDelivered,
+                                  isActive: isPreparing,
+                                  icon: Icons.restaurant,
+                                ),
+                                _statusStep(
+                                  context,
+                                  title: 'Out for Delivery',
+                                  subtitle: isReady
+                                      ? 'Your order is ready and will be dispatched soon'
+                                      : 'Courier will be assigned soon',
+                                  time: null,
+                                  isDone: isReady || isDelivered,
+                                  isActive: isReady,
+                                  icon: Icons.local_shipping_outlined,
+                                ),
+                                _statusStep(
+                                  context,
+                                  title: 'Delivered',
+                                  subtitle: 'Enjoy your meal',
+                                  time: null,
+                                  isDone: isDelivered,
+                                  isActive: false,
+                                  icon: Icons.home_outlined,
+                                  isLast: true,
+                                ),
+                              ],
                             ),
-                            _statusStep(
-                              context,
-                              title: 'Preparing Order',
-                              subtitle: 'Chef is handcrafting your selection',
-                              time: null,
-                              isDone: isPreparing || isReady || isDelivered,
-                              isActive: isPreparing,
-                              icon: Icons.restaurant,
-                            ),
-                            _statusStep(
-                              context,
-                              title: 'Out for Delivery',
-                              subtitle: isReady
-                                  ? 'Your order is ready and will be dispatched soon'
-                                  : 'Courier will be assigned soon',
-                              time: null,
-                              isDone: isReady || isDelivered,
-                              isActive: isReady,
-                              icon: Icons.local_shipping_outlined,
-                            ),
-                            _statusStep(
-                              context,
-                              title: 'Delivered',
-                              subtitle: 'Enjoy your meal',
-                              time: null,
-                              isDone: isDelivered,
-                              isActive: false,
-                              icon: Icons.home_outlined,
-                              isLast: true,
-                            ),
-                          ],
-                        ),
+                    ),
+                    SizedBox(height: context.h(16)),
+                    if (trackedOrder.paymentMethod == PaymentMethod.online &&
+                        trackedOrder.isUnpaid &&
+                        trackedOrder.status != OrderStatus.cancelled) ...[
+                      PayPendingOrderButton(
+                        order: trackedOrder,
+                        onPaymentComplete: (order) {
+                          if (mounted) {
+                            setState(() => _refreshedOrder = order);
+                          }
+                        },
+                      ),
+                      SizedBox(height: context.h(12)),
+                    ],
+                    const ContactSupportButton(),
+                  ],
                 ),
-                SizedBox(height: context.h(16)),
-
-                if (trackedOrder.paymentMethod == PaymentMethod.online &&
-                    trackedOrder.isUnpaid &&
-                    trackedOrder.status != OrderStatus.cancelled) ...[
-                  PayPendingOrderButton(
-                    order: trackedOrder,
-                    onPaymentComplete: (order) {
-                      if (mounted) setState(() => _refreshedOrder = order);
-                    },
-                  ),
-                  SizedBox(height: context.h(12)),
-                ],
-
-                const ContactSupportButton(),
-              ],
+              ),
             ),
+    );
+  }
+
+  Widget _orderDetailsSection(BuildContext context, OrderModel order) {
+    final address = [
+      order.deliveryAddress.trim(),
+      order.deliverySubAddress.trim(),
+    ].where((part) => part.isNotEmpty).join(', ');
+
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.all(context.w(16)),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(context.h(14)),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text('Details', style: AppTextStyles.bodyLargeSemi(context)),
+          SizedBox(height: context.h(6)),
+          _orderInfoRow(
+            context,
+            'Address',
+            address.isEmpty ? 'Address not available' : address,
+          ),
+          SizedBox(height: context.h(8)),
+          _orderInfoRow(
+            context,
+            'Mobile number',
+            order.customerPhone.trim().isEmpty
+                ? 'Not available'
+                : order.customerPhone,
+          ),
+          SizedBox(height: context.h(12)),
+          Text('Items', style: AppTextStyles.bodyLargeSemi(context)),
+          SizedBox(height: context.h(6)),
+          if (order.items.isEmpty)
+            Text(
+              'No item details available',
+              style: AppTextStyles.bodySmall(context)
+                  .copyWith(color: AppColors.textMuted),
+            )
+          else
+            for (final item in order.items)
+              Padding(
+                padding: EdgeInsets.only(bottom: context.h(6)),
+                child: Text(
+                  '${item.quantity} × ${item.name}'
+                  '${item.size?.trim().isNotEmpty == true ? ' (${item.size})' : ''}',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.bodySmall(context),
+                ),
+              ),
+        ],
+      ),
+    );
+  }
+
+  Widget _orderInfoRow(BuildContext context, String label, String value) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: AppTextStyles.bodySmall(context).copyWith(
+            color: AppColors.textMuted,
+          ),
+        ),
+        SizedBox(height: context.h(2)),
+        Text(value, style: AppTextStyles.body(context)),
+      ],
     );
   }
 

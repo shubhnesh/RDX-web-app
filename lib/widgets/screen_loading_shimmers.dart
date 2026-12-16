@@ -12,34 +12,49 @@ class HomeScreenShimmer extends StatelessWidget {
   Widget build(BuildContext context) {
     final gutter = context.screenGutter;
     return Shimmer(
-      child: ListView.separated(
-        padding: EdgeInsets.fromLTRB(
-          gutter,
-          context.h(12),
-          gutter,
-          context.h(24),
-        ),
-        itemCount: 8,
-        separatorBuilder: (context, index) => SizedBox(height: context.h(18)),
-        itemBuilder: (context, index) => Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            ShimmerBox(
-              height: context.h(112),
-              radius: context.w(12),
+      child: ListView(
+        physics: const NeverScrollableScrollPhysics(),
+        padding: EdgeInsets.only(bottom: context.h(24)),
+        children: [
+          ShimmerBox(height: context.h(320), radius: 0),
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              gutter,
+              context.h(12),
+              gutter,
+              0,
             ),
-            SizedBox(height: context.h(10)),
-            ShimmerBox(
-              width: context.w(190),
-              height: context.h(10),
+            child: Column(
+              children: List.generate(
+                8,
+                (index) => Padding(
+                  padding: EdgeInsets.only(
+                    bottom: index == 7 ? 0 : context.h(18),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      ShimmerBox(
+                        height: context.h(112),
+                        radius: context.w(12),
+                      ),
+                      SizedBox(height: context.h(10)),
+                      ShimmerBox(
+                        width: context.w(190),
+                        height: context.h(10),
+                      ),
+                      SizedBox(height: context.h(6)),
+                      ShimmerBox(
+                        width: context.w(125),
+                        height: context.h(8),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ),
-            SizedBox(height: context.h(6)),
-            ShimmerBox(
-              width: context.w(125),
-              height: context.h(8),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -53,31 +68,37 @@ class QuickPicksLoadingShimmer extends StatelessWidget {
     return Shimmer(
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final gap = context.w(12);
-          final tileWidth = (constraints.maxWidth - gap * 3) / 4;
-          return Row(
-            children: List.generate(4, (index) {
-              return Padding(
-                padding: EdgeInsets.only(right: index == 3 ? 0 : gap),
-                child: SizedBox(
-                  width: tileWidth,
-                  child: Column(
-                    children: [
-                      ShimmerBox(
-                        width: tileWidth * 0.88,
-                        height: tileWidth * 0.88,
-                        radius: tileWidth * 0.22,
-                      ),
-                      SizedBox(height: context.h(8)),
-                      ShimmerBox(
-                        width: tileWidth * 0.72,
-                        height: context.h(10),
-                      ),
-                    ],
-                  ),
+          const columnCount = 4;
+          const itemCount = 7;
+          final gap = context.w(6);
+          final tileWidth =
+              (constraints.maxWidth - gap * (columnCount - 1)) / columnCount;
+
+          return Wrap(
+            spacing: gap,
+            runSpacing: context.h(6),
+            children: List.generate(
+              itemCount,
+              (_) => SizedBox(
+                width: tileWidth,
+                height: context.h(34),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    ShimmerBox(
+                      width: context.w(18),
+                      height: context.w(18),
+                      radius: context.w(9),
+                    ),
+                    SizedBox(width: context.w(4)),
+                    ShimmerBox(
+                      width: tileWidth * 0.42,
+                      height: context.h(10),
+                    ),
+                  ],
                 ),
-              );
-            }),
+              ),
+            ),
           );
         },
       ),
@@ -225,6 +246,7 @@ class MenuCatalogLoadingShimmer extends StatelessWidget {
   Widget build(BuildContext context) {
     return Shimmer(
       child: SingleChildScrollView(
+        physics: const NeverScrollableScrollPhysics(),
         child: LayoutBuilder(
           builder: (context, constraints) {
             final spacing = context.w(10);
@@ -236,10 +258,11 @@ class MenuCatalogLoadingShimmer extends StatelessWidget {
                 crossAxisCount: 2,
                 crossAxisSpacing: spacing,
                 mainAxisSpacing: context.h(8),
-                childAspectRatio: width / context.h(260),
+                mainAxisExtent: context.h(330),
               ),
               itemCount: itemCount,
-              itemBuilder: (_, __) => Container(
+              itemBuilder: (_, index) => Container(
+                key: ValueKey('menu-catalog-shimmer-$index'),
                 decoration: BoxDecoration(
                   color: AppColors.surface,
                   borderRadius: BorderRadius.circular(context.w(12)),
@@ -248,42 +271,97 @@ class MenuCatalogLoadingShimmer extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    ShimmerBox(
-                      width: width,
-                      height: context.h(108),
-                      radius: context.w(12),
+                    ClipRRect(
+                      borderRadius: BorderRadius.vertical(
+                        top: Radius.circular(context.w(12)),
+                      ),
+                      child: ShimmerBox(
+                        width: width,
+                        height: context.h(155),
+                        radius: 0,
+                      ),
                     ),
-                    Padding(
-                      padding: EdgeInsets.all(context.w(9)),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          ShimmerBox(
-                            width: width * 0.38,
-                            height: context.h(9),
-                          ),
-                          SizedBox(height: context.h(5)),
-                          ShimmerBox(
-                            width: width * 0.86,
-                            height: context.h(13),
-                          ),
-                          SizedBox(height: context.h(5)),
-                          ShimmerBox(
-                            width: width * 0.66,
-                            height: context.h(10),
-                          ),
-                          SizedBox(height: context.h(12)),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              ShimmerBox(
-                                width: context.w(42),
-                                height: context.h(14),
+                    Expanded(
+                      child: Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          context.w(10),
+                          context.h(6),
+                          context.w(10),
+                          context.h(12),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            SizedBox(
+                              height: context.h(17),
+                              child: Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  ShimmerBox(
+                                    width: width * 0.38,
+                                    height: context.h(10),
+                                  ),
+                                  ShimmerBox(
+                                    width: context.w(38),
+                                    height: context.h(16),
+                                    radius: context.h(10),
+                                  ),
+                                ],
                               ),
-                              ShimmerCircle(size: context.w(28)),
-                            ],
-                          ),
-                        ],
+                            ),
+                            SizedBox(height: context.h(6)),
+                            ShimmerBox(
+                              width: width * 0.86,
+                              height: context.h(21),
+                            ),
+                            SizedBox(
+                              height: context.h(20),
+                              child: Align(
+                                alignment: Alignment.topLeft,
+                                child: ShimmerBox(
+                                  width: width * 0.66,
+                                  height: context.h(9),
+                                ),
+                              ),
+                            ),
+                            SizedBox(
+                              height: context.h(52),
+                              child: Align(
+                                alignment: Alignment.topLeft,
+                                child: Wrap(
+                                  spacing: context.w(4),
+                                  children: [
+                                    ShimmerBox(
+                                      width: context.w(48),
+                                      height: context.h(20),
+                                      radius: context.h(10),
+                                    ),
+                                    ShimmerBox(
+                                      width: context.w(58),
+                                      height: context.h(20),
+                                      radius: context.h(10),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                ShimmerBox(
+                                  width: context.w(42),
+                                  height: context.h(20),
+                                ),
+                                ShimmerBox(
+                                  width: context.w(96),
+                                  height: context.h(38),
+                                  radius: context.h(20),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ],
@@ -364,6 +442,7 @@ class OrderHistoryLoadingShimmer extends StatelessWidget {
   Widget build(BuildContext context) {
     return Shimmer(
       child: ListView(
+        physics: const NeverScrollableScrollPhysics(),
         padding: context.defaultScreenPadding(
           top: context.h(24),
           bottom: MainBottomNav.contentClearance(context),
@@ -435,6 +514,7 @@ class CartLoadingShimmer extends StatelessWidget {
         children: [
           Expanded(
             child: ListView(
+              physics: const NeverScrollableScrollPhysics(),
               padding: EdgeInsets.fromLTRB(
                 gutter,
                 context.h(8),
@@ -511,6 +591,7 @@ class CheckoutLoadingShimmer extends StatelessWidget {
   Widget build(BuildContext context) {
     return Shimmer(
       child: ListView(
+        physics: const NeverScrollableScrollPhysics(),
         padding: context.defaultScreenPadding(),
         children: [
           _card(
@@ -670,6 +751,7 @@ class CouponsLoadingShimmer extends StatelessWidget {
   Widget build(BuildContext context) {
     return Shimmer(
       child: ListView(
+        physics: const NeverScrollableScrollPhysics(),
         padding: context.defaultScreenPadding(),
         children: [
           ShimmerBox(width: context.w(200), height: context.h(24)),
@@ -737,6 +819,87 @@ class CouponsLoadingShimmer extends StatelessWidget {
   }
 }
 
+class NotificationsLoadingShimmer extends StatelessWidget {
+  const NotificationsLoadingShimmer({super.key});
+
+  Widget _notificationCard(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.symmetric(
+        horizontal: context.w(14),
+        vertical: context.h(14),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ShimmerCircle(size: context.w(42)),
+          SizedBox(width: context.w(12)),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ShimmerBox(width: context.w(150), height: context.h(14)),
+                SizedBox(height: context.h(8)),
+                ShimmerBox(width: double.infinity, height: context.h(11)),
+                SizedBox(height: context.h(5)),
+                ShimmerBox(width: context.w(205), height: context.h(11)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _notificationGroup(BuildContext context, int count) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: EdgeInsets.only(top: context.h(16), bottom: context.h(8)),
+          child: ShimmerBox(width: context.w(70), height: context.h(12)),
+        ),
+        Container(
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(context.w(16)),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Column(
+            children: [
+              for (var index = 0; index < count; index++) ...[
+                _notificationCard(context),
+                if (index != count - 1)
+                  Divider(
+                    height: 1,
+                    color: AppColors.border,
+                    indent: context.w(66),
+                  ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Shimmer(
+      child: ListView(
+        physics: const NeverScrollableScrollPhysics(),
+        padding: context.defaultScreenPadding(
+          top: context.h(12),
+          bottom: context.h(24),
+        ),
+        children: [
+          _notificationGroup(context, 5),
+          _notificationGroup(context, 5),
+        ],
+      ),
+    );
+  }
+}
+
 class ProfileLoadingShimmer extends StatelessWidget {
   const ProfileLoadingShimmer({super.key});
 
@@ -744,6 +907,7 @@ class ProfileLoadingShimmer extends StatelessWidget {
   Widget build(BuildContext context) {
     return Shimmer(
       child: ListView(
+        physics: const NeverScrollableScrollPhysics(),
         padding: context.defaultScreenPadding(
           top: context.h(12),
           bottom: MainBottomNav.contentClearance(context),
@@ -820,6 +984,7 @@ class SavedAddressesLoadingShimmer extends StatelessWidget {
   Widget build(BuildContext context) {
     return Shimmer(
       child: ListView(
+        physics: const NeverScrollableScrollPhysics(),
         padding: context.defaultScreenPadding(
           top: context.h(12),
           bottom: context.h(16),

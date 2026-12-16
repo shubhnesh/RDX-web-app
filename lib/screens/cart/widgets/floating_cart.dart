@@ -419,12 +419,6 @@ class _FloatingCartState extends ConsumerState<FloatingCart> {
                                       },
                                     ),
                                   ),
-                                  SizedBox(height: context.h(18)),
-                                  Text(
-                                    'Explore more',
-                                    style: AppTextStyles.bodyLargeSemi(context)
-                                        .copyWith(color: AppColors.textPrimary),
-                                  ),
                                 ],
                               ),
                             );
@@ -647,8 +641,10 @@ class CartSheet extends ConsumerWidget {
                                 children: [
                                   Text(
                                     item.selectedSize ??
-                                        (item.product.category.trim().isNotEmpty
-                                            ? item.product.category
+                                        (item.product.subCategory
+                                                .trim()
+                                                .isNotEmpty
+                                            ? item.product.subCategory
                                             : 'In your cart'),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
@@ -749,52 +745,57 @@ class CartSheet extends ConsumerWidget {
                                 }
                               },
                             ),
-                            IconButton(
-                              tooltip: 'Remove item',
-                              visualDensity: VisualDensity.compact,
-                              padding: EdgeInsets.zero,
-                              constraints: BoxConstraints(
-                                minWidth: context.w(36),
-                                minHeight: context.h(40),
-                              ),
-                              onPressed: () async {
-                                debugPrint(
-                                  '[FloatingCartSheet] Remove '
-                                  '${item.lineKey} tapped.',
-                                );
-                                final messenger =
-                                    ScaffoldMessenger.maybeOf(context);
-                                try {
-                                  await ref
-                                      .read(cartControllerProvider.notifier)
-                                      .removeProduct(item.lineKey);
-                                  debugPrint(
-                                    '[FloatingCartSheet] Remove completed '
-                                    'for ${item.lineKey}.',
-                                  );
-                                } catch (error, stackTrace) {
-                                  debugPrint(
-                                    '[FloatingCartSheet] Remove failed '
-                                    'for ${item.lineKey}: $error',
-                                  );
-                                  debugPrintStack(stackTrace: stackTrace);
-                                  final exception = ErrorHandler.handle(
-                                    error,
-                                    stackTrace: stackTrace,
-                                    context: 'Cart',
-                                    operation: 'remove item',
-                                  );
-                                  messenger?.showSnackBar(
-                                    SnackBar(
-                                      content: Text(exception.message),
+                            SizedBox(width: context.w(10)),
+                            Tooltip(
+                              message: 'Remove item',
+                              child: Material(
+                                color: AppColors.surface,
+                                shape: const CircleBorder(),
+                                child: InkWell(
+                                  customBorder: const CircleBorder(),
+                                  onTap: () async {
+                                    debugPrint(
+                                      '[FloatingCartSheet] Remove '
+                                      '${item.lineKey} tapped.',
+                                    );
+                                    final messenger =
+                                        ScaffoldMessenger.maybeOf(context);
+                                    try {
+                                      await ref
+                                          .read(cartControllerProvider.notifier)
+                                          .removeProduct(item.lineKey);
+                                      debugPrint(
+                                        '[FloatingCartSheet] Remove completed '
+                                        'for ${item.lineKey}.',
+                                      );
+                                    } catch (error, stackTrace) {
+                                      debugPrint(
+                                        '[FloatingCartSheet] Remove failed '
+                                        'for ${item.lineKey}: $error',
+                                      );
+                                      debugPrintStack(stackTrace: stackTrace);
+                                      final exception = ErrorHandler.handle(
+                                        error,
+                                        stackTrace: stackTrace,
+                                        context: 'Cart',
+                                        operation: 'remove item',
+                                      );
+                                      messenger?.showSnackBar(
+                                        SnackBar(
+                                          content: Text(exception.message),
+                                        ),
+                                      );
+                                    }
+                                  },
+                                  child: Padding(
+                                    padding: EdgeInsets.all(context.w(8)),
+                                    child: Icon(
+                                      Icons.close_rounded,
+                                      color: AppColors.textMuted,
+                                      size: context.w(20),
                                     ),
-                                  );
-                                }
-                              },
-                              icon: Icon(
-                                Icons.delete_outline,
-                                color: AppColors.textMuted,
-                                size: context.w(28),
+                                  ),
+                                ),
                               ),
                             ),
                           ],

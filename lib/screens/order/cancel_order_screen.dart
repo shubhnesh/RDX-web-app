@@ -93,6 +93,7 @@ class _CancelOrderScreenState extends ConsumerState<CancelOrderScreen> {
   }
 
   Widget _detailRow(BuildContext context, String label, String value) {
+    final isTotal = label == 'Total';
     return Padding(
       padding: EdgeInsets.only(bottom: context.h(8)),
       child: Row(
@@ -102,10 +103,21 @@ class _CancelOrderScreenState extends ConsumerState<CancelOrderScreen> {
             width: context.h(120),
             child: Text(
               label,
-              style: AppTextStyles.bodySmall(context),
+              style: AppTextStyles.bodySmall(context).copyWith(
+                color: isTotal ? AppColors.primaryRedDark : null,
+                fontWeight: isTotal ? FontWeight.w700 : null,
+              ),
             ),
           ),
-          Expanded(child: Text(value, style: AppTextStyles.body(context))),
+          Expanded(
+            child: Text(
+              value,
+              style: AppTextStyles.body(context).copyWith(
+                color: isTotal ? AppColors.primaryRedDark : null,
+                fontWeight: isTotal ? FontWeight.w700 : null,
+              ),
+            ),
+          ),
         ],
       ),
     );

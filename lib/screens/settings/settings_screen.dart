@@ -13,6 +13,7 @@ import '../../providers/profile_provider.dart';
 import '../main/main_bottom_nav.dart';
 import '../../widgets/confirmation_dialog.dart';
 import '../../widgets/custom_button.dart';
+import '../../widgets/fade_rise_in.dart';
 import '../../widgets/rdx_header.dart';
 import '../../widgets/screen_loading_shimmers.dart';
 
@@ -37,201 +38,206 @@ class SettingScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: SafeArea(
-        bottom: false,
-        child: profileAsync.isLoading && !profileAsync.hasValue
-            ? const ProfileLoadingShimmer()
-            : ListView(
-                padding: context.defaultScreenPadding(
-                  top: context.h(24),
-                  bottom: MainBottomNav.contentClearance(context),
-                ),
-                children: [
-                  Text('Settings', style: AppTextStyles.h1(context)),
-                  SizedBox(height: context.h(6)),
-                  Text(
-                    'Manage your account, preferences, and support.',
-                    style: AppTextStyles.body(context).copyWith(
-                      color: AppColors.textMuted,
-                    ),
+      body: FadeRiseSwitcher(
+        child: SafeArea(
+          key: ValueKey(
+            'settings-${profileAsync.isLoading && !profileAsync.hasValue}',
+          ),
+          bottom: false,
+          child: profileAsync.isLoading && !profileAsync.hasValue
+              ? const ProfileLoadingShimmer()
+              : ListView(
+                  padding: context.defaultScreenPadding(
+                    top: context.h(24),
+                    bottom: MainBottomNav.contentClearance(context),
                   ),
-                  SizedBox(height: context.h(24)),
-                  Container(
-                    padding: EdgeInsets.all(context.w(16)),
-                    decoration: BoxDecoration(
-                      color: AppColors.surface,
-                      borderRadius: BorderRadius.circular(context.w(14)),
-                      border: Border.all(color: AppColors.border),
-                    ),
-                    child: InkWell(
-                      onTap: () => context.push(AppRoutes.personalInfo),
-                      borderRadius: BorderRadius.circular(context.w(14)),
-                      child: Row(
-                        children: [
-                          SizedBox(
-                            height: context.h(56),
-                            width: context.h(56),
-                            child: DecoratedBox(
-                              decoration: const BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: AppColors.surfaceLight,
-                              ),
-                              child: Center(
-                                child: initial == null
-                                    ? Icon(
-                                        Icons.person,
-                                        color: AppColors.textPrimary,
-                                        size: context.h(28),
-                                      )
-                                    : Text(
-                                        initial,
-                                        style: TextStyle(
-                                          color: AppColors.textPrimary,
-                                          fontSize: context.w(32),
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                              ),
-                            ),
-                          ),
-                          SizedBox(width: context.w(14)),
-                          Expanded(
-                            child: Text(
-                              profile?.fullName.isNotEmpty == true
-                                  ? profile!.fullName
-                                  : 'Guest',
-                              style: AppTextStyles.h3(context),
-                            ),
-                          ),
-                          Icon(
-                            Icons.chevron_right,
-                            color: AppColors.textMuted,
-                            size: context.w(22),
-                          ),
-                        ],
+                  children: [
+                    Text('Settings', style: AppTextStyles.h1(context)),
+                    SizedBox(height: context.h(6)),
+                    Text(
+                      'Manage your account, preferences, and support.',
+                      style: AppTextStyles.body(context).copyWith(
+                        color: AppColors.textMuted,
                       ),
                     ),
-                  ),
-                  SizedBox(height: context.h(28)),
-                  _settingsSectionHeading(
-                    context,
-                    title: 'Account Settings',
-                  ),
-                  SizedBox(height: context.h(14)),
-                  _settingsTile(
-                    context,
-                    Icons.near_me_outlined,
-                    'Saved Addresses',
-                    () => context.push(AppRoutes.savedAddresses),
-                  ),
-                  SizedBox(height: context.h(28)),
-                  _settingsSectionHeading(
-                    context,
-                    title: 'App Settings',
-                  ),
-                  SizedBox(height: context.h(14)),
-                  // Theme option temporarily disabled
-                  // _settingsTile(
-                  //   context,
-                  //   Icons.palette_outlined,
-                  //   'Theme',
-                  //   () => context.push(AppRoutes.themeSettings),
-                  // ),
-                  // SizedBox(height: context.h(10)),
-                  _settingsTile(
-                    context,
-                    Icons.language_rounded,
-                    'Language',
-                    () => context.push(AppRoutes.languageSettings),
-                  ),
-                  SizedBox(height: context.h(10)),
-                  _settingsTile(
-                    context,
-                    Icons.shield_outlined,
-                    'Permissions',
-                    () => context.push(AppRoutes.permissions),
-                  ),
-                  SizedBox(height: context.h(28)),
-                  _settingsSectionHeading(
-                    context,
-                    title: 'Rewards & Referrals',
-                  ),
-                  SizedBox(height: context.h(14)),
-                  _settingsTile(
-                    context,
-                    Icons.stars_outlined,
-                    'Rewards',
-                    () => context.push(AppRoutes.rewards),
-                  ),
-                  SizedBox(height: context.h(10)),
-                  _settingsTile(
-                    context,
-                    Icons.card_giftcard_outlined,
-                    'Refer & Earn',
-                    () => context.push(AppRoutes.referrals),
-                  ),
-                  SizedBox(height: context.h(28)),
-                  _settingsSectionHeading(
-                    context,
-                    title: 'Help & Support',
-                  ),
-                  SizedBox(height: context.h(14)),
-                  _settingsTile(
-                    context,
-                    Icons.help_outline,
-                    'Support',
-                    () => context.push(AppRoutes.helpCenter),
-                  ),
-                  SizedBox(height: context.h(10)),
-                  _settingsTile(
-                    context,
-                    Icons.shield_outlined,
-                    'Legal',
-                    () => context.push(AppRoutes.legal),
-                  ),
-                  SizedBox(height: context.h(28)),
-                  CustomButton(
-                    label: 'Sign Out',
-                    type: CustomButtonType.tertiary,
-                    onPressed: () async {
-                      final confirmed = await showConfirmationDialog(
-                        context,
-                        title: 'Sign out',
-                        message: 'Are you sure you want to sign out?',
-                        confirmLabel: 'Sign out',
-                      );
-                      if (!confirmed || !context.mounted) return;
+                    SizedBox(height: context.h(24)),
+                    Container(
+                      padding: EdgeInsets.all(context.w(16)),
+                      decoration: BoxDecoration(
+                        color: AppColors.surface,
+                        borderRadius: BorderRadius.circular(context.w(14)),
+                        border: Border.all(color: AppColors.border),
+                      ),
+                      child: InkWell(
+                        onTap: () => context.push(AppRoutes.personalInfo),
+                        borderRadius: BorderRadius.circular(context.w(14)),
+                        child: Row(
+                          children: [
+                            SizedBox(
+                              height: context.h(56),
+                              width: context.h(56),
+                              child: DecoratedBox(
+                                decoration: const BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: AppColors.surfaceLight,
+                                ),
+                                child: Center(
+                                  child: initial == null
+                                      ? Icon(
+                                          Icons.person,
+                                          color: AppColors.textPrimary,
+                                          size: context.h(28),
+                                        )
+                                      : Text(
+                                          initial,
+                                          style: TextStyle(
+                                            color: AppColors.textPrimary,
+                                            fontSize: context.w(32),
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                ),
+                              ),
+                            ),
+                            SizedBox(width: context.w(14)),
+                            Expanded(
+                              child: Text(
+                                profile?.fullName.isNotEmpty == true
+                                    ? profile!.fullName
+                                    : 'Guest',
+                                style: AppTextStyles.h3(context),
+                              ),
+                            ),
+                            Icon(
+                              Icons.chevron_right,
+                              color: AppColors.textMuted,
+                              size: context.w(22),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    SizedBox(height: context.h(28)),
+                    _settingsSectionHeading(
+                      context,
+                      title: 'Account Settings',
+                    ),
+                    SizedBox(height: context.h(14)),
+                    _settingsTile(
+                      context,
+                      Icons.near_me_outlined,
+                      'Saved Addresses',
+                      () => context.push(AppRoutes.savedAddresses),
+                    ),
+                    SizedBox(height: context.h(28)),
+                    _settingsSectionHeading(
+                      context,
+                      title: 'App Settings',
+                    ),
+                    SizedBox(height: context.h(14)),
+                    // Theme option temporarily disabled
+                    // _settingsTile(
+                    //   context,
+                    //   Icons.palette_outlined,
+                    //   'Theme',
+                    //   () => context.push(AppRoutes.themeSettings),
+                    // ),
+                    // SizedBox(height: context.h(10)),
+                    _settingsTile(
+                      context,
+                      Icons.language_rounded,
+                      'Language',
+                      () => context.push(AppRoutes.languageSettings),
+                    ),
+                    SizedBox(height: context.h(10)),
+                    _settingsTile(
+                      context,
+                      Icons.shield_outlined,
+                      'Permissions',
+                      () => context.push(AppRoutes.permissions),
+                    ),
+                    SizedBox(height: context.h(28)),
+                    _settingsSectionHeading(
+                      context,
+                      title: 'Rewards & Referrals',
+                    ),
+                    SizedBox(height: context.h(14)),
+                    _settingsTile(
+                      context,
+                      Icons.stars_outlined,
+                      'Rewards',
+                      () => context.push(AppRoutes.rewards),
+                    ),
+                    SizedBox(height: context.h(10)),
+                    _settingsTile(
+                      context,
+                      Icons.card_giftcard_outlined,
+                      'Refer & Earn',
+                      () => context.push(AppRoutes.referrals),
+                    ),
+                    SizedBox(height: context.h(28)),
+                    _settingsSectionHeading(
+                      context,
+                      title: 'Help & Support',
+                    ),
+                    SizedBox(height: context.h(14)),
+                    _settingsTile(
+                      context,
+                      Icons.help_outline,
+                      'Support',
+                      () => context.push(AppRoutes.helpCenter),
+                    ),
+                    SizedBox(height: context.h(10)),
+                    _settingsTile(
+                      context,
+                      Icons.shield_outlined,
+                      'Legal',
+                      () => context.push(AppRoutes.legal),
+                    ),
+                    SizedBox(height: context.h(28)),
+                    CustomButton(
+                      label: 'Sign Out',
+                      type: CustomButtonType.tertiary,
+                      onPressed: () async {
+                        final confirmed = await showConfirmationDialog(
+                          context,
+                          title: 'Sign out',
+                          message: 'Are you sure you want to sign out?',
+                          confirmLabel: 'Sign out',
+                        );
+                        if (!confirmed || !context.mounted) return;
 
-                      try {
-                        await ref.read(authServiceProvider).signOut();
-                        if (context.mounted) context.go(AppRoutes.login);
-                      } catch (error, stackTrace) {
-                        if (!context.mounted) return;
-                        final exception = ErrorHandler.handle(
-                          error,
-                          stackTrace: stackTrace,
-                          context: 'Settings',
-                          operation: 'sign out',
-                        );
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(exception.message),
-                          ),
-                        );
-                      }
-                    },
-                  ),
-                  SizedBox(height: context.h(28)),
-                  const _Footer(),
-                  // SizedBox(height: context.h(16)),
-                  // Center(
-                  //   child: Text(
-                  //     'App Version 4.12.0-b',
-                  //     style: AppTextStyles.bodySmall(context).copyWith(//       color: AppColors.textMuted, //),
-                  //   ),
-                  // ),
-                ],
-              ),
+                        try {
+                          await ref.read(authServiceProvider).signOut();
+                          if (context.mounted) context.go(AppRoutes.login);
+                        } catch (error, stackTrace) {
+                          if (!context.mounted) return;
+                          final exception = ErrorHandler.handle(
+                            error,
+                            stackTrace: stackTrace,
+                            context: 'Settings',
+                            operation: 'sign out',
+                          );
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(exception.message),
+                            ),
+                          );
+                        }
+                      },
+                    ),
+                    SizedBox(height: context.h(28)),
+                    const _Footer(),
+                    // SizedBox(height: context.h(16)),
+                    // Center(
+                    //   child: Text(
+                    //     'App Version 4.12.0-b',
+                    //     style: AppTextStyles.bodySmall(context).copyWith(//       color: AppColors.textMuted, //),
+                    //   ),
+                    // ),
+                  ],
+                ),
+        ),
       ),
     );
   }

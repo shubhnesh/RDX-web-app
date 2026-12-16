@@ -44,10 +44,12 @@ final searchQueryProvider = StateProvider<String>((ref) => '');
 /// independent of these and only drives `menuProductsProvider`.
 final selectedCategoryProvider = StateProvider<String>((ref) => 'All');
 
-/// Home Quick Picks selection (subcategory label), e.g. "Shake", "Momo".
-/// When set, Menu screen filters to this subcategory and highlights the
-/// parent category chip.
+/// Home category/subcategory browse selection, e.g. "Shakes" or "Combos".
+/// When set, Menu filters by the matching category or subcategory.
 final menuProvider = StateProvider<String?>((ref) => null);
+
+/// Changes whenever Home asks Menu to open a category/subcategory view.
+final menuBrowseRequestProvider = StateProvider<int>((ref) => 0);
 
 /// Categories are derived from the categories already stored on
 /// Firestore `menu_items` documents. No category names are hardcoded
@@ -74,14 +76,13 @@ final menuCategoriesProvider = Provider<AsyncValue<List<String>>>((ref) {
 final filteredProductsProvider =
     Provider<AsyncValue<List<ProductModel>>>((ref) {
   final productsAsync = ref.watch(productsProvider);
-  final query = ref.watch(searchQueryProvider).toLowerCase();
+  final query = ref.watch(searchQueryProvider).trim().toLowerCase();
   final category = ref.watch(selectedCategoryProvider);
 
   return productsAsync.whenData((products) {
     return products.where((p) {
       if (p.isConfiguredExtra) return false;
-      final matchesQuery =
-          query.isEmpty || p.name.toLowerCase().contains(query);
+      final matchesQuery = _matchesProductSearch(p, query);
 
       final matchesCategory = category == 'All' || p.category == category;
 
@@ -93,11 +94,11 @@ final filteredProductsProvider =
 /// Menu products follow server-provided filter/sort IDs. Search and Home
 /// Quick Pick constraints are applied locally while preserving server order.
 ///
-/// When [menuProvider] holds a Quick Pick subcategory (e.g. "Shake"),
-/// results are further narrowed to that subcategory.
+/// When [menuProvider] holds a Home browse label (e.g. "Shakes"),
+/// results are further narrowed to the matching category/subcategory.
 final menuProductsProvider = Provider<AsyncValue<List<ProductModel>>>((ref) {
   final pageState = ref.watch(productsPaginationProvider);
-  final query = ref.watch(searchQueryProvider).toLowerCase();
+  final query = ref.watch(searchQueryProvider).trim().toLowerCase();
   final filterResult = ref.watch(menuFilterResultProvider);
   final quickPickSub = ref.watch(menuProvider);
 
@@ -105,20 +106,24 @@ final menuProductsProvider = Provider<AsyncValue<List<ProductModel>>>((ref) {
     return products.where((product) {
       if (product.isDip || product.isConfiguredExtra) return false;
 
-      final matchesQuery =
-          query.isEmpty || product.name.toLowerCase().contains(query);
+      if (!_matchesProductSearch(product, query)) return false;
 
-      if (!matchesQuery) return false;
-
-      // Quick Pick subcategory (from Home) — match sub_category field.
+      // Home browse filters may target either a category or subcategory.
       // Accept exact or loose plural/partial matches (Pizza/Pizzas, etc.).
       if (quickPickSub != null && quickPickSub.trim().isNotEmpty) {
-        final sub = product.subCategory.trim().toLowerCase();
         final pick = quickPickSub.trim().toLowerCase();
-        final exact = sub == pick;
-        final plural = sub == '${pick}s' || pick == '${sub}s';
-        final partial = sub.contains(pick) || pick.contains(sub);
-        if (!exact && !plural && !partial) {
+        final subcategory = product.subCategory.trim().toLowerCase();
+        final category = product.category.trim().toLowerCase();
+        bool matches(String value) {
+          if (value.isEmpty) return false;
+          return value == pick ||
+              value == '${pick}s' ||
+              pick == '${value}s' ||
+              value.contains(pick) ||
+              pick.contains(value);
+        }
+
+        if (!matches(subcategory) && !matches(category)) {
           return false;
         }
       }
@@ -144,6 +149,19 @@ final menuProductsProvider = Provider<AsyncValue<List<ProductModel>>>((ref) {
       ) ??
       AsyncData(presentResults(pageState.items));
 });
+
+bool _matchesProductSearch(ProductModel product, String query) {
+  if (query.isEmpty) return true;
+
+  bool matches(String value) => value.trim().toLowerCase().contains(query);
+
+  return matches(product.name) ||
+      matches(product.category) ||
+      matches(product.subCategory) ||
+      product.tags.any(matches) ||
+      matches(product.preparation) ||
+      matches(product.regionality);
+}
 
 // =============================================================================
 // PAGINATED PRODUCTS (menu infinite-scroll / load-more)
@@ -203,6 +221,12 @@ class ProductsPaginationController extends StateNotifier<ProductsPageState> {
   String? _filterValue;
   String? _sortOrder;
   int _loadGeneration = 0;
+
+  @override
+  void dispose() {
+    _loadGeneration++;
+    super.dispose();
+  }
 
   Future<void> loadInitial({
     bool forceRefresh = false,
@@ -269,6 +293,17 @@ class ProductsPaginationController extends StateNotifier<ProductsPageState> {
     } catch (e) {
       if (generation != _loadGeneration) return;
       state = state.copyWith(isLoadingMore: false, error: e.toString());
+    }
+  }
+
+  Future<void> loadAll() async {
+    while (state.hasMore &&
+        !state.isLoading &&
+        !state.isLoadingMore &&
+        state.error == null) {
+      final currentPage = state.page;
+      await loadMore();
+      if (state.error != null || state.page <= currentPage) return;
     }
   }
 

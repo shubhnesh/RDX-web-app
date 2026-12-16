@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rdx_app/core/cache/paginated_result.dart';
 import 'package:rdx_app/models/menu_item_model.dart';
@@ -5,6 +6,43 @@ import 'package:rdx_app/providers/product_provider.dart';
 import 'package:rdx_app/services/product_service.dart';
 
 void main() {
+  test('loads all product pages for a global menu search or quick pick',
+      () async {
+    final service = _PagedProductService([
+      [_product('item-1')],
+      [
+        MenuItemModel.fromJson({
+          'id': 'shake',
+          'name': 'Rare Shake',
+          'category': 'Beverages',
+          'sub_category': 'Shakes',
+        }),
+      ],
+    ]);
+    final container = ProviderContainer(
+      overrides: [productServiceProvider.overrideWithValue(service)],
+    );
+    addTearDown(container.dispose);
+
+    final pagination = container.read(productsPaginationProvider.notifier);
+    await Future<void>.delayed(Duration.zero);
+    container.read(searchQueryProvider.notifier).state = 'rare';
+    await pagination.loadAll();
+
+    expect(
+      container.read(menuProductsProvider).asData!.value.map((p) => p.id),
+      ['shake'],
+    );
+
+    container.read(searchQueryProvider.notifier).state = '';
+    container.read(menuProvider.notifier).state = 'Shakes';
+    expect(
+      container.read(menuProductsProvider).asData!.value.map((p) => p.id),
+      ['shake'],
+    );
+    expect(service.requestedPages, [0, 1]);
+  });
+
   test('loads products in pages and stops when the final page is reached',
       () async {
     final service = _PagedProductService([
@@ -28,6 +66,50 @@ void main() {
 
     await controller.loadMore();
     expect(service.requestedPages, [0, 1]);
+  });
+
+  test(
+      'menu search matches category, subcategory, tags, preparation, and '
+      'regionality', () async {
+    final service = _PagedProductService([
+      [
+        MenuItemModel(
+          id: 'item-1',
+          name: 'Butter Chicken',
+          description: '',
+          category: 'Main Course',
+          subCategory: 'Punjabi',
+          tags: const ['Chef Special'],
+          preparation: 'Tandoori',
+          regionality: 'North Indian',
+        ),
+      ],
+    ]);
+    final container = ProviderContainer(
+      overrides: [productServiceProvider.overrideWithValue(service)],
+    );
+    addTearDown(container.dispose);
+
+    container.read(productsPaginationProvider.notifier);
+    await Future<void>.delayed(Duration.zero);
+
+    for (final query in [
+      'main course',
+      'punjabi',
+      'chef special',
+      'tandoori',
+      'north indian',
+    ]) {
+      container.read(searchQueryProvider.notifier).state = query;
+      expect(
+        container.read(menuProductsProvider).asData!.value.map((p) => p.id),
+        ['item-1'],
+        reason: 'Expected "$query" to match the corresponding item field',
+      );
+    }
+
+    container.read(searchQueryProvider.notifier).state = 'not a match';
+    expect(container.read(menuProductsProvider).asData!.value, isEmpty);
   });
 }
 

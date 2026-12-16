@@ -1,5 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+enum MenuCategoryType { main, side }
+
 /// A subcategory nested inside a [CategoryModel].
 class SubcategoryModel {
   final String id;
@@ -42,12 +44,14 @@ class SubcategoryModel {
 class CategoryModel {
   final String id;
   final String name;
+  final MenuCategoryType menuType;
   final List<SubcategoryModel> subcategories;
   final List<String> servedWith;
 
   const CategoryModel({
     required this.id,
     required this.name,
+    this.menuType = MenuCategoryType.main,
     this.subcategories = const [],
     this.servedWith = const [],
   });
@@ -66,6 +70,10 @@ class CategoryModel {
     return CategoryModel(
       id: id ?? data['id']?.toString() ?? '',
       name: data['name'] as String? ?? '',
+      menuType: MenuCategoryType.values.firstWhere(
+        (type) => type.name == data['menu_type']?.toString(),
+        orElse: () => MenuCategoryType.main,
+      ),
       subcategories: (data['subcategories'] as List<dynamic>? ?? [])
           .map((raw) =>
               SubcategoryModel.fromMap(Map<String, dynamic>.from(raw as Map)))
@@ -76,6 +84,7 @@ class CategoryModel {
 
   Map<String, dynamic> toFirestore() => {
         'name': name,
+        'menu_type': menuType.name,
         'subcategories': subcategories.map((s) => s.toMap()).toList(),
         'served_with': servedWith,
       };

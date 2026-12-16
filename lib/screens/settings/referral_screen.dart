@@ -17,6 +17,7 @@ import '../../providers/referral_provider.dart';
 import '../../services/first_login_setup_service.dart';
 import '../../widgets/app_back_button.dart';
 import '../../widgets/custom_button.dart';
+import '../../widgets/fade_rise_in.dart';
 import '../../widgets/shimmer_skeleton.dart';
 
 class ReferralScreen extends ConsumerStatefulWidget {
@@ -129,21 +130,30 @@ class _ReferralScreenState extends ConsumerState<ReferralScreen> {
             style: AppTextStyles.h3(context),
           ),
         ),
-        body: auth.when(
-          loading: () => const _ReferralLoadingShimmer(),
-          error: (_, __) => _message(
-            context,
-            'Could not verify your sign-in. Please try again.',
-            onRetry: () => ref.invalidate(authStateProvider),
+        body: FadeRiseSwitcher(
+          child: auth.when(
+            loading: () => const _ReferralLoadingShimmer(
+              key: ValueKey('referral-auth-loading'),
+            ),
+            error: (_, __) => _message(
+              context,
+              'Could not verify your sign-in. Please try again.',
+              onRetry: () => ref.invalidate(authStateProvider),
+            ),
+            data: (user) => user == null
+                ? _message(
+                    context,
+                    'Sign in to view your referral code and earnings.',
+                    actionLabel: 'Sign in',
+                    onRetry: () => context.go(AppRoutes.login),
+                  )
+                : KeyedSubtree(
+                    key: ValueKey(
+                      'referral-content-${state.overview == null && state.isLoading}',
+                    ),
+                    child: _buildContent(context, state),
+                  ),
           ),
-          data: (user) => user == null
-              ? _message(
-                  context,
-                  'Sign in to view your referral code and earnings.',
-                  actionLabel: 'Sign in',
-                  onRetry: () => context.go(AppRoutes.login),
-                )
-              : _buildContent(context, state),
         ),
       ),
     );
@@ -908,13 +918,13 @@ class _ReferralScreenState extends ConsumerState<ReferralScreen> {
 }
 
 class _ReferralLoadingShimmer extends StatelessWidget {
-  const _ReferralLoadingShimmer();
+  const _ReferralLoadingShimmer({super.key});
 
   @override
   Widget build(BuildContext context) {
     return Shimmer(
       child: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
+        physics: const NeverScrollableScrollPhysics(),
         padding: context.defaultScreenPadding(top: context.h(12)),
         children: [
           ShimmerBox(

@@ -139,36 +139,6 @@ CustomTransitionPage<void> _slowSlideFadePage({
   );
 }
 
-CustomTransitionPage<void> _bottomUpFadePage({
-  required LocalKey key,
-  required Widget child,
-}) {
-  const duration = Duration(milliseconds: 850);
-  return CustomTransitionPage<void>(
-    key: key,
-    child: child,
-    transitionDuration: duration,
-    reverseTransitionDuration: duration,
-    transitionsBuilder: (context, animation, secondaryAnimation, child) {
-      final curved = CurvedAnimation(
-        parent: animation,
-        curve: Curves.easeInOutCubic,
-        reverseCurve: Curves.easeInOutCubic,
-      );
-      return SlideTransition(
-        position: Tween<Offset>(
-          begin: const Offset(0, 1),
-          end: Offset.zero,
-        ).animate(curved),
-        child: FadeTransition(
-          opacity: curved,
-          child: child,
-        ),
-      );
-    },
-  );
-}
-
 /// Global application router.
 final rootNavigatorKey = GlobalKey<NavigatorState>();
 
@@ -285,7 +255,7 @@ final GoRouter appRouter = GoRouter(
             GoRoute(
               path: AppRoutes.home,
               name: 'home',
-              pageBuilder: (context, state) => _bottomUpFadePage(
+              pageBuilder: (context, state) => _slowSlideFadePage(
                 key: state.pageKey,
                 child: const HomeTab(),
               ),
@@ -355,10 +325,13 @@ final GoRouter appRouter = GoRouter(
 
     GoRoute(
       path: AppRoutes.notifications,
-      builder: (context, state) => NotificationsScreen(
-        initialNotification: state.extra is CustomerNotification
-            ? state.extra as CustomerNotification
-            : null,
+      pageBuilder: (context, state) => _slowSlideFadePage(
+        key: state.pageKey,
+        child: NotificationsScreen(
+          initialNotification: state.extra is CustomerNotification
+              ? state.extra as CustomerNotification
+              : null,
+        ),
       ),
     ),
 
@@ -368,7 +341,8 @@ final GoRouter appRouter = GoRouter(
       path: AppRoutes.productDetail,
       name: 'productDetail',
       pageBuilder: (context, state) {
-        return NoTransitionPage(
+        return _slowSlideFadePage(
+          key: state.pageKey,
           child: ProductDetailScreen(
             product: state.extra as ProductModel,
             isCartAddOn: state.uri.queryParameters['cartAddOn'] == 'true',

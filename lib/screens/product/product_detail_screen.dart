@@ -170,6 +170,19 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
     return const [];
   }
 
+  List<String> get _tags {
+    try {
+      final list = _product.tags;
+      if (list is List) {
+        return list
+            .map((tag) => tag.toString().trim())
+            .where((tag) => tag.isNotEmpty)
+            .toList();
+      }
+    } catch (_) {}
+    return const [];
+  }
+
   bool get _isVeg {
     try {
       return _product.isVeg == true;
@@ -260,6 +273,7 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
     final displayedQuantity = isInCart ? cartQuantity : _selectedQuantity;
     final description = _description;
     final ingredients = _ingredients;
+    final tags = _tags;
     final showDescriptionToggle =
         description.isNotEmpty && _descriptionNeedsExpansion(context);
 
@@ -466,8 +480,41 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                           ],
                         ],
 
+                        if (tags.isNotEmpty) ...[
+                          if (description.isNotEmpty)
+                            SizedBox(height: context.h(12)),
+                          Wrap(
+                            spacing: context.w(8),
+                            runSpacing: context.h(8),
+                            children: tags
+                                .map(
+                                  (tag) => Container(
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: context.w(12),
+                                      vertical: context.h(7),
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.surfaceLight,
+                                      borderRadius:
+                                          BorderRadius.circular(context.w(20)),
+                                    ),
+                                    child: Text(
+                                      tag,
+                                      style: AppTextStyles.bodySmall(context)
+                                          .copyWith(
+                                        color: AppColors.textMuted,
+                                      ),
+                                    ),
+                                  ),
+                                )
+                                .toList(),
+                          ),
+                        ],
+
                         if (ingredients.isNotEmpty) ...[
-                          if (description.isNotEmpty || _sizes.isNotEmpty) ...[
+                          if (description.isNotEmpty ||
+                              tags.isNotEmpty ||
+                              _sizes.isNotEmpty) ...[
                             SizedBox(height: context.h(16)),
                           ],
                           Text(
@@ -502,6 +549,7 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
 
                         if (description.isNotEmpty ||
                             ingredients.isNotEmpty ||
+                            tags.isNotEmpty ||
                             _sizes.isNotEmpty)
                           SizedBox(height: context.h(20)),
 

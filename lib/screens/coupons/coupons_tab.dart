@@ -17,6 +17,7 @@ import '../../providers/offer_provider.dart';
 import '../../providers/product_provider.dart';
 import '../../services/offer_service.dart';
 import '../../widgets/app_back_button.dart';
+import '../../widgets/fade_rise_in.dart';
 import '../../widgets/filter_chip.dart';
 import '../../widgets/screen_loading_shimmers.dart';
 
@@ -72,11 +73,6 @@ class _CouponsTabState extends ConsumerState<CouponsTab> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            'Available promotions',
-            style: AppTextStyles.h2(context),
-          ),
-          SizedBox(height: context.h(12)),
           Wrap(
             spacing: context.w(8),
             runSpacing: context.h(8),
@@ -125,80 +121,111 @@ class _CouponsTabState extends ConsumerState<CouponsTab> {
           padding: EdgeInsets.only(left: context.screenGutter),
           child: AppBackButton(
             onTap: () {
-              if (_filter != 'coupons') {
-                setState(() => _filter = 'coupons');
-              } else if (context.canPop()) {
+              if (context.canPop()) {
                 context.pop();
+              } else {
+                context.go(AppRoutes.home);
               }
             },
           ),
         ),
-        title: Text('Coupons & Offers', style: AppTextStyles.h3(context)),
+        title: Text('Available promotions', style: AppTextStyles.h3(context)),
         centerTitle: true,
       ),
       body: SafeArea(
         top: false,
-        child: isLoading
-            ? const CouponsLoadingShimmer()
-            : Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  header,
-                  if (items.isEmpty)
-                    Expanded(
-                      child: Padding(
-                        padding: context.defaultScreenPadding(
-                          top: 0,
-                          bottom: context.h(24),
-                        ),
-                        child: Center(
-                          child: _emptyPromotionsCard(
-                            context,
-                            message: _filter == 'offers'
-                                ? 'No active offers available'
-                                : 'No active coupons available',
-                          ),
-                        ),
-                      ),
-                    )
-                  else
-                    Expanded(
-                      child: ListView(
-                        padding: context.defaultScreenPadding(
-                          top: 0,
-                          bottom: context.h(24),
-                        ),
-                        children: items.map((item) {
-                          if (item is OfferModel) {
-                            return Padding(
-                              padding: EdgeInsets.only(bottom: context.h(12)),
-                              child: _OfferListCard(
-                                offer: item,
-                                products: products,
-                                cart: cart,
-                                cartSubtotal: cartSubtotal,
-                                onTap: () => context.push(
-                                  AppRoutes.couponDetails,
-                                  extra: item,
+        child: FadeRiseSwitcher(
+          child: isLoading
+              ? const CouponsLoadingShimmer(
+                  key: ValueKey('coupons-loading'),
+                )
+              : KeyedSubtree(
+                  key: const ValueKey('coupons-content'),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      header,
+                      if (items.isEmpty)
+                        Expanded(
+                          child: Padding(
+                            padding: context.defaultScreenPadding(
+                              top: 0,
+                              bottom: context.h(24),
+                            ),
+                            child: Center(
+                              child: ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  maxWidth: context.w(360),
+                                ),
+                                child: SizedBox(
+                                  width: context.w(340),
+                                  child: _emptyPromotionsCard(
+                                    context,
+                                    message: _filter == 'offers'
+                                        ? 'No active offers available'
+                                        : 'No active coupons available',
+                                  ),
                                 ),
                               ),
-                            );
-                          }
-
-                          final coupon = item as CouponModel;
-                          return Padding(
-                            padding: EdgeInsets.only(bottom: context.h(12)),
-                            child: _CouponListCard(
-                              coupon: coupon,
-                              onTap: () => _openDetails(context, coupon),
-                              onApply: () => _applyCode(context, ref, coupon),
                             ),
-                          );
-                        }).toList(growable: false),
-                      ),
-                    ),
-                ],
-              ),
+                          ),
+                        )
+                      else
+                        Expanded(
+                          child: ListView(
+                            padding: context.defaultScreenPadding(
+                              top: 0,
+                              bottom: context.h(24),
+                            ),
+                            children: items.asMap().entries.map((entry) {
+                              final index = entry.key;
+                              final item = entry.value;
+                              if (item is OfferModel) {
+                                return Padding(
+                                  padding:
+                                      EdgeInsets.only(bottom: context.h(12)),
+                                  child: FadeRiseIn(
+                                    key: ValueKey('promotion-${item.id}'),
+                                    delay: Duration(
+                                      milliseconds: (index % 8) * 35,
+                                    ),
+                                    child: _OfferListCard(
+                                      offer: item,
+                                      products: products,
+                                      cart: cart,
+                                      cartSubtotal: cartSubtotal,
+                                      onTap: () => context.push(
+                                        AppRoutes.couponDetails,
+                                        extra: item,
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              }
+
+                              final coupon = item as CouponModel;
+                              return Padding(
+                                padding: EdgeInsets.only(bottom: context.h(12)),
+                                child: FadeRiseIn(
+                                  key: ValueKey('promotion-${coupon.id}'),
+                                  delay: Duration(
+                                    milliseconds: (index % 8) * 35,
+                                  ),
+                                  child: _CouponListCard(
+                                    coupon: coupon,
+                                    onTap: () => _openDetails(context, coupon),
+                                    onApply: () =>
+                                        _applyCode(context, ref, coupon),
+                                  ),
+                                ),
+                              );
+                            }).toList(growable: false),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+        ),
       ),
     );
   }
@@ -208,6 +235,7 @@ class _CouponsTabState extends ConsumerState<CouponsTab> {
     required String message,
   }) {
     return Container(
+      key: const ValueKey('empty-promotions-card'),
       width: double.infinity,
       padding: EdgeInsets.symmetric(
         horizontal: context.w(20),
@@ -219,6 +247,7 @@ class _CouponsTabState extends ConsumerState<CouponsTab> {
         border: Border.all(color: AppColors.border),
       ),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
           Container(
             height: context.h(58),
