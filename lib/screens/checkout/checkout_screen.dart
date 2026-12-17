@@ -1736,9 +1736,12 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                   Expanded(
                     child: Align(
                       alignment: Alignment.centerRight,
-                      child: Text(
-                        '${claimed.quantity}x',
-                        style: AppTextStyles.bodyLarge(context),
+                      child: Padding(
+                        padding: EdgeInsets.only(right: context.w(10)),
+                        child: Text(
+                          '${claimed.quantity}x',
+                          style: AppTextStyles.bodyLarge(context),
+                        ),
                       ),
                     ),
                   ),
@@ -1767,6 +1770,17 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
           OfferService.determineEligibleSubtotal(offer: offer, cart: cart);
       return offer.remainingForCart(subtotal) <= 0;
     }).toList();
+    final eligibleFreebieOffers = freebies
+        .where(
+          (offer) => OfferService.isFreebieEligible(
+            offer: offer,
+            cart: cart,
+            cartSubtotal: cartSubtotal,
+          ),
+        )
+        .map((offer) => offer.id)
+        .toSet();
+    var freebieStatusAdded = false;
 
     if (widgets.isEmpty) {
       widgets.add(SizedBox(height: context.h(8)));
@@ -1840,19 +1854,23 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
               );
           if (alreadyClaimed) continue;
           eligibleFreebies.add(offer);
-          widgets.add(Padding(
-            padding: EdgeInsets.only(
-              top: context.h(8),
-              bottom: context.h(8),
-            ),
-            child: Text(
-              regularOffers.isNotEmpty
-                  ? 'You have unlocked the freebie. Tap view all to see more'
-                  : 'You have unlocked',
-              style: AppTextStyles.bodySmallSemi(context)
-                  .copyWith(color: AppColors.success),
-            ),
-          ));
+          if (!freebieStatusAdded) {
+            final hasOtherOffers =
+                regularOffers.isNotEmpty || eligibleFreebieOffers.length > 1;
+            widgets.add(Padding(
+              padding: EdgeInsets.only(
+                top: context.h(8),
+                bottom: context.h(8),
+              ),
+              child: Text(
+                'You have unlocked the freebie.'
+                '${hasOtherOffers ? ' Tap view all to see more' : ''}',
+                style: AppTextStyles.bodySmallSemi(context)
+                    .copyWith(color: AppColors.success),
+              ),
+            ));
+            freebieStatusAdded = true;
+          }
           widgets.add(FadeRiseIn(
             key: ValueKey('freebie-card-${offer.id}-$id'),
             delay: Duration(milliseconds: eligibleFreebies.length * 90),
@@ -1876,6 +1894,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
           eligibleFreebies
               .where((offer) =>
                   !claimedFreeItems.any((claim) => claim.offerId == offer.id))
+              .map((offer) => offer.id)
+              .toSet()
               .length;
       final line = 'You have unlocked the freebie.'
           '${otherOffersCount > 0 ? ' Tap view all to see more' : ''}';
