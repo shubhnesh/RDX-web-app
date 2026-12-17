@@ -686,7 +686,7 @@ class _HomeTabState extends ConsumerState<HomeTab> {
         ),
         Positioned(
           right: context.screenGutter + context.w(8),
-          top: videoHeight - context.h(12) - context.h(30) - context.h(10),
+          top: videoHeight - context.h(12) - context.h(30) - context.h(2),
           child: IgnorePointer(
             child: Opacity(
               opacity: 0.16,

@@ -16,7 +16,6 @@ import '../../widgets/custom_button.dart';
 /// Completion is persisted in Hive `onboarding_completed`).
 ///
 /// - Auto-advances every 4 seconds until the last page.
-/// - Skip jumps to the final (Get Started) page; Skip is hidden there.
 /// - Once on the last page, user cannot swipe back.
 /// - Pages slide slowly while their text and imagery animate into view.
 class OnboardingScreen extends StatefulWidget {
@@ -83,7 +82,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
       Duration(milliseconds: _pageDurationMilliseconds);
   static const _pageCurve = Curves.easeInOutCubic;
   static const _transitionButtonFadeOutDuration = Duration(milliseconds: 500);
-  static const _transitionButtonFadeInDuration = Duration(milliseconds: 700);
+  static const _transitionButtonFadeInDuration = Duration(milliseconds: 900);
   static const _initialRevealDelay = Duration(
     milliseconds: _pageDurationMilliseconds * 3 ~/ 4,
   );
@@ -256,13 +255,6 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     return false;
   }
 
-  /// Skip advances to the final Get Started slide (does not finish onboarding).
-  void _skipToLast() {
-    _lockedOnLast = true;
-    _stopAutoSlide();
-    _goToPage(_lastIndex);
-  }
-
   Future<void> _finishOnboarding() async {
     _stopAutoSlide();
     await Hive.box<bool>(StorageKeys.preferencesBox).put(
@@ -335,130 +327,108 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                       return Transform.scale(
                         scale: scale,
                         alignment: Alignment.center,
-                        child: _OnboardingPageContent(
-                          page: _pages[index],
-                          textReveal: textReveal,
-                          imageReveal: imageReveal,
-                          textComesFromRight: page <= index,
+                        child: Opacity(
+                          opacity: pageReveal,
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              _OnboardingPageContent(
+                                page: _pages[index],
+                                textReveal: textReveal,
+                                imageReveal: imageReveal,
+                                textComesFromRight: page <= index,
+                              ),
+                              Positioned(
+                                top: context.h(18) +
+                                    MediaQuery.paddingOf(context).top,
+                                right: context.screenGutter,
+                                child: IgnorePointer(
+                                  child: FadeTransition(
+                                    opacity: _buttonFade,
+                                    child: Image.asset(
+                                      'assets/images/logo/rdx_icon.png',
+                                      height: context.h(48),
+                                      width: context.w(48),
+                                      fit: BoxFit.contain,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              Positioned(
+                                left: 0,
+                                right: 0,
+                                bottom: 0,
+                                child: Padding(
+                                  padding: EdgeInsets.fromLTRB(
+                                    context.screenGutter,
+                                    0,
+                                    context.screenGutter,
+                                    context.h(20) + bottomInset,
+                                  ),
+                                  child: FadeTransition(
+                                    opacity: _buttonFade,
+                                    child: IgnorePointer(
+                                      ignoring: _isAnimating,
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          if (index != _lastIndex) ...[
+                                            Row(
+                                              mainAxisAlignment:
+                                                  MainAxisAlignment.center,
+                                              children: List.generate(
+                                                  _pages.length, (i) {
+                                                final active = i == index;
+                                                return AnimatedContainer(
+                                                  duration: const Duration(
+                                                      milliseconds: 350),
+                                                  curve: Curves.easeInOutCubic,
+                                                  margin: EdgeInsets.symmetric(
+                                                    horizontal: context.w(4),
+                                                  ),
+                                                  width: active
+                                                      ? context.w(22)
+                                                      : context.w(8),
+                                                  height: context.h(6),
+                                                  decoration: BoxDecoration(
+                                                    color: active
+                                                        ? AppColors
+                                                            .primaryRedDark
+                                                        : AppColors.textPrimary
+                                                            .withValues(
+                                                                alpha: 0.35),
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                            context.w(4)),
+                                                  ),
+                                                );
+                                              }),
+                                            ),
+                                            SizedBox(height: context.h(20)),
+                                          ],
+                                          CustomButton(
+                                            label: index == _lastIndex
+                                                ? 'Get Started'
+                                                : 'Continue',
+                                            color: AppColors.primaryRedDark,
+                                            trailingIcon: Icons.arrow_forward,
+                                            onPressed: index == _currentPage
+                                                ? _next
+                                                : null,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       );
                     },
                   );
                 },
-              ),
-            ),
-          ),
-
-          // Skip — only on non-final slides
-          if (!_isLast)
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              child: SafeArea(
-                bottom: false,
-                child: Align(
-                  alignment: Alignment.topRight,
-                  child: Padding(
-                    padding: EdgeInsets.only(
-                      top: context.h(4),
-                      right: context.screenGutter,
-                    ),
-                    child: IgnorePointer(
-                      ignoring: _isAnimating,
-                      child: TextButton(
-                        onPressed: _skipToLast,
-                        child: FadeTransition(
-                          opacity: _buttonFade,
-                          child: Text(
-                            'Skip',
-                            style: AppTextStyles.bodySemi(context).copyWith(
-                              color: AppColors.primaryRedDark,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-
-          // Fixed bottom: indicators above button
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: Container(
-              padding: EdgeInsets.fromLTRB(
-                context.screenGutter,
-                context.h(16),
-                context.screenGutter,
-                context.h(20) + bottomInset,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  FadeTransition(
-                    opacity: _buttonFade,
-                    child: IgnorePointer(
-                      ignoring: _isAnimating,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: List.generate(_pages.length, (i) {
-                              final active = i == _currentPage;
-                              return AnimatedContainer(
-                                duration: const Duration(milliseconds: 350),
-                                curve: Curves.easeInOutCubic,
-                                margin: EdgeInsets.symmetric(
-                                  horizontal: context.w(4),
-                                ),
-                                width: active ? context.w(22) : context.w(8),
-                                height: context.h(6),
-                                decoration: BoxDecoration(
-                                  color: active
-                                      ? AppColors.primaryRedDark
-                                      : AppColors.textPrimary
-                                          .withValues(alpha: 0.35),
-                                  borderRadius:
-                                      BorderRadius.circular(context.w(4)),
-                                ),
-                              );
-                            }),
-                          ),
-                          SizedBox(height: context.h(20)),
-                        ],
-                      ),
-                    ),
-                  ),
-                  FadeTransition(
-                    opacity: _buttonFade,
-                    child: IgnorePointer(
-                      ignoring: _isAnimating,
-                      child: CustomButton(
-                        label: _isLast ? 'Get Started' : 'Continue',
-                        color: AppColors.primaryRedDark,
-                        labelChild: AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 700),
-                          switchInCurve: Curves.easeOutCubic,
-                          switchOutCurve: Curves.easeInCubic,
-                          child: Text(
-                            _isLast ? 'Get Started' : 'Continue',
-                            key: ValueKey(_isLast),
-                            style: AppTextStyles.bodySemi(context).copyWith(
-                              color: AppColors.textPrimary,
-                            ),
-                          ),
-                        ),
-                        trailingIcon: Icons.arrow_forward,
-                        onPressed: _next,
-                      ),
-                    ),
-                  ),
-                ],
               ),
             ),
           ),

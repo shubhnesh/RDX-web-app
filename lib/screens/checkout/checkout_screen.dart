@@ -1783,9 +1783,9 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
           bottom: context.h(10),
         ),
         child: Text(
-          'Deals you are eligible for',
-          style: AppTextStyles.body(context).copyWith(
-            color: AppColors.primaryRedDark,
+          'Deals that you are eligible for (choose one)',
+          style: AppTextStyles.bodySmall(context).copyWith(
+            color: AppColors.success,
           ),
         ),
       ));
@@ -1948,6 +1948,14 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: AppTextStyles.bodyLargeSemi(context),
+                    ),
+                    SizedBox(height: context.h(2)),
+                    Text(
+                      offer.discountLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.bodySmall(context)
+                          .copyWith(color: AppColors.success),
                     ),
                   ],
                 ),
