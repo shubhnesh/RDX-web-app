@@ -80,6 +80,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         _couponController.text = pending.trim().toUpperCase();
         ref.read(pendingPromoCodeProvider.notifier).state = null;
         ref.read(selectedOfferProvider.notifier).state = null;
+        ref.read(claimedFreeItemsProvider.notifier).state = const [];
       } else {
         ref.read(appliedCouponProvider.notifier).state = null;
         ref.read(selectedOfferProvider.notifier).state = null;
@@ -1898,25 +1899,157 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
               .copyWith(color: AppColors.success),
         ),
       ));
-    } else if (regularOffers.isNotEmpty &&
-        eligibleFreebies.isEmpty &&
+    }
+
+    final appliedCoupon = ref.read(appliedCouponProvider);
+    if (regularOffers.isNotEmpty &&
         ref.read(selectedOfferProvider) == null &&
-        claimedFreeItems.isEmpty) {
-      final first = regularOffers.first;
-      final additionalCount = regularOffers.length - 1;
-      widgets.add(Padding(
-        padding: EdgeInsets.only(top: context.h(4), bottom: context.h(4)),
-        child: Text(
-          'You have unlocked ${first.unlockedHeading()}'
-          '${additionalCount > 0 ? ' and $additionalCount more' : ''}',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: AppTextStyles.bodySmallSemi(context)
-              .copyWith(color: AppColors.success),
-        ),
-      ));
+        claimedFreeItems.isEmpty &&
+        appliedCoupon == null) {
+      final offersByScope = <String, OfferModel>{};
+      for (final offer in regularOffers) {
+        final scope =
+            '${offer.applicableItemId ?? ''}\u0000${offer.applicableSubCategoryId ?? ''}';
+        final current = offersByScope[scope];
+        if (current == null ||
+            (offer.minOrderValue ?? 0) > (current.minOrderValue ?? 0) ||
+            ((offer.minOrderValue ?? 0) == (current.minOrderValue ?? 0) &&
+                offer.calculateDiscount(cartSubtotal) >
+                    current.calculateDiscount(cartSubtotal))) {
+          offersByScope[scope] = offer;
+        }
+      }
+
+      for (final offer in offersByScope.values) {
+        final itemId = offer.applicableItemId?.trim();
+        final product = itemId == null || itemId.isEmpty
+            ? null
+            : products.where((entry) => entry.id == itemId).firstOrNull;
+        widgets.add(FadeRiseIn(
+          key: ValueKey('regular-offer-card-${offer.id}'),
+          duration: const Duration(milliseconds: 520),
+          verticalOffset: 0.08,
+          child: _regularOfferCard(
+            context,
+            offer: offer,
+            product: product,
+            cartSubtotal: cartSubtotal,
+          ),
+        ));
+      }
     }
     return widgets;
+  }
+
+  Widget _regularOfferCard(
+    BuildContext context, {
+    required OfferModel offer,
+    required ProductModel? product,
+    required double cartSubtotal,
+  }) {
+    final selected = ref.watch(selectedOfferProvider)?.id == offer.id;
+    return Padding(
+      padding: EdgeInsets.only(bottom: context.h(8)),
+      child: Material(
+        color: AppColors.surfaceLight,
+        elevation: 2,
+        shadowColor: AppColors.overlayDarkStrong,
+        borderRadius: BorderRadius.circular(context.w(14)),
+        child: Padding(
+          padding: EdgeInsets.all(context.w(10)),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(context.w(10)),
+                child: SizedBox(
+                  width: context.h(56),
+                  height: context.h(56),
+                  child: product == null || product.imageUrl.trim().isEmpty
+                      ? Container(
+                          color: AppColors.surfaceElevated,
+                          child: Icon(
+                            Icons.discount_rounded,
+                            color: AppColors.primaryRedDark,
+                            size: context.w(24),
+                          ),
+                        )
+                      : CachedNetworkImage(
+                          imageUrl: product.imageUrl,
+                          fit: BoxFit.cover,
+                        ),
+                ),
+              ),
+              SizedBox(width: context.w(10)),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      product?.name.trim().isNotEmpty == true
+                          ? product!.name
+                          : offer.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.bodyLargeSemi(context),
+                    ),
+                    SizedBox(height: context.h(2)),
+                    Text(
+                      'You unlocked ${offer.unlockedHeading()}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.bodySmall(context)
+                          .copyWith(color: AppColors.success),
+                    ),
+                  ],
+                ),
+              ),
+              SizedBox(width: context.w(8)),
+              SizedBox(
+                width: context.w(104),
+                height: context.h(36),
+                child: ElevatedButton(
+                  onPressed: selected
+                      ? null
+                      : () {
+                          ref.read(appliedCouponProvider.notifier).state = null;
+                          ref
+                              .read(promoApplyControllerProvider.notifier)
+                              .remove();
+                          ref.read(claimedFreeItemsProvider.notifier).state =
+                              const [];
+                          ref.read(selectedOfferProvider.notifier).state =
+                              offer;
+                        },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primaryRedDark,
+                    foregroundColor: AppColors.textPrimary,
+                    disabledBackgroundColor: AppColors.surfaceElevated,
+                    disabledForegroundColor: AppColors.textSecondary,
+                    padding: EdgeInsets.symmetric(
+                      horizontal: context.w(4),
+                    ),
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(context.w(24)),
+                    ),
+                  ),
+                  child: Text(
+                    selected ? 'Claimed' : 'Claim',
+                    style: AppTextStyles.bodySemi(context).copyWith(
+                      fontSize: 12,
+                      color: selected
+                          ? AppColors.textSecondary
+                          : AppColors.textPrimary,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _freeItemClaimCard(
@@ -2000,6 +2133,11 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                   onPressed: claimed
                       ? null
                       : () {
+                          ref.read(appliedCouponProvider.notifier).state = null;
+                          ref
+                              .read(promoApplyControllerProvider.notifier)
+                              .remove();
+                          ref.read(selectedOfferProvider.notifier).state = null;
                           ref.read(claimedFreeItemsProvider.notifier).update(
                                 (items) => [
                                   ...items,
@@ -2114,6 +2252,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     }
 
     ref.read(selectedOfferProvider.notifier).state = null;
+    ref.read(claimedFreeItemsProvider.notifier).state = const [];
 
     await ref.read(promoApplyControllerProvider.notifier).apply(
           code: code,
