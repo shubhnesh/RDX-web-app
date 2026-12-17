@@ -19,17 +19,22 @@ class OfferDetailScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final products =
         ref.watch(productsProvider).asData?.value ?? const <ProductModel>[];
-    final qualifyingItemName = _productName(
-      offer.qualifyingItemId,
-      products,
-    );
+    final qualifyingIds = offer.qualifyingItemIds.isNotEmpty
+        ? offer.qualifyingItemIds
+        : (offer.qualifyingItemId?.trim().isNotEmpty == true
+            ? [offer.qualifyingItemId!.trim()]
+            : const <String>[]);
+    final qualifyingItemNames = qualifyingIds
+        .map((id) => _productName(id, products))
+        .where((name) => name.isNotEmpty)
+        .toList(growable: false);
     final freeItemNames = offer.freeItemIds
         .map((id) => _productName(id, products))
         .where((name) => name.isNotEmpty)
         .toList(growable: false);
-    final qualifyingRequirement = qualifyingItemName.isNotEmpty
-        ? '${offer.qualifyingItemQuantity} $qualifyingItemName'
-        : '${offer.qualifyingItemQuantity} qualifying choice';
+    final qualifyingRequirement = qualifyingItemNames.isNotEmpty
+        ? '${offer.qualifyingItemQuantity} ${qualifyingItemNames.join(' or ')}'
+        : '${offer.qualifyingItemQuantity} qualifying selections';
     final freeReward =
         freeItemNames.isNotEmpty ? freeItemNames.join(', ') : 'free reward';
     final topInset = MediaQuery.paddingOf(context).top;

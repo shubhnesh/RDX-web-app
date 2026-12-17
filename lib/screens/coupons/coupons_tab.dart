@@ -153,18 +153,13 @@ class _CouponsTabState extends ConsumerState<CouponsTab> {
                               bottom: context.h(24),
                             ),
                             child: Center(
-                              child: ConstrainedBox(
-                                constraints: BoxConstraints(
-                                  maxWidth: context.w(360),
-                                ),
-                                child: SizedBox(
-                                  width: context.w(340),
-                                  child: _emptyPromotionsCard(
-                                    context,
-                                    message: _filter == 'offers'
-                                        ? 'No active offers available'
-                                        : 'No active coupons available',
-                                  ),
+                              child: SizedBox(
+                                width: double.infinity,
+                                child: _emptyPromotionsCard(
+                                  context,
+                                  message: _filter == 'offers'
+                                      ? 'No active offers available'
+                                      : 'No active coupons available',
                                 ),
                               ),
                             ),
@@ -198,6 +193,13 @@ class _CouponsTabState extends ConsumerState<CouponsTab> {
                                         AppRoutes.couponDetails,
                                         extra: item,
                                       ),
+                                      onClaim: () {
+                                        ref
+                                            .read(
+                                                selectedOfferProvider.notifier)
+                                            .state = item;
+                                        context.pop();
+                                      },
                                     ),
                                   ),
                                 );
@@ -243,7 +245,7 @@ class _CouponsTabState extends ConsumerState<CouponsTab> {
       ),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(context.w(16)),
+        borderRadius: BorderRadius.circular(context.h(16)),
         border: Border.all(color: AppColors.border),
       ),
       child: Column(
@@ -396,12 +398,13 @@ class _CouponListCard extends StatelessWidget {
   }
 }
 
-class _OfferListCard extends StatelessWidget {
+class _OfferListCard extends ConsumerWidget {
   final OfferModel offer;
   final List<ProductModel> products;
   final List<CartItemModel> cart;
   final double cartSubtotal;
   final VoidCallback onTap;
+  final VoidCallback onClaim;
 
   const _OfferListCard({
     required this.offer,
@@ -409,10 +412,11 @@ class _OfferListCard extends StatelessWidget {
     required this.cart,
     required this.cartSubtotal,
     required this.onTap,
+    required this.onClaim,
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final eligibleSubtotal = OfferService.determineEligibleSubtotal(
       offer: offer,
       cart: cart,
@@ -445,10 +449,30 @@ class _OfferListCard extends StatelessWidget {
                 freeItemNames: freeItemNames,
               )
             : 'Add ₹${remaining.toStringAsFixed(0)} more to unlock';
+    final qualifyingIds = offer.qualifyingItemIds.isNotEmpty
+        ? offer.qualifyingItemIds
+        : (offer.qualifyingItemId?.trim().isNotEmpty == true
+            ? [offer.qualifyingItemId!.trim()]
+            : const <String>[]);
+    final qualifyingQuantity = offer.isFreebie
+        ? cart
+            .where((item) => qualifyingIds.contains(item.product.id))
+            .fold<int>(0, (sum, item) => sum + item.quantity)
+        : 0;
+    final offerThreshold = offer.minOrderValue ?? 0;
+    final showGlow = isEligible ||
+        qualifyingQuantity > 0 ||
+        (!offer.isFreebie &&
+            offerThreshold > 0 &&
+            remaining < offerThreshold &&
+            remaining > 0);
 
     return Material(
       color: AppColors.surface,
       borderRadius: BorderRadius.circular(context.w(16)),
+      elevation: showGlow ? 6 : 0,
+      shadowColor:
+          AppColors.primaryRedDark.withValues(alpha: showGlow ? 0.28 : 0),
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(context.w(16)),
@@ -509,6 +533,37 @@ class _OfferListCard extends StatelessWidget {
                   ],
                 ),
               ),
+              if (!offer.isFreebie &&
+                  isEligible &&
+                  ref.watch(claimedFreeItemsProvider).isEmpty &&
+                  ref.watch(selectedOfferProvider) == null) ...[
+                SizedBox(width: context.w(10)),
+                SizedBox(
+                  width: context.w(104),
+                  height: context.h(36),
+                  child: ElevatedButton(
+                    onPressed: onClaim,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primaryRedDark,
+                      foregroundColor: AppColors.textPrimary,
+                      disabledBackgroundColor: AppColors.surfaceElevated,
+                      disabledForegroundColor: AppColors.textSecondary,
+                      padding: EdgeInsets.symmetric(horizontal: context.w(4)),
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(context.w(24)),
+                      ),
+                    ),
+                    child: Text(
+                      'Claim',
+                      style: AppTextStyles.bodySemi(context).copyWith(
+                        fontSize: 12,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
         ),

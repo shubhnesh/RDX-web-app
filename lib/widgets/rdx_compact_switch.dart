@@ -14,14 +14,18 @@ class RdxCompactSwitch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Transform.scale(
-      scale: 0.75,
-      alignment: Alignment.centerRight,
-      child: Switch.adaptive(
-        value: value,
-        onChanged: onChanged,
-        activeTrackColor: AppColors.primaryRedDark,
-        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    return SizedBox(
+      width: 40,
+      height: 26,
+      child: FittedBox(
+        alignment: Alignment.centerRight,
+        fit: BoxFit.contain,
+        child: Switch.adaptive(
+          value: value,
+          onChanged: onChanged,
+          activeTrackColor: AppColors.primaryRedDark,
+          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
       ),
     );
   }

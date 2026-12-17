@@ -106,8 +106,11 @@ class OfferService {
               'applicable_item_id': offer.applicableItemId,
               'offer_type': offer.isFreebie ? 'freebie' : 'discount',
               'qualifying_item_id': offer.qualifyingItemId,
+              'qualifying_item_ids': offer.qualifyingItemIds,
+              'qualifying_item_sizes': offer.qualifyingItemSizes,
               'qualifying_item_quantity': offer.qualifyingItemQuantity,
               'free_item_ids': offer.freeItemIds,
+              'free_item_sizes': offer.freeItemSizes,
             })
         .toList();
   }
@@ -178,17 +181,64 @@ class OfferService {
     required List<CartItemModel> cart,
     required double cartSubtotal,
   }) {
-    final qualifyingItemId = offer.qualifyingItemId?.trim();
+    final qualifyingIds = offer.qualifyingItemIds.isNotEmpty
+        ? offer.qualifyingItemIds
+        : (offer.qualifyingItemId?.trim().isNotEmpty == true
+            ? [offer.qualifyingItemId!.trim()]
+            : const <String>[]);
     final requiredQuantity = offer.qualifyingItemQuantity;
-    if (qualifyingItemId == null ||
-        qualifyingItemId.isEmpty ||
-        requiredQuantity < 1) {
+    if (qualifyingIds.isEmpty || requiredQuantity < 1) {
       return false;
     }
 
+    final sizeCriteria =
+        offer.qualifyingItemSizes.length == qualifyingIds.length
+            ? offer.qualifyingItemSizes
+            : null;
+    var qualifyingQuantity = 0;
+    for (final item in cart) {
+      final index = qualifyingIds.indexOf(item.product.id);
+      if (index < 0) continue;
+      if (sizeCriteria != null) {
+        final requiredSize = sizeCriteria[index]?.trim() ?? '';
+        final selectedSize = item.selectedSize?.trim() ?? '';
+        if (requiredSize.isNotEmpty && requiredSize != selectedSize) continue;
+      }
+      qualifyingQuantity += item.quantity;
+    }
+
     final minimumOrderValue = offer.minOrderValue ?? 0;
-    return cartItemQuantity(cart) >= requiredQuantity &&
+    return qualifyingQuantity >= requiredQuantity &&
         cartSubtotal >= minimumOrderValue;
+  }
+
+  static int freebieQualifyingQuantity({
+    required OfferModel offer,
+    required List<CartItemModel> cart,
+  }) {
+    final qualifyingIds = offer.qualifyingItemIds.isNotEmpty
+        ? offer.qualifyingItemIds
+        : (offer.qualifyingItemId?.trim().isNotEmpty == true
+            ? [offer.qualifyingItemId!.trim()]
+            : const <String>[]);
+    if (qualifyingIds.isEmpty) return 0;
+
+    final sizeCriteria =
+        offer.qualifyingItemSizes.length == qualifyingIds.length
+            ? offer.qualifyingItemSizes
+            : null;
+    var quantity = 0;
+    for (final item in cart) {
+      final index = qualifyingIds.indexOf(item.product.id);
+      if (index < 0) continue;
+      if (sizeCriteria != null) {
+        final requiredSize = sizeCriteria[index]?.trim() ?? '';
+        final selectedSize = item.selectedSize?.trim() ?? '';
+        if (requiredSize.isNotEmpty && requiredSize != selectedSize) continue;
+      }
+      quantity += item.quantity;
+    }
+    return quantity;
   }
 
   static List<OfferModel> newestEligibleFreebiesForCart({

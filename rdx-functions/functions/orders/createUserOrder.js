@@ -585,20 +585,25 @@ exports.createUserOrder = functions
       }
 
       const unitPrice = getPriceForSize(product, size);
-      const lineTotal = unitPrice * quantity;
+      const isClaimedFreebie = line.is_freebie === true;
+      const lineTotal = isClaimedFreebie ? 0 : unitPrice * quantity;
       itemTotal += lineTotal;
 
       orderItems.push({
         product_id: productId, // required for item-scoped offers
         name: product.name || "",
         quantity,
-        price: unitPrice, // server price only
+        price: isClaimedFreebie ? 0 : unitPrice, // server price only
         image: product.image || product.image_url || "",
         size: size || null,
         notes,
         spice_level: line.spice_level || line.spiceLevel || null,
         add_ons: [],
         is_extra: false,
+        is_freebie: isClaimedFreebie,
+        freebie_offer_id: isClaimedFreebie
+          ? (line.freebie_offer_id || "").toString().trim() || null
+          : null,
         requested_extra_for_product_id:
           (line.extra_for_product_id || "").toString().trim() || null,
         // for subcategory-scoped offers

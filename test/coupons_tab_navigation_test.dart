@@ -75,6 +75,9 @@ void main() {
     final emptyCardRect =
         tester.getRect(find.byKey(const ValueKey('empty-promotions-card')));
     expect(emptyCardRect.height, lessThan(300));
+    expect(emptyCardRect.width, greaterThan(700));
+    expect(emptyCardRect.left, greaterThanOrEqualTo(5));
+    expect(emptyCardRect.right, lessThan(795));
 
     await tester.tap(find.byIcon(Icons.arrow_back));
     await tester.pumpAndSettle();

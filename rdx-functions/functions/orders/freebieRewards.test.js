@@ -4,7 +4,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { getFreebieRewardPlan } = require("./freebieRewards");
 
-test("grants one complete gift bundle for each qualifying quantity threshold", () => {
+test("grants only one complete gift bundle regardless of extra qualifying quantity", () => {
   const plan = getFreebieRewardPlan(
     [
       { product_id: "pizza", quantity: 3 },
@@ -20,7 +20,7 @@ test("grants one complete gift bundle for each qualifying quantity threshold", (
 
   assert.equal(plan.valid, true);
   assert.equal(plan.qualifyingQuantity, 4);
-  assert.equal(plan.rewardCount, 2);
+  assert.equal(plan.rewardCount, 1);
   assert.deepEqual(plan.freeItemIds, ["pizza", "sauce"]);
 });
 

@@ -74,8 +74,6 @@ class _NotificationPermissionToggle extends StatefulWidget {
 class _NotificationPermissionToggleState
     extends State<_NotificationPermissionToggle> {
   bool? _notificationsEnabled;
-  bool _isLoading = true;
-  bool _isSaving = false;
   Object? _loadError;
 
   NotificationService get _notificationService => NotificationService.instance;
@@ -89,7 +87,6 @@ class _NotificationPermissionToggleState
 
   Future<void> _loadNotificationsEnabled() async {
     setState(() {
-      _isLoading = true;
       _loadError = null;
     });
     try {
@@ -97,26 +94,24 @@ class _NotificationPermissionToggleState
       if (!mounted) return;
       setState(() {
         _notificationsEnabled = enabled;
-        _isLoading = false;
       });
     } catch (error) {
       if (!mounted) return;
       setState(() {
         _loadError = error;
-        _isLoading = false;
       });
     }
   }
 
   Future<void> _updateNotifications(bool enabled) async {
-    setState(() => _isSaving = true);
+    final previous = _notificationsEnabled ?? false;
+    setState(() => _notificationsEnabled = enabled);
     try {
       final updated =
           await _notificationService.setNotificationsEnabled(enabled);
       if (!mounted) return;
       setState(() {
         _notificationsEnabled = updated;
-        _isSaving = false;
       });
       if (enabled && !updated) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -130,7 +125,7 @@ class _NotificationPermissionToggleState
       }
     } catch (error, stackTrace) {
       if (!mounted) return;
-      setState(() => _isSaving = false);
+      setState(() => _notificationsEnabled = previous);
       final exception = ErrorHandler.handle(
         error,
         stackTrace: stackTrace,
@@ -203,8 +198,8 @@ class _NotificationPermissionToggleState
                       SizedBox(height: context.h(2)),
                       Text(
                         serviceSupportsNotifications
-                            ? 'Receive order updates and other important alerts.'
-                            : 'Notifications are not available on this device.',
+                            ? 'Receive updates and important alerts.'
+                            : 'Notifications are not available.',
                         style: AppTextStyles.bodySmall(context).copyWith(
                           color: AppColors.textMuted,
                         ),
@@ -214,19 +209,14 @@ class _NotificationPermissionToggleState
                 ),
                 RdxCompactSwitch(
                   value: _notificationsEnabled ?? false,
-                  onChanged:
-                      _isLoading || _isSaving || !serviceSupportsNotifications
-                          ? null
-                          : _updateNotifications,
+                  onChanged: !serviceSupportsNotifications
+                      ? null
+                      : _updateNotifications,
                 ),
               ],
             ),
           ),
         ),
-        if (_isLoading || _isSaving) ...[
-          SizedBox(height: context.h(12)),
-          const Center(child: CircularProgressIndicator()),
-        ],
       ],
     );
   }

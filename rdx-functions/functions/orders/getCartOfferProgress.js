@@ -151,12 +151,9 @@ function progressForFreebie(offer, offerId, lines, now) {
   const usageCount = Number(offer.usage_count ?? offer.usageCount ?? 0);
   if (usageLimit > 0 && usageCount >= usageLimit) return null;
 
-  const plan = getFreebieRewardPlan(lines, offer, {
-    countAllCartItems: true,
-  });
+  const plan = getFreebieRewardPlan(lines, offer);
   if (!plan.valid) return null;
 
-  const remainder = plan.qualifyingQuantity % plan.qualifyingItemQuantity;
   return {
     offerId,
     title: String(offer.title || offer.name || "Freebie offer").trim(),
@@ -168,14 +165,11 @@ function progressForFreebie(offer, offerId, lines, now) {
     qualifyingItemSizes: plan.qualifyingItemSizes,
     qualifyingItemQuantity: plan.qualifyingItemQuantity,
     remainingQuantity: plan.rewardCount > 0
-      ? remainder === 0
-        ? plan.qualifyingItemQuantity
-        : plan.qualifyingItemQuantity - remainder
+      ? 0
       : plan.qualifyingItemQuantity - plan.qualifyingQuantity,
-    progress: Math.min(
-      remainder / plan.qualifyingItemQuantity,
-      1
-    ),
+    progress: plan.rewardCount > 0
+      ? 1
+      : Math.min(plan.qualifyingQuantity / plan.qualifyingItemQuantity, 1),
     freeItems: plan.freeItemIds.map((productId) => ({
       productId,
       quantity: plan.rewardCount,

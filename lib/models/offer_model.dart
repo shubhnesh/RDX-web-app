@@ -41,8 +41,11 @@ class OfferModel {
   final String? applicableItemId;
   final bool isFreebie;
   final String? qualifyingItemId;
+  final List<String> qualifyingItemIds;
+  final List<String?> qualifyingItemSizes;
   final int qualifyingItemQuantity;
   final List<String> freeItemIds;
+  final List<String?> freeItemSizes;
   final DateTime? createdAt;
   final DateTime? updatedAt;
 
@@ -67,8 +70,11 @@ class OfferModel {
     this.applicableItemId,
     this.isFreebie = false,
     this.qualifyingItemId,
+    this.qualifyingItemIds = const [],
+    this.qualifyingItemSizes = const [],
     this.qualifyingItemQuantity = 1,
     this.freeItemIds = const [],
+    this.freeItemSizes = const [],
     this.createdAt,
     this.updatedAt,
   });
@@ -266,6 +272,28 @@ class OfferModel {
           data['isFreebie'] == true,
       qualifyingItemId: data['qualifying_item_id']?.toString() ??
           data['qualifyingItemId']?.toString(),
+      qualifyingItemIds: data['qualifying_item_ids'] is List
+          ? (data['qualifying_item_ids'] as List)
+              .whereType<String>()
+              .map((id) => id.trim())
+              .where((id) => id.isNotEmpty)
+              .toList(growable: false)
+          : data['qualifyingItemIds'] is List
+              ? (data['qualifyingItemIds'] as List)
+                  .whereType<String>()
+                  .map((id) => id.trim())
+                  .where((id) => id.isNotEmpty)
+                  .toList(growable: false)
+              : const [],
+      qualifyingItemSizes: data['qualifying_item_sizes'] is List
+          ? (data['qualifying_item_sizes'] as List)
+              .map((size) => size?.toString().trim())
+              .toList(growable: false)
+          : data['qualifyingItemSizes'] is List
+              ? (data['qualifyingItemSizes'] as List)
+                  .map((size) => size?.toString().trim())
+                  .toList(growable: false)
+              : const [],
       qualifyingItemQuantity: _parseQualifyingItemQuantity(
         data['qualifying_item_quantity'] ?? data['qualifyingItemQuantity'],
       ),
@@ -276,6 +304,15 @@ class OfferModel {
           : data['freeItemIds'] is List
               ? (data['freeItemIds'] as List)
                   .whereType<String>()
+                  .toList(growable: false)
+              : const [],
+      freeItemSizes: data['free_item_sizes'] is List
+          ? (data['free_item_sizes'] as List)
+              .map((size) => size?.toString().trim())
+              .toList(growable: false)
+          : data['freeItemSizes'] is List
+              ? (data['freeItemSizes'] as List)
+                  .map((size) => size?.toString().trim())
                   .toList(growable: false)
               : const [],
       createdAt: parseDate(data['created_at'] ?? data['createdAt']),

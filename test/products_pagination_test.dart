@@ -68,6 +68,44 @@ void main() {
     expect(service.requestedPages, [0, 1]);
   });
 
+  test('refresh preserves already loaded menu pages', () async {
+    final service = _PagedProductService([
+      [_product('item-1')],
+      [_product('item-2')],
+    ]);
+    final controller = ProductsPaginationController(service);
+    addTearDown(controller.dispose);
+
+    await Future<void>.delayed(Duration.zero);
+    await controller.loadMore();
+    await controller.refresh(forceRefresh: false);
+
+    expect(
+      controller.state.items.map((item) => item.id),
+      ['item-1', 'item-2'],
+    );
+  });
+
+  test('search reload clears old menu pages before loading', () async {
+    final service = _PagedProductService([
+      [_product('item-1')],
+      [_product('item-2')],
+    ]);
+    final controller = ProductsPaginationController(service);
+    addTearDown(controller.dispose);
+
+    await Future<void>.delayed(Duration.zero);
+    await controller.loadMore();
+    final reload = controller.loadInitial(preserveItems: false);
+    expect(controller.state.items, isEmpty);
+    await reload;
+
+    expect(
+      controller.state.items.map((item) => item.id),
+      ['item-1'],
+    );
+  });
+
   test(
       'menu search matches category, subcategory, tags, preparation, and '
       'regionality', () async {

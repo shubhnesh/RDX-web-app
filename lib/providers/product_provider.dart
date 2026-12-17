@@ -1,4 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../core/cache/cache_keys.dart';
+import '../core/cache/cache_service.dart';
 import '../core/cache/paginated_result.dart';
 import '../models/product_model.dart';
 import '../services/product_service.dart';
@@ -208,13 +212,40 @@ class ProductsPageState {
   }
 }
 
+ProductsPageState _restoreCachedMenuState(CacheService cache) {
+  try {
+    final payload = cache.getPayload(CacheKeys.menuPaginationState);
+    if (payload is! Map) return const ProductsPageState();
+    final rawItems = payload['items'];
+    if (rawItems is! List) return const ProductsPageState();
+    final items = rawItems
+        .whereType<Map>()
+        .map((item) => ProductModel.fromJson(Map<String, dynamic>.from(item)))
+        .toList();
+    final page = payload['page'];
+    final hasMore = payload['hasMore'];
+    return ProductsPageState(
+      items: items,
+      page: page is int ? page : -1,
+      hasMore: hasMore is bool ? hasMore : true,
+      isFromCache: items.isNotEmpty,
+    );
+  } catch (_) {
+    return const ProductsPageState();
+  }
+}
+
 class ProductsPaginationController extends StateNotifier<ProductsPageState> {
-  ProductsPaginationController(this._service)
-      : super(const ProductsPageState()) {
+  ProductsPaginationController(
+    this._service, {
+    CacheService? cache,
+  })  : _cache = cache ?? CacheService.instance,
+        super(_restoreCachedMenuState(cache ?? CacheService.instance)) {
     loadInitial();
   }
 
   final ProductService _service;
+  final CacheService _cache;
   static const pageSize = ProductService.defaultPageSize;
   List<String>? _filterIds;
   String? _filterType;
@@ -230,6 +261,7 @@ class ProductsPaginationController extends StateNotifier<ProductsPageState> {
 
   Future<void> loadInitial({
     bool forceRefresh = false,
+    bool preserveItems = true,
     List<String>? filterIds,
     String? filterType,
     String? filterValue,
@@ -241,12 +273,21 @@ class ProductsPaginationController extends StateNotifier<ProductsPageState> {
             (_filterType != filterType ||
                 _filterValue != filterValue ||
                 _sortOrder != sortOrder));
+    final preserveItemsForLoad = preserveItems &&
+        !filterChanged &&
+        state.items.isNotEmpty &&
+        filterIds == null;
+    final previousItems = state.items;
+    final previousPage = state.page;
+    final previousHasMore = state.hasMore;
     _filterIds = filterIds;
     _filterType = filterIds == null ? null : filterType;
     _filterValue = filterIds == null ? null : filterValue;
     _sortOrder = filterIds == null ? null : sortOrder;
     state = state.copyWith(
-      items: filterChanged ? const [] : state.items,
+      items: preserveItemsForLoad || (!filterChanged && preserveItems)
+          ? state.items
+          : const [],
       page: filterChanged ? -1 : state.page,
       hasMore: filterChanged ? true : state.hasMore,
       isLoading: true,
@@ -256,13 +297,29 @@ class ProductsPaginationController extends StateNotifier<ProductsPageState> {
     try {
       final result = await _fetchPage(0, forceRefresh: forceRefresh);
       if (generation != _loadGeneration) return;
-      state = ProductsPageState(
-        items: result.items,
-        page: 0,
-        hasMore: result.hasMore,
-        isLoading: false,
-        isFromCache: result.isFromCache,
-      );
+      if (preserveItemsForLoad) {
+        final existingIds = previousItems.map((p) => p.id).toSet();
+        final merged = [
+          ...result.items.where((p) => !existingIds.contains(p.id)),
+          ...previousItems,
+        ];
+        state = ProductsPageState(
+          items: merged,
+          page: previousPage >= 0 ? previousPage : 0,
+          hasMore: previousHasMore,
+          isLoading: false,
+          isFromCache: result.isFromCache,
+        );
+      } else {
+        state = ProductsPageState(
+          items: result.items,
+          page: 0,
+          hasMore: result.hasMore,
+          isLoading: false,
+          isFromCache: result.isFromCache,
+        );
+      }
+      await _persistUnfilteredState();
     } catch (e) {
       if (generation != _loadGeneration) return;
       state = state.copyWith(isLoading: false, error: e.toString());
@@ -290,6 +347,7 @@ class ProductsPaginationController extends StateNotifier<ProductsPageState> {
         isLoadingMore: false,
         isFromCache: result.isFromCache,
       );
+      await _persistUnfilteredState();
     } catch (e) {
       if (generation != _loadGeneration) return;
       state = state.copyWith(isLoadingMore: false, error: e.toString());
@@ -304,6 +362,24 @@ class ProductsPaginationController extends StateNotifier<ProductsPageState> {
       final currentPage = state.page;
       await loadMore();
       if (state.error != null || state.page <= currentPage) return;
+    }
+  }
+
+  Future<void> _persistUnfilteredState() async {
+    if (_filterIds != null) return;
+    try {
+      await _cache.put(
+        CacheKeys.menuPaginationState,
+        {
+          'items': state.items
+              .map((product) => product.toJson()..['id'] = product.id)
+              .toList(),
+          'page': state.page,
+          'hasMore': state.hasMore,
+        },
+      );
+    } catch (_) {
+      // Cache writes must not affect menu rendering.
     }
   }
 
@@ -342,5 +418,8 @@ class ProductsPaginationController extends StateNotifier<ProductsPageState> {
 
 final productsPaginationProvider =
     StateNotifierProvider<ProductsPaginationController, ProductsPageState>(
-  (ref) => ProductsPaginationController(ref.watch(productServiceProvider)),
+  (ref) => ProductsPaginationController(
+    ref.watch(productServiceProvider),
+    cache: CacheService.instance,
+  ),
 );

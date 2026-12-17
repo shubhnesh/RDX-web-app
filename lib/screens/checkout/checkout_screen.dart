@@ -169,6 +169,47 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     }
   }
 
+  void _reconcileClaimedFreeItems({
+    required List<OfferModel> offers,
+    required List<CartItemModel> cart,
+    required double cartSubtotal,
+  }) {
+    final claimed = ref.read(claimedFreeItemsProvider);
+    if (claimed.isEmpty) return;
+
+    final validIds = <String>{};
+    for (final claim in claimed) {
+      final offer =
+          offers.where((entry) => entry.id == claim.offerId).firstOrNull;
+      if (offer == null || !offer.isFreebie) continue;
+      final qualifyingQuantity =
+          OfferService.freebieQualifyingQuantity(offer: offer, cart: cart);
+      if (!OfferService.isFreebieEligible(
+        offer: offer,
+        cart: cart,
+        cartSubtotal: cartSubtotal,
+      )) {
+        continue;
+      }
+      if (qualifyingQuantity < offer.qualifyingItemQuantity) continue;
+      validIds.add(
+          '${claim.offerId}\u0000${claim.productId}\u0000${claim.size ?? ''}');
+    }
+
+    final validClaimed = claimed.where((claim) {
+      final key =
+          '${claim.offerId}\u0000${claim.productId}\u0000${claim.size ?? ''}';
+      return validIds.contains(key);
+    }).toList(growable: false);
+
+    if (validClaimed.length == claimed.length) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref.read(claimedFreeItemsProvider.notifier).state =
+          List<ClaimedFreeItem>.of(validClaimed);
+    });
+  }
+
   Future<void> _retryCartLoad() async {
     try {
       await ref.read(cartControllerProvider.notifier).reloadFromBackend();
@@ -231,6 +272,17 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
             },
           )
           .toList();
+      final claimedFreeItems = ref.read(claimedFreeItemsProvider);
+      for (final freeItem in claimedFreeItems) {
+        itemsWithImage.add({
+          'product_id': freeItem.productId,
+          'quantity': freeItem.quantity,
+          'size': freeItem.size,
+          'notes': 'Claimed free item',
+          'is_freebie': true,
+          'freebie_offer_id': freeItem.offerId,
+        });
+      }
 
       if (kDebugMode) {
         debugPrint('[Checkout] Calling createUserOrder.');
@@ -251,6 +303,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       if (kDebugMode) {
         debugPrint('[Checkout] Order creation succeeded.');
       }
+      ref.read(claimedFreeItemsProvider.notifier).state = const [];
 
       if (paymentMethod == PaymentMethod.onlinePayment) {
         if (kDebugMode) {
@@ -410,6 +463,12 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     final productsAsync = ref.watch(productsProvider);
     final profileAsync = ref.watch(profileControllerProvider);
     final rewardWalletAsync = ref.watch(rewardWalletProvider(0));
+    final offers = offersAsync.asData?.value.offers ?? const <OfferModel>[];
+    _reconcileClaimedFreeItems(
+      offers: offers,
+      cart: cart,
+      cartSubtotal: itemTotal,
+    );
     final isLoadingInitialData = !cartIsHydrated ||
         (addressesAsync.isLoading && !addressesAsync.hasValue) ||
         (couponsAsync.isLoading && !couponsAsync.hasValue) ||
@@ -499,7 +558,6 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
 
     final appliedCoupon = ref.watch(appliedCouponProvider);
     final selectedOffer = ref.watch(selectedOfferProvider);
-    final offers = offersAsync.asData?.value.offers ?? const <OfferModel>[];
     final hasEligibleOffer = selectedOffer != null ||
         offers.any((offer) {
           if (offer.isFreebie) {
@@ -515,7 +573,31 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
           );
           return offer.remainingForCart(eligibleSubtotal) <= 0;
         });
-    final shouldExpandCoupons = appliedCoupon != null || hasEligibleOffer;
+    final hasPromotionInProgress = offers.any((offer) {
+      if (offer.isFreebie) {
+        final ids = offer.qualifyingItemIds.isNotEmpty
+            ? offer.qualifyingItemIds
+            : (offer.qualifyingItemId?.trim().isNotEmpty == true
+                ? [offer.qualifyingItemId!.trim()]
+                : const <String>[]);
+        if (ids.isEmpty) return false;
+        final quantity = cart
+            .where((item) => ids.contains(item.product.id))
+            .fold<int>(0, (sum, item) => sum + item.quantity);
+        return quantity > 0 && quantity < offer.qualifyingItemQuantity;
+      }
+      final subtotal = OfferService.determineEligibleSubtotal(
+        offer: offer,
+        cart: cart,
+      );
+      final threshold = offer.minOrderValue ?? 0;
+      if (threshold <= 0) return false;
+      return subtotal > 0 &&
+          offer.remainingForCart(subtotal) > 0 &&
+          subtotal < threshold;
+    });
+    final shouldExpandCoupons =
+        appliedCoupon != null || hasEligibleOffer || hasPromotionInProgress;
     if (_lastCouponAutoExpansion != shouldExpandCoupons) {
       _lastCouponAutoExpansion = shouldExpandCoupons;
       _couponExpanded = shouldExpandCoupons;
@@ -619,13 +701,39 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                               ),
                               child: ListView.separated(
                                 shrinkWrap: true,
-                                physics: cart.length > 5
+                                physics: cart.length +
+                                            ref
+                                                .watch(claimedFreeItemsProvider)
+                                                .length >
+                                        5
                                     ? const ClampingScrollPhysics()
                                     : const NeverScrollableScrollPhysics(),
-                                itemCount: cart.length,
+                                itemCount: cart.length +
+                                    ref.watch(claimedFreeItemsProvider).length,
                                 separatorBuilder: (_, __) =>
                                     SizedBox(height: context.h(10)),
                                 itemBuilder: (context, index) {
+                                  final claimedFreeItems =
+                                      ref.watch(claimedFreeItemsProvider);
+                                  if (index >= cart.length) {
+                                    final claimed =
+                                        claimedFreeItems[index - cart.length];
+                                    final product = ref
+                                            .watch(productsProvider)
+                                            .asData
+                                            ?.value
+                                            .where(
+                                              (entry) =>
+                                                  entry.id == claimed.productId,
+                                            )
+                                            .firstOrNull ??
+                                        claimedProductFallback(claimed);
+                                    return _checkoutClaimedFreeCard(
+                                      context,
+                                      claimed: claimed,
+                                      product: product,
+                                    );
+                                  }
                                   final item = cart[index];
                                   final selectedSize =
                                       item.selectedSize?.trim();
@@ -802,6 +910,12 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                           ),
                           child: ExpansionTile(
                             key: ValueKey<bool>(shouldExpandCoupons),
+                            expansionAnimationStyle: const AnimationStyle(
+                              duration: Duration(milliseconds: 420),
+                              reverseDuration: Duration(milliseconds: 320),
+                              curve: Curves.easeInOutCubic,
+                              reverseCurve: Curves.easeInOutCubic,
+                            ),
                             tilePadding: EdgeInsets.symmetric(
                               horizontal: context.w(4),
                               vertical: context.h(2),
@@ -879,20 +993,16 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                                           ),
                                           SizedBox(height: context.h(3)),
                                           Text(
-                                            'Available for this order: '
-                                            '$availableForOrder points '
-                                            '(₹${(availableForOrder * wallet.pointsToRupee).toStringAsFixed(2)})',
-                                            style: detailsStyle,
-                                          ),
-                                          if (rewardPointsToUse > 0) ...[
-                                            SizedBox(height: context.h(3)),
-                                            Text(
-                                              'Using $rewardPointsToUse points',
-                                              style: detailsStyle.copyWith(
-                                                color: AppColors.success,
-                                              ),
+                                            'Using '
+                                            '${_useRewards ? rewardPointsToUse : 0} points '
+                                            '(usable limit is $availableForOrder points)',
+                                            style: detailsStyle.copyWith(
+                                              color: _useRewards &&
+                                                      rewardPointsToUse > 0
+                                                  ? AppColors.success
+                                                  : AppColors.textSecondary,
                                             ),
-                                          ],
+                                          ),
                                         ],
                                       ),
                                     ),
@@ -1436,6 +1546,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                 children: [
                   TextField(
                     controller: _couponController,
+                    onChanged: (_) => setState(() {}),
                     onTapOutside: (_) =>
                         FocusManager.instance.primaryFocus?.unfocus(),
                     textCapitalization: TextCapitalization.characters,
@@ -1492,7 +1603,12 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                 fontSize: 12,
                 padding: EdgeInsets.symmetric(horizontal: context.w(4)),
                 isLoading: promoState.isLoading,
-                onPressed: promoState.isLoading ? null : _applyCoupon,
+                disabledBackgroundColor: AppColors.surfaceElevated,
+                disabledTextColor: AppColors.textSecondary,
+                onPressed: promoState.isLoading ||
+                        _couponController.text.trim().isEmpty
+                    ? null
+                    : _applyCoupon,
               ),
             ),
           ],
@@ -1502,139 +1618,419 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     );
   }
 
+  ProductModel claimedProductFallback(ClaimedFreeItem claimed) {
+    return ProductModel(
+      id: claimed.productId,
+      name: claimed.productName,
+      description: '',
+      image: '',
+      price: 0,
+    );
+  }
+
+  Widget _checkoutClaimedFreeCard(
+    BuildContext context, {
+    required ClaimedFreeItem claimed,
+    required ProductModel product,
+  }) {
+    final imagePlaceholder = Container(
+      color: AppColors.surfaceLight,
+      child: Icon(
+        Icons.card_giftcard_rounded,
+        color: AppColors.textMuted,
+        size: context.h(24),
+      ),
+    );
+    return Material(
+      color: AppColors.surfaceLight,
+      elevation: 2,
+      shadowColor: AppColors.overlayDarkStrong,
+      borderRadius: BorderRadius.circular(context.w(14)),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: EdgeInsets.all(context.w(10)),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(context.w(10)),
+              child: SizedBox(
+                height: context.h(72),
+                width: context.h(72),
+                child: product.imageUrl.trim().isEmpty
+                    ? imagePlaceholder
+                    : CachedNetworkImage(
+                        imageUrl: product.imageUrl,
+                        fit: BoxFit.cover,
+                        placeholder: (_, __) => imagePlaceholder,
+                        errorWidget: (_, __, ___) => imagePlaceholder,
+                      ),
+              ),
+            ),
+            SizedBox(width: context.w(12)),
+            Expanded(
+              child: SizedBox(
+                height: context.h(88),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (claimed.size?.trim().isNotEmpty == true)
+                      Text(
+                        claimed.size!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.body(context)
+                            .copyWith(color: AppColors.primaryRedDark),
+                      ),
+                    Text(
+                      product.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.bodyLarge(context),
+                    ),
+                    Text(
+                      'FREE',
+                      style: AppTextStyles.bodyLarge(context)
+                          .copyWith(color: AppColors.success),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            SizedBox(width: context.w(8)),
+            SizedBox(
+              width: context.w(136),
+              height: context.h(88),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Material(
+                    color: AppColors.surface,
+                    shape: const CircleBorder(),
+                    child: InkWell(
+                      customBorder: const CircleBorder(),
+                      onTap: () {
+                        ref.read(claimedFreeItemsProvider.notifier).update(
+                              (items) => items
+                                  .where(
+                                    (entry) =>
+                                        entry.offerId != claimed.offerId ||
+                                        entry.productId != claimed.productId ||
+                                        entry.size != claimed.size,
+                                  )
+                                  .toList(),
+                            );
+                      },
+                      child: Padding(
+                        padding: EdgeInsets.all(context.w(8)),
+                        child: Icon(
+                          Icons.close_rounded,
+                          color: AppColors.textMuted,
+                          size: context.w(20),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: Text(
+                        '${claimed.quantity}x',
+                        style: AppTextStyles.bodyLarge(context),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   List<Widget> _freebieOffers(BuildContext context) {
     final offers =
         ref.watch(offersProvider).asData?.value.offers ?? const <OfferModel>[];
     final freebies = offers.where((offer) => offer.isFreebie).toList();
-    if (freebies.isEmpty) return const [];
-
     final products =
         ref.watch(productsProvider).asData?.value ?? const <ProductModel>[];
     final cart = ref.watch(cartControllerProvider);
     final cartSubtotal = ref.watch(cartTotalProvider);
-    final eligibleFreebies = OfferService.newestEligibleFreebiesForCart(
-      offers: freebies,
-      cart: cart,
-      cartSubtotal: cartSubtotal,
-    );
-    final eligibleFreebieIds =
-        eligibleFreebies.map((offer) => offer.id).toSet();
-    final eligibleMessages = <String, String>{};
-    final ineligibleMessages = <String>[];
+    final widgets = <Widget>[];
+    final eligibleFreebies = <OfferModel>[];
+    final regularOffers =
+        offers.where((offer) => !offer.isFreebie).where((offer) {
+      final subtotal =
+          OfferService.determineEligibleSubtotal(offer: offer, cart: cart);
+      return offer.remainingForCart(subtotal) <= 0;
+    }).toList();
+
+    if (widgets.isEmpty) {
+      widgets.add(SizedBox(height: context.h(8)));
+    }
 
     for (final offer in freebies) {
       final freeItemNames = offer.freeItemIds
-          .map((id) {
-            for (final product in products) {
-              if (product.id == id) return product.name;
-            }
-            return null;
-          })
+          .map((id) => products
+              .where((product) => product.id == id)
+              .map((product) => product.name.trim())
+              .firstOrNull)
           .whereType<String>()
           .toList();
-      final requiredQuantity = offer.qualifyingItemQuantity;
-      final hasValidRequirements =
-          (offer.qualifyingItemId?.trim().isNotEmpty ?? false) &&
-              requiredQuantity > 0;
-      final cartItemQuantity = OfferService.cartItemQuantity(cart);
-      final missingQuantity =
-          !hasValidRequirements || cartItemQuantity >= requiredQuantity
-              ? 0
-              : requiredQuantity - cartItemQuantity;
-      final minimumOrderValue =
-          (offer.minOrderValue ?? 0) > 0 ? offer.minOrderValue! : 0.0;
-      final missingOrderValue = cartSubtotal >= minimumOrderValue
-          ? 0.0
-          : minimumOrderValue - cartSubtotal;
+      final qualifyingIds = offer.qualifyingItemIds.isNotEmpty
+          ? offer.qualifyingItemIds
+          : (offer.qualifyingItemId?.trim().isNotEmpty == true
+              ? [offer.qualifyingItemId!.trim()]
+              : const <String>[]);
+      final qualifyingNames = qualifyingIds
+          .map((id) => products
+              .where((product) => product.id == id)
+              .map((product) => product.name.trim())
+              .firstOrNull)
+          .whereType<String>()
+          .toList();
+      final qualifyingQuantity =
+          OfferService.freebieQualifyingQuantity(offer: offer, cart: cart);
       final isEligible = OfferService.isFreebieEligible(
         offer: offer,
         cart: cart,
         cartSubtotal: cartSubtotal,
       );
-      final freeItemCount =
-          offer.freeItemIds.isEmpty ? 1 : offer.freeItemIds.length;
-      final freeRewardDescription =
-          '$freeItemCount free ${freeItemCount == 1 ? 'item' : 'items'}'
-          '${freeItemNames.isEmpty ? '' : ': ${freeItemNames.join(', ')}'}';
-      final missingRequirements = [
-        if (missingQuantity > 0)
-          '$missingQuantity more '
-              '${missingQuantity == 1 ? 'item' : 'items'}',
-        if (missingOrderValue > 0)
-          '₹${missingOrderValue.toStringAsFixed(0)} more to your order',
-      ];
-      final eligibilityMessage = !hasValidRequirements
-          ? 'This freebie is currently unavailable.'
-          : isEligible
-              ? 'You have unlocked $freeRewardDescription.'
-              : 'Add ${missingRequirements.join(' and ')} to get '
-                  '$freeRewardDescription.';
+      if (!isEligible &&
+          qualifyingQuantity > 0 &&
+          qualifyingQuantity < offer.qualifyingItemQuantity) {
+        final missing = offer.qualifyingItemQuantity - qualifyingQuantity;
+        final qualifyingName = qualifyingNames.isNotEmpty
+            ? qualifyingNames.join(', ')
+            : 'qualifying selections';
+        final freeName =
+            freeItemNames.isNotEmpty ? freeItemNames.join(', ') : 'free reward';
+        widgets.add(Padding(
+          padding: EdgeInsets.only(
+            top: context.h(8),
+            bottom: context.h(8),
+          ),
+          child: Text(
+            'Add $missing more $qualifyingName to get 1 free $freeName',
+            style: AppTextStyles.bodySmallSemi(context)
+                .copyWith(color: AppColors.info),
+          ),
+        ));
+      }
 
-      if (eligibleFreebieIds.contains(offer.id)) {
-        eligibleMessages[offer.id] = eligibilityMessage;
-      } else {
-        ineligibleMessages.add(eligibilityMessage);
+      if (isEligible) {
+        const rewardCount = 1;
+        if (ref.read(selectedOfferProvider) != null) continue;
+        for (final id in offer.freeItemIds) {
+          final product = products.where((entry) => entry.id == id).firstOrNull;
+          if (product == null) continue;
+          final sizeIndex = offer.freeItemIds.indexOf(id);
+          final size = offer.freeItemSizes.length > sizeIndex
+              ? offer.freeItemSizes[sizeIndex]?.trim()
+              : null;
+          final normalizedSize = size?.isNotEmpty == true ? size : null;
+          final alreadyClaimed = ref.watch(claimedFreeItemsProvider).any(
+                (item) =>
+                    item.offerId == offer.id &&
+                    item.productId == id &&
+                    item.size == normalizedSize,
+              );
+          if (alreadyClaimed) continue;
+          eligibleFreebies.add(offer);
+          widgets.add(Padding(
+            padding: EdgeInsets.only(
+              top: context.h(8),
+              bottom: context.h(8),
+            ),
+            child: Text(
+              regularOffers.isNotEmpty
+                  ? 'You have unlocked the freebie. Tap view all to see more'
+                  : 'You have unlocked',
+              style: AppTextStyles.bodySmallSemi(context)
+                  .copyWith(color: AppColors.success),
+            ),
+          ));
+          widgets.add(FadeRiseIn(
+            key: ValueKey('freebie-card-${offer.id}-$id'),
+            delay: Duration(milliseconds: eligibleFreebies.length * 90),
+            duration: const Duration(milliseconds: 520),
+            verticalOffset: 0.08,
+            child: _freeItemClaimCard(
+              context,
+              offer: offer,
+              product: product,
+              size: normalizedSize,
+              quantity: rewardCount,
+            ),
+          ));
+        }
       }
     }
 
-    Widget eligibilityText(
-      String message,
-      Color color, {
-      String? trailing,
-    }) {
-      return Padding(
-        padding: EdgeInsets.only(bottom: context.h(10)),
-        child: trailing == null
-            ? Text(
-                message,
-                style:
-                    AppTextStyles.bodySmallSemi(context).copyWith(color: color),
-              )
-            : Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      message,
+    final claimedFreeItems = ref.read(claimedFreeItemsProvider);
+    if (claimedFreeItems.isNotEmpty) {
+      final otherOffersCount = regularOffers.length +
+          eligibleFreebies
+              .where((offer) =>
+                  !claimedFreeItems.any((claim) => claim.offerId == offer.id))
+              .length;
+      final line = 'You have unlocked the freebie.'
+          '${otherOffersCount > 0 ? ' Tap view all to see more' : ''}';
+      widgets.add(Padding(
+        padding: EdgeInsets.only(top: context.h(4), bottom: context.h(4)),
+        child: Text(
+          line,
+          style: AppTextStyles.bodySmallSemi(context)
+              .copyWith(color: AppColors.success),
+        ),
+      ));
+    } else if (regularOffers.isNotEmpty &&
+        eligibleFreebies.isEmpty &&
+        ref.read(selectedOfferProvider) == null &&
+        claimedFreeItems.isEmpty) {
+      final first = regularOffers.first;
+      final additionalCount = regularOffers.length - 1;
+      widgets.add(Padding(
+        padding: EdgeInsets.only(top: context.h(4), bottom: context.h(4)),
+        child: Text(
+          'You have unlocked ${first.unlockedHeading()}'
+          '${additionalCount > 0 ? ' and $additionalCount more' : ''}',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: AppTextStyles.bodySmallSemi(context)
+              .copyWith(color: AppColors.success),
+        ),
+      ));
+    }
+    return widgets;
+  }
+
+  Widget _freeItemClaimCard(
+    BuildContext context, {
+    required OfferModel offer,
+    required ProductModel product,
+    required String? size,
+    required int quantity,
+  }) {
+    final claimed = ref.watch(claimedFreeItemsProvider).any(
+          (item) =>
+              item.offerId == offer.id &&
+              item.productId == product.id &&
+              item.size == size,
+        );
+    return Padding(
+      padding: EdgeInsets.only(bottom: context.h(8)),
+      child: Material(
+        color: AppColors.surfaceLight,
+        elevation: 2,
+        shadowColor: AppColors.overlayDarkStrong,
+        borderRadius: BorderRadius.circular(context.w(14)),
+        child: Padding(
+          padding: EdgeInsets.all(context.w(10)),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Padding(
+                padding: EdgeInsets.only(left: context.w(12)),
+                child: Text(
+                  '${quantity}x',
+                  style: AppTextStyles.bodyLargeSemi(context)
+                      .copyWith(color: AppColors.primaryRedDark),
+                ),
+              ),
+              SizedBox(width: context.w(16)),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(context.w(10)),
+                child: SizedBox(
+                  width: context.h(56),
+                  height: context.h(56),
+                  child: product.imageUrl.trim().isEmpty
+                      ? Container(
+                          color: AppColors.surfaceElevated,
+                          child: Icon(
+                            Icons.card_giftcard_rounded,
+                            color: AppColors.primaryRedDark,
+                            size: context.w(24),
+                          ),
+                        )
+                      : CachedNetworkImage(
+                          imageUrl: product.imageUrl,
+                          fit: BoxFit.cover,
+                        ),
+                ),
+              ),
+              SizedBox(width: context.w(10)),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      product.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: AppTextStyles.bodySmallSemi(context)
-                          .copyWith(color: color),
+                      style: AppTextStyles.bodyLargeSemi(context),
+                    ),
+                    if (size != null && size.isNotEmpty)
+                      Text(
+                        size,
+                        style: AppTextStyles.bodySmall(context)
+                            .copyWith(color: AppColors.textMuted),
+                      ),
+                  ],
+                ),
+              ),
+              SizedBox(
+                width: context.w(104),
+                height: context.h(36),
+                child: ElevatedButton(
+                  onPressed: claimed
+                      ? null
+                      : () {
+                          ref.read(claimedFreeItemsProvider.notifier).update(
+                                (items) => [
+                                  ...items,
+                                  ClaimedFreeItem(
+                                    offerId: offer.id,
+                                    productId: product.id,
+                                    productName: product.name,
+                                    size: size,
+                                    quantity: quantity,
+                                  ),
+                                ],
+                              );
+                        },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primaryRedDark,
+                    foregroundColor: AppColors.textPrimary,
+                    disabledBackgroundColor: AppColors.surfaceElevated,
+                    disabledForegroundColor: AppColors.textSecondary,
+                    padding: EdgeInsets.symmetric(
+                      horizontal: context.w(4),
+                    ),
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(context.w(24)),
                     ),
                   ),
-                  SizedBox(width: context.w(6)),
-                  Text(
-                    trailing,
-                    maxLines: 1,
-                    style: AppTextStyles.bodySmallSemi(context)
-                        .copyWith(color: color),
+                  child: Text(
+                    claimed ? 'Claimed' : 'Claim',
+                    style: AppTextStyles.bodySemi(context).copyWith(
+                      fontSize: 12,
+                      color: claimed
+                          ? AppColors.textSecondary
+                          : AppColors.textPrimary,
+                    ),
                   ),
-                ],
+                ),
               ),
-      );
-    }
-
-    final newestEligibleMessage = eligibleFreebies
-        .map((offer) => eligibleMessages[offer.id])
-        .whereType<String>()
-        .firstOrNull;
-    final additionalEligibleCount =
-        eligibleFreebies.length - (newestEligibleMessage == null ? 0 : 1);
-    final additionalEligibilityLabel =
-        OfferService.additionalEligibilityLabel(additionalEligibleCount);
-
-    return [
-      SizedBox(height: context.h(18)),
-      if (newestEligibleMessage != null)
-        eligibilityText(
-          newestEligibleMessage,
-          AppColors.success,
-          trailing: additionalEligibilityLabel,
+            ],
+          ),
         ),
-      if (newestEligibleMessage == null)
-        ...ineligibleMessages.map(
-          (message) => eligibilityText(message, AppColors.textSecondary),
-        ),
-    ];
+      ),
+    );
   }
 
   Widget _couponHeading(BuildContext context) {

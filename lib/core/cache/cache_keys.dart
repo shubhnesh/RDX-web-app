@@ -4,6 +4,7 @@ class CacheKeys {
 
   static const products = 'products_all';
   static const productsPagePrefix = 'products_page_';
+  static const menuPaginationState = 'menu_pagination_state';
   static const categories = 'categories';
   static const tags = 'tags';
   static const preparations = 'preparations';

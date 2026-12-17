@@ -42,6 +42,7 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
   double _headerBackgroundProgress = 0;
   bool _isSchedulingEmptyPageLoad = false;
   bool _isSearchActive = false;
+  bool _isSearchLoading = false;
 
   @override
   void initState() {
@@ -80,19 +81,36 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
   void _submitSearch([String? value]) {
     final query = (value ?? _searchController.text).trim();
     _isSearchActive = query.isNotEmpty;
+    _isSearchLoading = query.isNotEmpty;
+    setState(() {});
     ref.read(searchQueryProvider.notifier).state = query;
     final hasQuickPick = ref.read(menuProvider)?.trim().isNotEmpty == true;
-    unawaited(_reloadMenuPage(loadAll: query.isNotEmpty || hasQuickPick));
+    unawaited(_runSearchReload(
+      loadAll: query.isNotEmpty || hasQuickPick,
+    ));
   }
 
   void _clearSearch() {
     _isSearchActive = false;
+    _isSearchLoading = true;
+    setState(() {});
     ref.read(searchQueryProvider.notifier).state = '';
-    unawaited(
-      _reloadMenuPage(
-        loadAll: ref.read(menuProvider)?.trim().isNotEmpty == true,
-      ),
-    );
+    unawaited(_runSearchReload(
+      loadAll: ref.read(menuProvider)?.trim().isNotEmpty == true,
+    ));
+  }
+
+  Future<void> _runSearchReload({required bool loadAll}) async {
+    try {
+      await _reloadMenuPage(
+        loadAll: loadAll,
+        preserveItems: false,
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isSearchLoading = false);
+      }
+    }
   }
 
   void _onSearchChanged(String value) {
@@ -105,15 +123,20 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
   Future<void> _reloadMenuPage({
     bool forceRefresh = false,
     bool loadAll = false,
+    bool preserveItems = true,
   }) async {
     final pagination = ref.read(productsPaginationProvider.notifier);
     final filterResult = ref.read(menuFilterResultProvider);
     final filterIds = filterResult?.valueOrNull;
     if (filterIds == null) {
-      await pagination.loadInitial(forceRefresh: forceRefresh);
+      await pagination.loadInitial(
+        forceRefresh: forceRefresh,
+        preserveItems: preserveItems,
+      );
     } else {
       await pagination.loadInitial(
         forceRefresh: forceRefresh,
+        preserveItems: preserveItems,
         filterIds: filterIds,
         filterType: ref.read(selectedFilterTypeProvider).name,
         filterValue: ref.read(selectedFilterValueProvider),
@@ -625,78 +648,83 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
                       // Catalogue from Firestore `menu_items`, filtered above.
                       // Grouped by subcategory (headers); cards still show category.
                       FadeRiseSwitcher(
-                        child: productsAsync.when(
-                          loading: () => const MenuCatalogLoadingShimmer(),
-                          error: (err, _) => Padding(
-                            padding: EdgeInsets.symmetric(
-                              vertical: context.h(60),
-                            ),
-                            child: Column(
-                              children: [
-                                Text(
-                                  'Could not load menu',
-                                  style: AppTextStyles.bodyLarge(context),
-                                ),
-                                SizedBox(height: context.h(10)),
-                                Text(
-                                  err.toString(),
-                                  style: AppTextStyles.bodySmall(context)
-                                      .copyWith(color: AppColors.textMuted),
-                                  textAlign: TextAlign.center,
-                                ),
-                                SizedBox(height: context.h(20)),
-                                TextButton(
-                                  onPressed: () {
-                                    unawaited(
-                                        _reloadMenuPage(forceRefresh: true));
-                                  },
-                                  child: const Text('Retry'),
-                                ),
-                              ],
-                            ),
-                          ),
-                          data: (products) {
-                            return LayoutBuilder(
-                              builder: (context, constraints) {
-                                final spacing = context.w(10);
-                                final cardWidth =
-                                    (constraints.maxWidth - spacing) / 2;
-
-                                return SizedBox(
-                                  width: constraints.maxWidth,
-                                  child: Wrap(
-                                    alignment: WrapAlignment.start,
-                                    crossAxisAlignment:
-                                        WrapCrossAlignment.start,
-                                    spacing: spacing,
-                                    runSpacing: context.h(8),
+                        child: _isSearchLoading
+                            ? const MenuCatalogLoadingShimmer()
+                            : productsAsync.when(
+                                loading: () =>
+                                    const MenuCatalogLoadingShimmer(),
+                                error: (err, _) => Padding(
+                                  padding: EdgeInsets.symmetric(
+                                    vertical: context.h(60),
+                                  ),
+                                  child: Column(
                                     children: [
-                                      for (var index = 0;
-                                          index < products.length;
-                                          index++)
-                                        FadeRiseIn(
-                                          key: ValueKey(
-                                            'menu-product-${products[index].id}',
-                                          ),
-                                          delay: Duration(
-                                            milliseconds: (index % 8) * 35,
-                                          ),
-                                          child: SizedBox(
-                                            width: cardWidth,
-                                            child: MenuItemCard(
-                                              product: products[index],
-                                              onAdd: () =>
-                                                  _addToCart(products[index]),
-                                            ),
-                                          ),
-                                        ),
+                                      Text(
+                                        'Could not load menu',
+                                        style: AppTextStyles.bodyLarge(context),
+                                      ),
+                                      SizedBox(height: context.h(10)),
+                                      Text(
+                                        err.toString(),
+                                        style: AppTextStyles.bodySmall(context)
+                                            .copyWith(
+                                                color: AppColors.textMuted),
+                                        textAlign: TextAlign.center,
+                                      ),
+                                      SizedBox(height: context.h(20)),
+                                      TextButton(
+                                        onPressed: () {
+                                          unawaited(_reloadMenuPage(
+                                              forceRefresh: true));
+                                        },
+                                        child: const Text('Retry'),
+                                      ),
                                     ],
                                   ),
-                                );
-                              },
-                            );
-                          },
-                        ),
+                                ),
+                                data: (products) {
+                                  return LayoutBuilder(
+                                    builder: (context, constraints) {
+                                      final spacing = context.w(10);
+                                      final cardWidth =
+                                          (constraints.maxWidth - spacing) / 2;
+
+                                      return SizedBox(
+                                        width: constraints.maxWidth,
+                                        child: Wrap(
+                                          alignment: WrapAlignment.start,
+                                          crossAxisAlignment:
+                                              WrapCrossAlignment.start,
+                                          spacing: spacing,
+                                          runSpacing: context.h(8),
+                                          children: [
+                                            for (var index = 0;
+                                                index < products.length;
+                                                index++)
+                                              FadeRiseIn(
+                                                key: ValueKey(
+                                                  'menu-product-${products[index].id}',
+                                                ),
+                                                delay: Duration(
+                                                  milliseconds:
+                                                      (index % 8) * 35,
+                                                ),
+                                                child: SizedBox(
+                                                  width: cardWidth,
+                                                  child: MenuItemCard(
+                                                    product: products[index],
+                                                    onAdd: () => _addToCart(
+                                                        products[index]),
+                                                  ),
+                                                ),
+                                              ),
+                                          ],
+                                        ),
+                                      );
+                                    },
+                                  );
+                                },
+                              ),
                       ),
                       FadeRiseSwitcher(
                         child: pageState.isLoadingMore

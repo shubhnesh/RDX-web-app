@@ -81,6 +81,7 @@ function getFreebieRewardPlan(lines, offer, { countAllCartItems = false } = {}) 
   }
 
   const qualifyingQuantity = lines.reduce((sum, line) => {
+    if (line?.is_freebie === true) return sum;
     const productId = String(line?.product_id || line?.productId || "").trim();
     const selectedSize = String(line?.size || line?.selected_size || "").trim();
     const quantity = Number(line?.quantity);
@@ -102,7 +103,7 @@ function getFreebieRewardPlan(lines, offer, { countAllCartItems = false } = {}) 
   return {
     valid: true,
     qualifyingQuantity,
-    rewardCount: Math.floor(qualifyingQuantity / qualifyingItemQuantity),
+    rewardCount: qualifyingQuantity >= qualifyingItemQuantity ? 1 : 0,
     qualifyingItemId: qualifyingItemIds[0],
     qualifyingItemIds,
     qualifyingItemSizes: normalizedQualifyingItemSizes,

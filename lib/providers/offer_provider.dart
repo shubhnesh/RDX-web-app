@@ -52,3 +52,22 @@ final cartProgressOfferProvider = Provider<OfferModel?>((ref) {
 });
 
 final selectedOfferProvider = StateProvider<OfferModel?>((ref) => null);
+
+class ClaimedFreeItem {
+  final String offerId;
+  final String productId;
+  final String productName;
+  final String? size;
+  final int quantity;
+
+  const ClaimedFreeItem({
+    required this.offerId,
+    required this.productId,
+    required this.productName,
+    this.size,
+    required this.quantity,
+  });
+}
+
+final claimedFreeItemsProvider =
+    StateProvider<List<ClaimedFreeItem>>((ref) => const []);
