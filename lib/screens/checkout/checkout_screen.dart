@@ -1107,15 +1107,6 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                               ),
                             // Late-night + long-distance fees are not shown on the
                             // customer app (admin / settings controlled only).
-                            // Tax is charged on the amount AFTER coupon + reward
-                            // deductions, so show that base when deductions exist.
-                            if (totalSavings > 0 && taxableBase > 0)
-                              _billRow(
-                                context,
-                                'Taxable amount',
-                                taxableBase,
-                                muted: true,
-                              ),
                             if (estimatedGst > 0)
                               _billRow(
                                 context,
