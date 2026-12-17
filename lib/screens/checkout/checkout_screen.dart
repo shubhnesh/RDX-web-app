@@ -1772,10 +1772,23 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         )
         .map((offer) => offer.id)
         .toSet();
-    var freebieStatusAdded = false;
 
     if (widgets.isEmpty) {
       widgets.add(SizedBox(height: context.h(8)));
+    }
+    if (eligibleFreebieOffers.isNotEmpty || regularOffers.isNotEmpty) {
+      widgets.add(Padding(
+        padding: EdgeInsets.only(
+          top: context.h(8),
+          bottom: context.h(10),
+        ),
+        child: Text(
+          'Deals you are eligible for',
+          style: AppTextStyles.body(context).copyWith(
+            color: AppColors.primaryRedDark,
+          ),
+        ),
+      ));
     }
 
     for (final offer in freebies) {
@@ -1846,23 +1859,6 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
               );
           if (alreadyClaimed) continue;
           eligibleFreebies.add(offer);
-          if (!freebieStatusAdded) {
-            final hasOtherOffers =
-                regularOffers.isNotEmpty || eligibleFreebieOffers.length > 1;
-            widgets.add(Padding(
-              padding: EdgeInsets.only(
-                top: context.h(8),
-                bottom: context.h(8),
-              ),
-              child: Text(
-                'You have unlocked the freebie.'
-                '${hasOtherOffers ? ' Tap view all to see more' : ''}',
-                style: AppTextStyles.bodySmallSemi(context)
-                    .copyWith(color: AppColors.success),
-              ),
-            ));
-            freebieStatusAdded = true;
-          }
           widgets.add(FadeRiseIn(
             key: ValueKey('freebie-card-${offer.id}-$id'),
             delay: Duration(milliseconds: eligibleFreebies.length * 90),
@@ -1881,25 +1877,6 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     }
 
     final claimedFreeItems = ref.read(claimedFreeItemsProvider);
-    if (claimedFreeItems.isNotEmpty) {
-      final otherOffersCount = regularOffers.length +
-          eligibleFreebies
-              .where((offer) =>
-                  !claimedFreeItems.any((claim) => claim.offerId == offer.id))
-              .map((offer) => offer.id)
-              .toSet()
-              .length;
-      final line = 'You have unlocked the freebie.'
-          '${otherOffersCount > 0 ? ' Tap view all to see more' : ''}';
-      widgets.add(Padding(
-        padding: EdgeInsets.only(top: context.h(4), bottom: context.h(4)),
-        child: Text(
-          line,
-          style: AppTextStyles.bodySmallSemi(context)
-              .copyWith(color: AppColors.success),
-        ),
-      ));
-    }
 
     final appliedCoupon = ref.read(appliedCouponProvider);
     if (regularOffers.isNotEmpty &&
@@ -1960,27 +1937,6 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(context.w(10)),
-                child: SizedBox(
-                  width: context.h(56),
-                  height: context.h(56),
-                  child: product == null || product.imageUrl.trim().isEmpty
-                      ? Container(
-                          color: AppColors.surfaceElevated,
-                          child: Icon(
-                            Icons.discount_rounded,
-                            color: AppColors.primaryRedDark,
-                            size: context.w(24),
-                          ),
-                        )
-                      : CachedNetworkImage(
-                          imageUrl: product.imageUrl,
-                          fit: BoxFit.cover,
-                        ),
-                ),
-              ),
-              SizedBox(width: context.w(10)),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1992,14 +1948,6 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: AppTextStyles.bodyLargeSemi(context),
-                    ),
-                    SizedBox(height: context.h(2)),
-                    Text(
-                      'You unlocked ${offer.unlockedHeading()}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTextStyles.bodySmall(context)
-                          .copyWith(color: AppColors.success),
                     ),
                   ],
                 ),
