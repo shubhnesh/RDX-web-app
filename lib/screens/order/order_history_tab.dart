@@ -93,7 +93,7 @@ class OrderHistoryTab extends ConsumerWidget {
                 SizedBox(height: context.h(24)),
                 _ordersSectionHeading(
                   context,
-                  title: 'Active Orders',
+                  title: 'Active Orders (${activeOrder.length})',
                   icon: Icons.local_fire_department_rounded,
                 ),
                 SizedBox(height: context.h(14)),

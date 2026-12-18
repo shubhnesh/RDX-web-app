@@ -692,15 +692,14 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Order Recap',
+                              'Order Recap (${cart.length + ref.watch(claimedFreeItemsProvider).length})',
                               style: AppTextStyles.h3(context),
                             ),
                             SizedBox(height: context.h(20)),
                             ConstrainedBox(
                               constraints: BoxConstraints(
-                                maxHeight:
-                                    context.h(3 * 88 + 2 * 10) +
-                                        context.w(3 * 20),
+                                maxHeight: context.h(3 * 88 + 2 * 10) +
+                                    context.w(3 * 20),
                               ),
                               child: ListView.separated(
                                 shrinkWrap: true,
@@ -718,9 +717,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                                 itemBuilder: (context, index) {
                                   final claimedFreeItems =
                                       ref.watch(claimedFreeItemsProvider);
-                                  if (index >= cart.length) {
-                                    final claimed =
-                                        claimedFreeItems[index - cart.length];
+                                  if (index < claimedFreeItems.length) {
+                                    final claimed = claimedFreeItems[index];
                                     final product = ref
                                             .watch(productsProvider)
                                             .asData
@@ -737,7 +735,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                                       product: product,
                                     );
                                   }
-                                  final item = cart[index];
+                                  final item =
+                                      cart[index - claimedFreeItems.length];
                                   final selectedSize =
                                       item.selectedSize?.trim();
                                   final imagePlaceholder = Container(
@@ -1213,14 +1212,6 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                                   rewardPointsToUse: rewardPointsToUse,
                                 ));
                               },
-                      ),
-                      SizedBox(height: context.h(20)),
-                      Center(
-                        child: Text(
-                          'By placing your order, you agree to our Terms of Data Service.',
-                          style: AppTextStyles.bodySmall(context),
-                          textAlign: TextAlign.center,
-                        ),
                       ),
                       SizedBox(height: context.h(20)),
                     ],
@@ -1758,6 +1749,12 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     final cartSubtotal = ref.watch(cartTotalProvider);
     final widgets = <Widget>[];
     final eligibleFreebies = <OfferModel>[];
+    final claimedFreeItems = ref.watch(claimedFreeItemsProvider);
+    final selectedOffer = ref.watch(selectedOfferProvider);
+    final appliedCoupon = ref.watch(appliedCouponProvider);
+    final hasClaimedPromotion = claimedFreeItems.isNotEmpty ||
+        selectedOffer != null ||
+        appliedCoupon != null;
     final regularOffers =
         offers.where((offer) => !offer.isFreebie).where((offer) {
       final subtotal =
@@ -1778,17 +1775,28 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     if (widgets.isEmpty) {
       widgets.add(SizedBox(height: context.h(8)));
     }
-    if (eligibleFreebieOffers.isNotEmpty || regularOffers.isNotEmpty) {
+    if (!hasClaimedPromotion &&
+        (eligibleFreebieOffers.isNotEmpty || regularOffers.isNotEmpty)) {
       widgets.add(Padding(
         padding: EdgeInsets.only(
           top: context.h(8),
           bottom: context.h(10),
         ),
-        child: Text(
-          'Deals that you are eligible for (choose one)',
-          style: AppTextStyles.bodySmall(context).copyWith(
-            color: AppColors.success,
-          ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Eligible Deals',
+              style: AppTextStyles.h3(context),
+            ),
+            SizedBox(height: context.h(2)),
+            Text(
+              'Choose one',
+              style: AppTextStyles.bodySmall(context).copyWith(
+                color: AppColors.textMuted,
+              ),
+            ),
+          ],
         ),
       ));
     }
@@ -1878,9 +1886,6 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       }
     }
 
-    final claimedFreeItems = ref.read(claimedFreeItemsProvider);
-
-    final appliedCoupon = ref.read(appliedCouponProvider);
     if (regularOffers.isNotEmpty &&
         ref.read(selectedOfferProvider) == null &&
         claimedFreeItems.isEmpty &&
@@ -1927,6 +1932,9 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     required double cartSubtotal,
   }) {
     final selected = ref.watch(selectedOfferProvider)?.id == offer.id;
+    final detail = offer.description.trim().isNotEmpty
+        ? offer.description.trim()
+        : offer.title.trim();
     return Padding(
       padding: EdgeInsets.only(bottom: context.h(8)),
       child: Material(
@@ -1934,76 +1942,86 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         elevation: 2,
         shadowColor: AppColors.overlayDarkStrong,
         borderRadius: BorderRadius.circular(context.w(14)),
-        child: Padding(
-          padding: EdgeInsets.all(context.w(10)),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      product?.name.trim().isNotEmpty == true
-                          ? product!.name
-                          : offer.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTextStyles.bodyLargeSemi(context),
-                    ),
-                    SizedBox(height: context.h(2)),
-                    Text(
-                      offer.discountLabel,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTextStyles.bodySmall(context)
-                          .copyWith(color: AppColors.success),
-                    ),
-                  ],
-                ),
-              ),
-              SizedBox(width: context.w(8)),
-              SizedBox(
-                width: context.w(104),
-                height: context.h(36),
-                child: ElevatedButton(
-                  onPressed: selected
-                      ? null
-                      : () {
-                          ref.read(appliedCouponProvider.notifier).state = null;
-                          ref
-                              .read(promoApplyControllerProvider.notifier)
-                              .remove();
-                          ref.read(claimedFreeItemsProvider.notifier).state =
-                              const [];
-                          ref.read(selectedOfferProvider.notifier).state =
-                              offer;
-                        },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primaryRedDark,
-                    foregroundColor: AppColors.textPrimary,
-                    disabledBackgroundColor: AppColors.surfaceElevated,
-                    disabledForegroundColor: AppColors.textSecondary,
-                    padding: EdgeInsets.symmetric(
-                      horizontal: context.w(4),
-                    ),
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(context.w(24)),
-                    ),
-                  ),
-                  child: Text(
-                    selected ? 'Claimed' : 'Claim',
-                    style: AppTextStyles.bodySemi(context).copyWith(
-                      fontSize: 12,
-                      color: selected
-                          ? AppColors.textSecondary
-                          : AppColors.textPrimary,
-                    ),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: context.h(76)),
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              context.w(22),
+              context.h(10),
+              context.w(10),
+              context.h(10),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        product?.name.trim().isNotEmpty == true
+                            ? product!.name
+                            : offer.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.bodyLargeSemi(context),
+                      ),
+                      SizedBox(height: context.h(2)),
+                      Text(
+                        detail,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.bodySmall(context)
+                            .copyWith(color: AppColors.success),
+                      ),
+                    ],
                   ),
                 ),
-              ),
-            ],
+                SizedBox(width: context.w(8)),
+                SizedBox(
+                  width: context.w(104),
+                  height: context.h(36),
+                  child: ElevatedButton(
+                    onPressed: selected
+                        ? null
+                        : () {
+                            ref.read(appliedCouponProvider.notifier).state =
+                                null;
+                            ref
+                                .read(promoApplyControllerProvider.notifier)
+                                .remove();
+                            ref.read(claimedFreeItemsProvider.notifier).state =
+                                const [];
+                            ref.read(selectedOfferProvider.notifier).state =
+                                offer;
+                          },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primaryRedDark,
+                      foregroundColor: AppColors.textPrimary,
+                      disabledBackgroundColor: AppColors.surfaceElevated,
+                      disabledForegroundColor: AppColors.textSecondary,
+                      padding: EdgeInsets.symmetric(
+                        horizontal: context.w(4),
+                      ),
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(context.w(24)),
+                      ),
+                    ),
+                    child: Text(
+                      selected ? 'Claimed' : 'Claim',
+                      style: AppTextStyles.bodySemi(context).copyWith(
+                        fontSize: 12,
+                        color: selected
+                            ? AppColors.textSecondary
+                            : AppColors.textPrimary,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -2030,110 +2048,122 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         elevation: 2,
         shadowColor: AppColors.overlayDarkStrong,
         borderRadius: BorderRadius.circular(context.w(14)),
-        child: Padding(
-          padding: EdgeInsets.all(context.w(10)),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Padding(
-                padding: EdgeInsets.only(left: context.w(12)),
-                child: Text(
-                  '${quantity}x',
-                  style: AppTextStyles.bodyLargeSemi(context)
-                      .copyWith(color: AppColors.primaryRedDark),
-                ),
-              ),
-              SizedBox(width: context.w(16)),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(context.w(10)),
-                child: SizedBox(
-                  width: context.h(56),
-                  height: context.h(56),
-                  child: product.imageUrl.trim().isEmpty
-                      ? Container(
-                          color: AppColors.surfaceElevated,
-                          child: Icon(
-                            Icons.card_giftcard_rounded,
-                            color: AppColors.primaryRedDark,
-                            size: context.w(24),
-                          ),
-                        )
-                      : CachedNetworkImage(
-                          imageUrl: product.imageUrl,
-                          fit: BoxFit.cover,
-                        ),
-                ),
-              ),
-              SizedBox(width: context.w(10)),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      product.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTextStyles.bodyLargeSemi(context),
-                    ),
-                    if (size != null && size.isNotEmpty)
-                      Text(
-                        size,
-                        style: AppTextStyles.bodySmall(context)
-                            .copyWith(color: AppColors.textMuted),
-                      ),
-                  ],
-                ),
-              ),
-              SizedBox(
-                width: context.w(104),
-                height: context.h(36),
-                child: ElevatedButton(
-                  onPressed: claimed
-                      ? null
-                      : () {
-                          ref.read(appliedCouponProvider.notifier).state = null;
-                          ref
-                              .read(promoApplyControllerProvider.notifier)
-                              .remove();
-                          ref.read(selectedOfferProvider.notifier).state = null;
-                          ref.read(claimedFreeItemsProvider.notifier).update(
-                                (items) => [
-                                  ...items,
-                                  ClaimedFreeItem(
-                                    offerId: offer.id,
-                                    productId: product.id,
-                                    productName: product.name,
-                                    size: size,
-                                    quantity: quantity,
-                                  ),
-                                ],
-                              );
-                        },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primaryRedDark,
-                    foregroundColor: AppColors.textPrimary,
-                    disabledBackgroundColor: AppColors.surfaceElevated,
-                    disabledForegroundColor: AppColors.textSecondary,
-                    padding: EdgeInsets.symmetric(
-                      horizontal: context.w(4),
-                    ),
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(context.w(24)),
-                    ),
-                  ),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: context.h(76)),
+          child: Padding(
+            padding: EdgeInsets.all(context.w(10)),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Padding(
+                  padding: EdgeInsets.only(left: context.w(12)),
                   child: Text(
-                    claimed ? 'Claimed' : 'Claim',
-                    style: AppTextStyles.bodySemi(context).copyWith(
-                      fontSize: 12,
-                      color: claimed
-                          ? AppColors.textSecondary
-                          : AppColors.textPrimary,
+                    '${quantity}x',
+                    style: AppTextStyles.bodyLargeSemi(context)
+                        .copyWith(color: AppColors.primaryRedDark),
+                  ),
+                ),
+                SizedBox(width: context.w(16)),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(context.w(10)),
+                  child: SizedBox(
+                    width: context.h(56),
+                    height: context.h(56),
+                    child: product.imageUrl.trim().isEmpty
+                        ? Container(
+                            color: AppColors.surfaceElevated,
+                            child: Icon(
+                              Icons.card_giftcard_rounded,
+                              color: AppColors.primaryRedDark,
+                              size: context.w(24),
+                            ),
+                          )
+                        : CachedNetworkImage(
+                            imageUrl: product.imageUrl,
+                            fit: BoxFit.cover,
+                          ),
+                  ),
+                ),
+                SizedBox(width: context.w(10)),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        product.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.bodyLargeSemi(context),
+                      ),
+                      Text(
+                        'FREE',
+                        style: AppTextStyles.bodySmall(context).copyWith(
+                          color: AppColors.success,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      if (size != null && size.isNotEmpty)
+                        Text(
+                          size,
+                          style: AppTextStyles.bodySmall(context)
+                              .copyWith(color: AppColors.textMuted),
+                        ),
+                    ],
+                  ),
+                ),
+                SizedBox(
+                  width: context.w(104),
+                  height: context.h(36),
+                  child: ElevatedButton(
+                    onPressed: claimed
+                        ? null
+                        : () {
+                            ref.read(appliedCouponProvider.notifier).state =
+                                null;
+                            ref
+                                .read(promoApplyControllerProvider.notifier)
+                                .remove();
+                            ref.read(selectedOfferProvider.notifier).state =
+                                null;
+                            ref.read(claimedFreeItemsProvider.notifier).update(
+                                  (items) => [
+                                    ...items,
+                                    ClaimedFreeItem(
+                                      offerId: offer.id,
+                                      productId: product.id,
+                                      productName: product.name,
+                                      size: size,
+                                      quantity: quantity,
+                                    ),
+                                  ],
+                                );
+                          },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primaryRedDark,
+                      foregroundColor: AppColors.textPrimary,
+                      disabledBackgroundColor: AppColors.surfaceElevated,
+                      disabledForegroundColor: AppColors.textSecondary,
+                      padding: EdgeInsets.symmetric(
+                        horizontal: context.w(4),
+                      ),
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(context.w(24)),
+                      ),
+                    ),
+                    child: Text(
+                      claimed ? 'Claimed' : 'Claim',
+                      style: AppTextStyles.bodySemi(context).copyWith(
+                        fontSize: 12,
+                        color: claimed
+                            ? AppColors.textSecondary
+                            : AppColors.textPrimary,
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

@@ -18,39 +18,59 @@ class CacheService {
   static final CacheService instance = CacheService._();
 
   Box<String>? _box;
+  Future<void>? _initializing;
 
   Future<void> init() async {
     debugPrint('[Cache] init started');
-    if (_box != null && _box!.isOpen) {
+    if (isInitialized) {
       debugPrint('[Cache] init skipped: cache box is already open');
       return;
     }
-    _box = await Hive.openBox<String>(StorageKeys.cacheBox);
-    debugPrint('[Cache] init completed: cache box opened');
+
+    final initializing = _initializing;
+    if (initializing != null) {
+      await initializing;
+      return;
+    }
+
+    final future = Hive.openBox<String>(StorageKeys.cacheBox).then((box) {
+      _box = box;
+      debugPrint('[Cache] init completed: cache box opened');
+    }).whenComplete(() {
+      _initializing = null;
+    });
+    _initializing = future;
+    await future;
   }
 
-  Box<String> get _requireBox {
-    final box = _box;
-    if (box == null || !box.isOpen) {
-      throw StateError(
-        'CacheService not initialized. Call CacheService.instance.init() in main().',
-      );
+  bool get isInitialized =>
+      (_box != null && _box!.isOpen) || Hive.isBoxOpen(StorageKeys.cacheBox);
+
+  Box<String>? get _safeBox {
+    if (_box != null && _box!.isOpen) return _box;
+    if (Hive.isBoxOpen(StorageKeys.cacheBox)) {
+      final box = Hive.box<String>(StorageKeys.cacheBox);
+      _box = box;
+      return box;
     }
-    return box;
+    return null;
   }
 
   /// Writes [payload] (must be JSON-encodable) under [key].
   Future<void> put(String key, Object? payload) async {
+    await init();
     final encoded = jsonEncode({
       'savedAt': DateTime.now().millisecondsSinceEpoch,
       'payload': payload,
     });
-    await _requireBox.put(key, encoded);
+    await _safeBox?.put(key, encoded);
   }
 
   /// Returns the raw payload if present, otherwise `null`.
   dynamic getPayload(String key) {
-    final raw = _requireBox.get(key);
+    final box = _safeBox;
+    if (box == null) return null;
+    final raw = box.get(key);
     if (raw == null) return null;
     try {
       final map = jsonDecode(raw) as Map<String, dynamic>;
@@ -62,7 +82,9 @@ class CacheService {
 
   /// Returns the time the entry was saved, if any.
   DateTime? savedAt(String key) {
-    final raw = _requireBox.get(key);
+    final box = _safeBox;
+    if (box == null) return null;
+    final raw = box.get(key);
     if (raw == null) return null;
     try {
       final map = jsonDecode(raw) as Map<String, dynamic>;
@@ -82,9 +104,12 @@ class CacheService {
     return DateTime.now().difference(at) <= ttl;
   }
 
-  bool has(String key) => _requireBox.containsKey(key);
+  bool has(String key) => _safeBox?.containsKey(key) ?? false;
 
-  Future<void> remove(String key) => _requireBox.delete(key);
+  Future<void> remove(String key) async {
+    await init();
+    await _safeBox?.delete(key);
+  }
 
   /// Emits the cached snapshot first, then keeps it synchronized with [source].
   ///
@@ -116,13 +141,19 @@ class CacheService {
   }
 
   Future<void> removeWhere(bool Function(String key) test) async {
-    final keys = _requireBox.keys.cast<String>().where(test).toList();
+    await init();
+    final box = _safeBox;
+    if (box == null) return;
+    final keys = box.keys.cast<String>().where(test).toList();
     for (final key in keys) {
-      await _requireBox.delete(key);
+      await box.delete(key);
     }
   }
 
-  Future<void> clear() => _requireBox.clear();
+  Future<void> clear() async {
+    await init();
+    await _safeBox?.clear();
+  }
 
   /// Cache-aside helper:
   /// 1. Return fresh cache immediately when available.
