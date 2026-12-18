@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
 import '../constants/storage_keys.dart';
@@ -19,8 +20,13 @@ class CacheService {
   Box<String>? _box;
 
   Future<void> init() async {
-    if (_box != null && _box!.isOpen) return;
+    debugPrint('[Cache] init started');
+    if (_box != null && _box!.isOpen) {
+      debugPrint('[Cache] init skipped: cache box is already open');
+      return;
+    }
     _box = await Hive.openBox<String>(StorageKeys.cacheBox);
+    debugPrint('[Cache] init completed: cache box opened');
   }
 
   Box<String> get _requireBox {

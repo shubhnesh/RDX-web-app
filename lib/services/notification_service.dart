@@ -25,7 +25,32 @@ final FlutterLocalNotificationsPlugin _localNotifications =
     FlutterLocalNotificationsPlugin();
 
 void _openNotificationsScreen([CustomerNotification? notification]) {
-  appRouter.go(AppRoutes.notifications, extra: notification);
+  _notificationLaunchQueue.open(notification);
+}
+
+final NotificationLaunchQueue _notificationLaunchQueue =
+    NotificationLaunchQueue();
+
+class NotificationLaunchQueue {
+  bool _routerReady = false;
+  CustomerNotification? _pendingNotification;
+
+  void markRouterReady() {
+    _routerReady = true;
+    final notification = _pendingNotification;
+    _pendingNotification = null;
+    if (notification != null) {
+      appRouter.go(AppRoutes.notifications, extra: notification);
+    }
+  }
+
+  void open(CustomerNotification? notification) {
+    if (_routerReady) {
+      appRouter.go(AppRoutes.notifications, extra: notification);
+      return;
+    }
+    _pendingNotification = notification;
+  }
 }
 
 CustomerNotification? _notificationFromPayload(String? payload) {
@@ -116,6 +141,10 @@ class NotificationService {
 
   static final NotificationService instance = NotificationService._();
 
+  void markLaunchRouterReady() {
+    _notificationLaunchQueue.markRouterReady();
+  }
+
   Future<void> _authUpdates = Future<void>.value();
   Future<NotificationSettings>? _permissionRequest;
   String? _registeredUserId;
@@ -138,12 +167,23 @@ class NotificationService {
       true;
 
   Future<void> initialize() async {
-    if (!_isSupportedPlatform) return;
+    if (!_isSupportedPlatform) {
+      debugPrint(
+          '[Notifications] Initialization skipped: unsupported platform');
+      return;
+    }
+    debugPrint('[Notifications] Initialization started');
 
     try {
+      debugPrint('[Notifications] Local notification initialization started');
       await _initializeLocalNotifications();
+      debugPrint('[Notifications] Local notification initialization completed');
       final launchDetails =
           await _localNotifications.getNotificationAppLaunchDetails();
+      debugPrint(
+        '[Notifications] Launch details loaded: '
+        'didLaunch=${launchDetails?.didNotificationLaunchApp ?? false}',
+      );
       if (launchDetails?.didNotificationLaunchApp ?? false) {
         _openNotificationsScreen(
           _notificationFromPayload(
@@ -202,6 +242,10 @@ class NotificationService {
     try {
       final initialMessage =
           await FirebaseMessaging.instance.getInitialMessage();
+      debugPrint(
+        '[Notifications] Initial message loaded: '
+        '${initialMessage?.messageId ?? "none"}',
+      );
       if (initialMessage != null) _handleNotificationTap(initialMessage);
     } catch (error, stackTrace) {
       debugPrint('[Notifications] Could not read initial message: $error');
@@ -209,9 +253,16 @@ class NotificationService {
     }
 
     if (_inAppNotificationsEnabled) {
+      debugPrint(
+          '[Notifications] Requesting or refreshing notification permission');
       unawaited(
         _requestPermission().then<void>(
-          (_) {},
+          (settings) {
+            debugPrint(
+              '[Notifications] Permission result: '
+              '${settings.authorizationStatus}',
+            );
+          },
           onError: (Object error, StackTrace stackTrace) {
             debugPrint('[Notifications] Could not request permission: $error');
             debugPrintStack(stackTrace: stackTrace);
@@ -220,12 +271,19 @@ class NotificationService {
       );
     }
     FirebaseAuth.instance.authStateChanges().listen(
-      _queueAuthUpdate,
+      (user) {
+        debugPrint(
+          '[Notifications] Auth state changed: '
+          'uid=${user?.uid ?? "signed-out"}',
+        );
+        _queueAuthUpdate(user);
+      },
       onError: (Object error, StackTrace stackTrace) {
         debugPrint('[Notifications] Auth state stream failed: $error');
         debugPrintStack(stackTrace: stackTrace);
       },
     );
+    debugPrint('[Notifications] Initialization completed');
   }
 
   Future<NotificationSettings> _requestPermission() {

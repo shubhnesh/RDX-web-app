@@ -71,6 +71,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
   @override
   void initState() {
     super.initState();
+    debugPrint('[Splash] initState started');
 
     _intro = AnimationController(vsync: this, duration: _introDuration);
     _exit = AnimationController(
@@ -107,74 +108,143 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     });
     // ────────────────────────────────────────────────────────────────────
 
-    WidgetsBinding.instance.addPostFrameCallback((_) => _run());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      debugPrint('[Splash] First frame rendered');
+      _run();
+    });
   }
 
   Future<void> _run() async {
-    if (!mounted) return;
-    final reduceMotion = MediaQuery.of(context).disableAnimations;
+    debugPrint('[Splash] _run started');
+    try {
+      if (!mounted) {
+        debugPrint('[Splash] _run stopped: widget is not mounted');
+        return;
+      }
+      final reduceMotion = MediaQuery.of(context).disableAnimations;
+      debugPrint('[Splash] Reduce motion: $reduceMotion');
 
-    // Resolve where to go while the animation plays.
-    final destination = _resolveDestination();
+      final destination = _resolveDestination();
+      debugPrint('[Splash] Destination resolution started');
 
-    if (reduceMotion) {
-      // Respect the OS "reduce motion" setting: show the final frame briefly.
-      _intro.value = 1;
-      await Future.delayed(const Duration(milliseconds: 1600));
-    } else {
-      _waves.repeat();
-      await _intro.forward();
-      await Future.delayed(_holdAfterIntro);
-    }
+      if (reduceMotion) {
+        _intro.value = 1;
+        await Future.delayed(const Duration(milliseconds: 1600));
+      } else {
+        _waves.repeat();
+        debugPrint('[Splash] Intro animation started');
+        await _intro.forward();
+        debugPrint('[Splash] Intro animation completed');
+        await Future.delayed(_holdAfterIntro);
+        debugPrint('[Splash] Post-intro hold completed');
+      }
 
-    final route = await destination;
-    if (!mounted) return;
+      final route = await destination;
+      debugPrint('[Splash] Destination resolved: $route');
+      if (!mounted) {
+        debugPrint('[Splash] Navigation stopped: widget disposed');
+        return;
+      }
 
-    if (!reduceMotion) {
-      await _exit.forward();
+      if (!reduceMotion) {
+        await _exit.forward();
+        debugPrint('[Splash] Exit animation completed');
+        if (!mounted) {
+          debugPrint('[Splash] Navigation stopped after exit');
+          return;
+        }
+      }
+
+      debugPrint('[Splash] Navigating to $route');
+      _goTo(route);
+    } catch (error, stackTrace) {
+      debugPrint('[Splash] Fatal splash error: $error');
+      debugPrintStack(stackTrace: stackTrace);
       if (!mounted) return;
+      context.go(AppRoutes.login);
     }
-
-    _goTo(route);
   }
 
   /// Same routing rules as before, just decoupled from the animation.
   Future<String> _resolveDestination() async {
     var isLoggedIn = false;
     try {
-      isLoggedIn = (await ref.read(authStateProvider.future)) != null;
-    } catch (_) {
+      debugPrint('[Splash] Reading Firebase auth state');
+      isLoggedIn = (await ref.read(authStateProvider.future).timeout(
+                const Duration(seconds: 5),
+              )) !=
+          null;
+      debugPrint('[Splash] Auth state resolved: loggedIn=$isLoggedIn');
+    } catch (error, stackTrace) {
+      debugPrint('[Splash] Auth state failed or timed out: $error');
+      debugPrintStack(stackTrace: stackTrace);
       // If the session lookup fails, treat the user as signed out.
     }
 
     // Screen was disposed while we were waiting; the result won't be used.
-    if (!mounted) return AppRoutes.login;
+    if (!mounted) {
+      debugPrint('[Splash] Auth result ignored: widget disposed');
+      return AppRoutes.login;
+    }
 
     if (isLoggedIn) {
       try {
-        final referralOverview = await ReferralService().getOverview();
+        debugPrint('[Splash] Loading referral overview');
+        final referralOverview = await ReferralService().getOverview().timeout(
+              const Duration(seconds: 5),
+            );
+        debugPrint(
+          '[Splash] Referral overview resolved: '
+          'opportunityOpen=${referralOverview.opportunityOpen}',
+        );
         if (referralOverview.opportunityOpen) {
+          debugPrint('[Splash] Routing to first-login referral');
           return AppRoutes.firstLoginReferral;
         }
-      } catch (error) {
+      } catch (error, stackTrace) {
         debugPrint(
             '[Referral] Could not check first-login opportunity: $error');
+        debugPrintStack(stackTrace: stackTrace);
       }
 
-      if (await FirstLoginSetupService.shouldShowProfileSetup) {
-        return AppRoutes.firstLoginSetup;
+      try {
+        debugPrint('[Splash] Checking profile setup');
+        if (await FirstLoginSetupService.shouldShowProfileSetup.timeout(
+          const Duration(seconds: 5),
+        )) {
+          debugPrint('[Splash] Routing to profile setup');
+          return AppRoutes.firstLoginSetup;
+        }
+        debugPrint('[Splash] Profile setup is complete');
+      } catch (error, stackTrace) {
+        debugPrint('[Splash] Profile setup check failed: $error');
+        debugPrintStack(stackTrace: stackTrace);
+        debugPrint('[Splash] Routing to home after profile setup failure');
+        return AppRoutes.home;
       }
       // Theme selection screen disabled for first-time login
       // if (!await FirstLoginSetupService.isThemeModeSelected) {
       //   return AppRoutes.firstLoginTheme;
       // }
+      debugPrint('[Splash] Routing logged-in user to home');
       return AppRoutes.home;
     }
 
-    final onboardingCompleted = Hive.box<bool>(StorageKeys.preferencesBox)
-            .get(StorageKeys.onboardingCompleted) ??
-        false;
-    return onboardingCompleted ? AppRoutes.login : AppRoutes.onboarding;
+    debugPrint('[Splash] Reading onboarding preferences from Hive');
+    try {
+      final onboardingCompleted = Hive.box<bool>(StorageKeys.preferencesBox)
+              .get(StorageKeys.onboardingCompleted) ??
+          false;
+      debugPrint('[Splash] Onboarding completed: $onboardingCompleted');
+      final route =
+          onboardingCompleted ? AppRoutes.login : AppRoutes.onboarding;
+      debugPrint('[Splash] Routing signed-out user to $route');
+      return route;
+    } catch (error, stackTrace) {
+      debugPrint('[Splash] Hive preference read failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
+      return AppRoutes.login;
+    }
   }
 
   void _goTo(String route) {

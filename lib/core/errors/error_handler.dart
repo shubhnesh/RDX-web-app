@@ -34,16 +34,45 @@ class ErrorHandler {
     };
 
     ErrorWidget.builder = (details) {
-      return const Material(
-        color: Color(0xFF20080C),
+      if (kDebugMode) {
+        return ErrorWidget(details);
+      }
+
+      return Material(
+        color: const Color(0xFF20080C),
         child: SafeArea(
           child: Center(
             child: Padding(
-              padding: EdgeInsets.all(24),
-              child: Text(
-                'This section could not be displayed.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.white),
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.error_outline,
+                    color: Colors.white70,
+                    size: 36,
+                  ),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'This section could not be displayed.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    details.exceptionAsString(),
+                    textAlign: TextAlign.center,
+                    maxLines: 8,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.white70,
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
