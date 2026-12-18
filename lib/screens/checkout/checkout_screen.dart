@@ -698,7 +698,9 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                             SizedBox(height: context.h(20)),
                             ConstrainedBox(
                               constraints: BoxConstraints(
-                                maxHeight: context.h(580),
+                                maxHeight:
+                                    context.h(3 * 88 + 2 * 10) +
+                                        context.w(3 * 20),
                               ),
                               child: ListView.separated(
                                 shrinkWrap: true,
@@ -706,7 +708,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                                             ref
                                                 .watch(claimedFreeItemsProvider)
                                                 .length >
-                                        5
+                                        3
                                     ? const ClampingScrollPhysics()
                                     : const NeverScrollableScrollPhysics(),
                                 itemCount: cart.length +
