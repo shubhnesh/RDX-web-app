@@ -2,6 +2,7 @@ import 'dart:async' as async;
 import 'dart:io';
 
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 
 import 'app_exception.dart';
 
@@ -27,6 +28,16 @@ class ErrorMapper {
 
     if (error is FirebaseException) {
       return _mapFirebase(error, stackTrace);
+    }
+
+    if (error is HiveError) {
+      return DatabaseException(
+        message: 'Local data could not be read.',
+        technicalMessage: error.message,
+        cause: error,
+        stackTrace: stackTrace,
+        code: 'hive',
+      );
     }
 
     if (error is SocketException) {

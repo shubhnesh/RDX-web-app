@@ -4,6 +4,7 @@ import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 import 'package:rdx_app/core/errors/error_mapper.dart';
 import 'package:rdx_app/core/errors/error_type.dart';
 import 'package:rdx_app/core/utils/error_utils.dart';
@@ -64,6 +65,14 @@ void main() {
         ErrorMapper.userMessage(error),
         'Unable to reach the service. Check your connection and try again.',
       );
+    });
+
+    test('classifies Hive failures as local database errors', () {
+      final error = HiveError('Cannot read, unknown typeId: 101.');
+
+      expect(ErrorMapper.map(error).type, ErrorType.database);
+      expect(ErrorMapper.map(error).code, 'hive');
+      expect(ErrorMapper.map(error).technicalMessage, contains('typeId: 101'));
     });
   });
 

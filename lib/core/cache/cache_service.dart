@@ -33,7 +33,7 @@ class CacheService {
       return;
     }
 
-    final future = Hive.openBox<String>(StorageKeys.cacheBox).then((box) {
+    final future = _openCacheBox().then((box) {
       _box = box;
       debugPrint('[Cache] init completed: cache box opened');
     }).whenComplete(() {
@@ -41,6 +41,21 @@ class CacheService {
     });
     _initializing = future;
     await future;
+  }
+
+  Future<Box<String>> _openCacheBox() async {
+    try {
+      return await Hive.openBox<String>(StorageKeys.cacheBox);
+    } on HiveError catch (error) {
+      if (!error.message.contains('unknown typeId:')) rethrow;
+
+      // This box contains only rebuildable JSON snapshots, not user settings.
+      debugPrint(
+        '[Cache] Removing incompatible cached snapshots: ${error.message}',
+      );
+      await Hive.deleteBoxFromDisk(StorageKeys.cacheBox);
+      return Hive.openBox<String>(StorageKeys.cacheBox);
+    }
   }
 
   bool get isInitialized =>
