@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rdx_app/core/theme/app_colors.dart';
 import 'package:rdx_app/models/address_model.dart';
@@ -66,19 +65,18 @@ void main() {
     expect(addressIconRect.left, closeTo(headerRect.left, 2));
     expect(notificationRect.right, closeTo(headerRect.right, 0.001));
     expect(pointsButtonRect.center.dx, greaterThan(headerRect.center.dx));
-    expect(notificationButtonLeft - pointsButtonRight,
-        closeTo(20 * 0.65, 0.001));
+    expect(
+      notificationButtonLeft - pointsButtonRight,
+      closeTo(50 * 0.65, 0.001),
+    );
     expect(
       (pointsPill.decoration as BoxDecoration).color,
-      AppColors.border,
+      AppColors.surfaceElevated,
     );
     expect(pointsPill.padding, EdgeInsets.zero);
     expect(pointsIconRect.left, greaterThan(pointsButtonRect.left));
     expect(pointsTextRect.left, greaterThan(pointsIconRect.right));
-    expect(
-      pointsTextRect.center.dx,
-      closeTo(pointsButtonRect.center.dx, 2),
-    );
+    expect(pointsTextRect.left - pointsIconRect.right, closeTo(5 * 0.65, 0.1));
     expect(find.byTooltip('Open account'), findsNothing);
     expect(find.byTooltip('Notifications'), findsOneWidget);
 
@@ -89,5 +87,47 @@ void main() {
     expect(addressTapped, isTrue);
     expect(rewardsTapped, isTrue);
     expect(notificationsTapped, isTrue);
+  });
+
+  testWidgets('keeps reward icon gap fixed as points grow to four digits',
+      (tester) async {
+    Widget buildHeader(int balance) {
+      return ProviderScope(
+        child: MaterialApp(
+          home: Scaffold(
+            body: RdxHeader(
+              address: null,
+              rewardWallet: AsyncData(
+                RewardWallet(
+                  enabled: true,
+                  balance: balance,
+                  totalEarned: balance,
+                  totalRedeemed: 0,
+                  maxRedeemableForOrder: balance,
+                  pointsToRupee: 1,
+                ),
+              ),
+              onAddressTap: () {},
+              onRewardsTap: () {},
+              onNotificationsTap: () {},
+            ),
+          ),
+        ),
+      );
+    }
+
+    await tester.pumpWidget(buildHeader(999));
+    final iconRect = tester.getRect(find.byIcon(Icons.stars_rounded));
+    final threeDigitRect = tester.getRect(find.text('999'));
+    final threeDigitGap = threeDigitRect.left - iconRect.right;
+
+    await tester.pumpWidget(buildHeader(1000));
+    final fourDigitRect = tester.getRect(find.text('1000'));
+    final updatedIconRect = tester.getRect(find.byIcon(Icons.stars_rounded));
+
+    expect(fourDigitRect.left, closeTo(threeDigitRect.left, 0.1));
+    expect(fourDigitRect.left - updatedIconRect.right,
+        closeTo(threeDigitGap, 0.1));
+    expect(fourDigitRect.right, greaterThan(threeDigitRect.right));
   });
 }

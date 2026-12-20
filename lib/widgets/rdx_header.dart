@@ -132,24 +132,20 @@ class RdxHeader extends ConsumerWidget {
                 color: AppColors.surfaceElevated,
                 borderRadius: BorderRadius.circular(context.w(20)),
               ),
-              child: Stack(
-                children: [
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Padding(
-                      padding: EdgeInsets.only(left: context.w(8)),
-                      child: Icon(
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Padding(
+                  padding: EdgeInsets.only(left: context.w(8)),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
                         Icons.stars_rounded,
                         color: AppColors.primaryRedDark,
                         size: context.w(20),
                       ),
-                    ),
-                  ),
-                  Align(
-                    alignment: Alignment.center,
-                    child: Padding(
-                      padding: EdgeInsets.only(left: context.w(15)),
-                      child: rewardWallet.when(
+                      SizedBox(width: context.w(5)),
+                      rewardWallet.when(
                         data: (wallet) => Text(
                           wallet.balance.toString(),
                           style: AppTextStyles.bodySmallSemi(context).copyWith(
@@ -168,9 +164,9 @@ class RdxHeader extends ConsumerWidget {
                           size: context.w(14),
                         ),
                       ),
-                    ),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
           ),

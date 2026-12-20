@@ -94,7 +94,7 @@ void main() {
     expect(retried, isTrue);
   });
 
-  testWidgets('full-screen error displays technical code and message',
+  testWidgets('full-screen error displays safe message without diagnostics',
       (tester) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -110,13 +110,12 @@ void main() {
       ),
     );
 
-    expect(find.text('Technical error'), findsOneWidget);
     expect(
-        find.textContaining('Error code: permission-denied'), findsOneWidget);
-    expect(
-      find.textContaining('Error message: Access blocked for this request'),
+      find.text('You do not have permission to access this information.'),
       findsOneWidget,
     );
-    expect(find.text('Something went wrong'), findsNothing);
+    expect(find.textContaining('permission-denied'), findsNothing);
+    expect(
+        find.textContaining('Access blocked for this request'), findsNothing);
   });
 }
