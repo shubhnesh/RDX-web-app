@@ -35,11 +35,26 @@ Widget screenErrorView(
   String retryLabel = 'Try again',
   String fallbackMessage = 'Something went wrong',
   String? supportTextOverride,
+  // Only enable technical details in debug builds.
+  bool showTechnicalDetails = false,
 }) {
   final mapped = ErrorMapper.map(error, stackTrace);
   final message = mapped.message == 'Something went wrong'
       ? fallbackMessage
       : mapped.message;
+  final technicalMessage = mapped.technicalMessage;
+  final diagnosticMessage =
+      technicalMessage != null && technicalMessage.isNotEmpty
+          ? technicalMessage
+          : mapped.cause?.toString() ?? mapped.message;
+  final diagnosticText = showTechnicalDetails
+      ? [
+          'Debug details',
+          'Error code: ${mapped.code ?? 'not available'}',
+          'Error type: ${mapped.type.name}',
+          'Error message: $diagnosticMessage',
+        ].join('\n')
+      : null;
   final supportText = switch (mapped.type) {
     ErrorType.network => 'Check your internet connection and try again.',
     ErrorType.timeout =>
@@ -53,6 +68,7 @@ Widget screenErrorView(
   return FullScreenErrorView(
     message: message,
     supportText: supportTextOverride ?? supportText,
+    diagnosticText: diagnosticText,
     onRetry: onRetry,
     retryLabel: retryLabel,
     onBack: onBack,
@@ -120,6 +136,7 @@ Widget? screenErrorForValues({
   VoidCallback? onBack,
   String fallbackMessage = 'Something went wrong',
   String? supportText,
+  bool showTechnicalDetails = false,
 }) {
   final failure = firstScreenError(values);
   if (failure == null) return null;
@@ -131,5 +148,6 @@ Widget? screenErrorForValues({
     onBack: onBack,
     fallbackMessage: fallbackMessage,
     supportTextOverride: supportText,
+    showTechnicalDetails: showTechnicalDetails,
   );
 }

@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rdx_app/core/errors/error_mapper.dart';
 import 'package:rdx_app/core/errors/error_type.dart';
+import 'package:rdx_app/core/utils/error_utils.dart';
 import 'package:rdx_app/core/widgets/full_screen_error_view.dart';
 
 void main() {
@@ -82,5 +83,51 @@ void main() {
     await tester.tap(find.text('Try again'));
 
     expect(retried, isTrue);
+  });
+
+  testWidgets('full-screen error displays selectable technical details',
+      (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: FullScreenErrorView(
+          message: 'Something went wrong',
+          diagnosticText:
+              'Debug details\nError code: permission-denied\nError message: access blocked',
+        ),
+      ),
+    );
+
+    expect(
+        find.textContaining('Error code: permission-denied'), findsOneWidget);
+    expect(
+        find.textContaining('Error message: access blocked'), findsOneWidget);
+  });
+
+  testWidgets('screen error maps exception diagnostics for display',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => screenErrorView(
+            FirebaseException(
+              plugin: 'cloud_firestore',
+              code: 'permission-denied',
+              message: 'Access blocked for this request',
+            ),
+            onRetry: () {},
+            showTechnicalDetails: true,
+          ),
+        ),
+      ),
+    );
+
+    expect(
+      find.textContaining('Error code: permission-denied'),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining('Error message: Access blocked for this request'),
+      findsOneWidget,
+    );
   });
 }

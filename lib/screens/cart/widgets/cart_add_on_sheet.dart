@@ -166,7 +166,7 @@ class _CartAddOnSheetState extends ConsumerState<CartAddOnSheet> {
 
     if (_productsPage.error != null && _productsPage.items.isEmpty) {
       return screenErrorView(
-        StateError(_productsPage.error!),
+        _productsPage.error!,
         stackTrace: StackTrace.current,
         onRetry: () => unawaited(
           _productsController.loadInitial(forceRefresh: true),
