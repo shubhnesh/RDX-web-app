@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../errors/app_exception.dart';
 import '../errors/error_mapper.dart';
-import '../errors/error_type.dart';
 import '../widgets/full_screen_error_view.dart';
 
 /// Helpers for Riverpod screens that must swap the entire body for
@@ -26,7 +26,7 @@ AsyncValue<dynamic>? firstScreenError(
   return null;
 }
 
-/// Consistent, user-safe full-screen presentation for a failed API dependency.
+/// Consistent full-screen presentation with technical details for failures.
 Widget screenErrorView(
   Object error, {
   required VoidCallback onRetry,
@@ -35,44 +35,37 @@ Widget screenErrorView(
   String retryLabel = 'Try again',
   String fallbackMessage = 'Something went wrong',
   String? supportTextOverride,
-  // Only enable technical details in debug builds.
-  bool showTechnicalDetails = false,
 }) {
   final mapped = ErrorMapper.map(error, stackTrace);
-  final message = mapped.message == 'Something went wrong'
-      ? fallbackMessage
-      : mapped.message;
-  final technicalMessage = mapped.technicalMessage;
-  final diagnosticMessage =
-      technicalMessage != null && technicalMessage.isNotEmpty
-          ? technicalMessage
-          : mapped.cause?.toString() ?? mapped.message;
-  final diagnosticText = showTechnicalDetails
-      ? [
-          'Debug details',
-          'Error code: ${mapped.code ?? 'not available'}',
-          'Error type: ${mapped.type.name}',
-          'Error message: $diagnosticMessage',
-        ].join('\n')
-      : null;
-  final supportText = switch (mapped.type) {
-    ErrorType.network => 'Check your internet connection and try again.',
-    ErrorType.timeout =>
-      'The request took too long. Check your connection and try again.',
-    ErrorType.server =>
-      'The service is temporarily unavailable. Please try again.',
-    ErrorType.permission => 'You do not have access to this information.',
-    _ => 'Please try again. If the problem continues, contact support.',
-  };
-
   return FullScreenErrorView(
-    message: message,
-    supportText: supportTextOverride ?? supportText,
-    diagnosticText: diagnosticText,
+    message: 'Technical error',
+    supportText: supportTextOverride,
+    diagnosticText: _technicalErrorDetails(error, mapped, fallbackMessage),
     onRetry: onRetry,
     retryLabel: retryLabel,
     onBack: onBack,
   );
+}
+
+String _technicalErrorDetails(
+  Object error,
+  AppException mapped,
+  String fallbackMessage,
+) {
+  final technicalMessage = mapped.technicalMessage?.trim();
+  final causeMessage = mapped.cause?.toString().trim();
+  final errorMessage = error.toString().trim();
+  final details = technicalMessage?.isNotEmpty == true
+      ? technicalMessage
+      : causeMessage?.isNotEmpty == true
+          ? causeMessage
+          : errorMessage;
+
+  return [
+    'Error code: ${mapped.code ?? 'not available'}',
+    'Error type: ${mapped.type.name}',
+    'Error message: ${details?.isNotEmpty == true ? details : fallbackMessage}',
+  ].join('\n');
 }
 
 /// Builds either the normal child or a full-screen error.
@@ -94,9 +87,10 @@ Widget buildWithScreenError({
         onRetry: onRetry,
       );
     }
-    final message = ErrorMapper.userMessage(failure.error);
-    return FullScreenErrorView(
-      message: message.isNotEmpty ? message : fallbackMessage,
+    return _technicalErrorView(
+      failure.error!,
+      failure.stackTrace,
+      fallbackMessage: fallbackMessage,
     );
   }
   return data();
@@ -121,11 +115,25 @@ Widget whenScreenData<T>({
           onRetry: onRetry,
         );
       }
-      final message = ErrorMapper.userMessage(error);
-      return FullScreenErrorView(
-        message: message.isNotEmpty ? message : fallbackMessage,
+      return _technicalErrorView(
+        error,
+        stackTrace,
+        fallbackMessage: fallbackMessage,
       );
     },
+  );
+}
+
+Widget _technicalErrorView(
+  Object error,
+  StackTrace? stackTrace, {
+  required String fallbackMessage,
+}) {
+  final mapped = ErrorMapper.map(error, stackTrace);
+  return FullScreenErrorView(
+    message: 'Technical error',
+    supportText: null,
+    diagnosticText: _technicalErrorDetails(error, mapped, fallbackMessage),
   );
 }
 
@@ -136,7 +144,6 @@ Widget? screenErrorForValues({
   VoidCallback? onBack,
   String fallbackMessage = 'Something went wrong',
   String? supportText,
-  bool showTechnicalDetails = false,
 }) {
   final failure = firstScreenError(values);
   if (failure == null) return null;
@@ -148,6 +155,5 @@ Widget? screenErrorForValues({
     onBack: onBack,
     fallbackMessage: fallbackMessage,
     supportTextOverride: supportText,
-    showTechnicalDetails: showTechnicalDetails,
   );
 }

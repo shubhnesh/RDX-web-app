@@ -85,49 +85,29 @@ void main() {
     expect(retried, isTrue);
   });
 
-  testWidgets('full-screen error displays selectable technical details',
-      (tester) async {
-    await tester.pumpWidget(
-      const MaterialApp(
-        home: FullScreenErrorView(
-          message: 'Something went wrong',
-          diagnosticText:
-              'Debug details\nError code: permission-denied\nError message: access blocked',
-        ),
-      ),
-    );
-
-    expect(
-        find.textContaining('Error code: permission-denied'), findsOneWidget);
-    expect(
-        find.textContaining('Error message: access blocked'), findsOneWidget);
-  });
-
-  testWidgets('screen error maps exception diagnostics for display',
+  testWidgets('full-screen error displays technical code and message',
       (tester) async {
     await tester.pumpWidget(
       MaterialApp(
         home: Builder(
           builder: (context) => screenErrorView(
-            FirebaseException(
-              plugin: 'cloud_firestore',
+            FirebaseFunctionsException(
               code: 'permission-denied',
               message: 'Access blocked for this request',
             ),
             onRetry: () {},
-            showTechnicalDetails: true,
           ),
         ),
       ),
     );
 
+    expect(find.text('Technical error'), findsOneWidget);
     expect(
-      find.textContaining('Error code: permission-denied'),
-      findsOneWidget,
-    );
+        find.textContaining('Error code: permission-denied'), findsOneWidget);
     expect(
       find.textContaining('Error message: Access blocked for this request'),
       findsOneWidget,
     );
+    expect(find.text('Something went wrong'), findsNothing);
   });
 }

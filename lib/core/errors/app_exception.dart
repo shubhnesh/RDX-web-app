@@ -2,8 +2,8 @@ import 'error_type.dart';
 
 /// Base application exception.
 ///
-/// User-facing text lives in [message]. Technical details stay in
-/// [technicalMessage] / [cause] and must never be shown in the UI.
+/// User-facing text lives in [message]. Technical details are retained in
+/// [technicalMessage] / [cause] for diagnostic error views.
 class AppException implements Exception {
   final String message;
   final String? technicalMessage;

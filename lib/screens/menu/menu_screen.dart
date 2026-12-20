@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -416,7 +415,6 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
         serverProgressAsync,
         if (filterResult != null) filterResult,
       ],
-      showTechnicalDetails: kDebugMode,
       onRetry: () {
         unawaited(_reloadMenuPage(forceRefresh: true));
         ref.invalidate(categoriesProvider);

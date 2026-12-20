@@ -7,7 +7,7 @@ import '../utils/responsive.dart';
 /// Mandatory full-screen error presentation.
 ///
 /// Hides all sibling content of the current route/screen and shows a
-/// centred, user-friendly message with optional retry and navigation actions.
+/// centred error message with diagnostic details and optional retry/navigation.
 class FullScreenErrorView extends StatelessWidget {
   const FullScreenErrorView({
     super.key,

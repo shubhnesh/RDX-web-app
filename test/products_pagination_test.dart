@@ -1,4 +1,3 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rdx_app/core/cache/paginated_result.dart';
@@ -107,22 +106,6 @@ void main() {
     );
   });
 
-  test('retains the original exception for menu error diagnostics', () async {
-    final error = FirebaseException(
-      plugin: 'cloud_firestore',
-      code: 'permission-denied',
-      message: 'Test permission failure',
-    );
-    final controller = ProductsPaginationController(
-      _FailingPagedProductService(error),
-    );
-    addTearDown(controller.dispose);
-
-    await Future<void>.delayed(Duration.zero);
-
-    expect(controller.state.error, same(error));
-  });
-
   test(
       'menu search matches category, subcategory, tags, preparation, and '
       'regionality', () async {
@@ -192,24 +175,6 @@ class _PagedProductService implements ProductService {
       pageSize: pageSize,
       hasMore: page + 1 < pages.length,
     );
-  }
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
-class _FailingPagedProductService implements ProductService {
-  _FailingPagedProductService(this.error);
-
-  final Object error;
-
-  @override
-  Future<PaginatedResult<MenuItemModel>> fetchProductsPage({
-    int page = 0,
-    int pageSize = ProductService.defaultPageSize,
-    bool forceRefresh = false,
-  }) async {
-    throw error;
   }
 
   @override

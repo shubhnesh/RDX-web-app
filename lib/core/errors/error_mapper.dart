@@ -7,9 +7,9 @@ import 'app_exception.dart';
 
 /// Converts any thrown object into a predictable [AppException].
 ///
-/// Never exposes technical details to the UI. User-facing messages stay
-/// generic ("Something went wrong") unless a safer, more specific phrase is
-/// already used by the product (auth codes, etc.).
+/// Provides user-facing messages and technical diagnostics for failures.
+/// Full-screen troubleshooting views display technical details so failures can
+/// be diagnosed directly on the affected screen.
 class ErrorMapper {
   const ErrorMapper._();
 

@@ -177,7 +177,7 @@ class ProductsPageState {
   final bool hasMore;
   final bool isLoading;
   final bool isLoadingMore;
-  final Object? error;
+  final String? error;
   final bool isFromCache;
 
   const ProductsPageState({
@@ -196,7 +196,7 @@ class ProductsPageState {
     bool? hasMore,
     bool? isLoading,
     bool? isLoadingMore,
-    Object? error,
+    String? error,
     bool clearError = false,
     bool? isFromCache,
   }) {
@@ -322,7 +322,7 @@ class ProductsPaginationController extends StateNotifier<ProductsPageState> {
       await _persistUnfilteredState();
     } catch (e) {
       if (generation != _loadGeneration) return;
-      state = state.copyWith(isLoading: false, error: e);
+      state = state.copyWith(isLoading: false, error: e.toString());
     }
   }
 
@@ -350,7 +350,7 @@ class ProductsPaginationController extends StateNotifier<ProductsPageState> {
       await _persistUnfilteredState();
     } catch (e) {
       if (generation != _loadGeneration) return;
-      state = state.copyWith(isLoadingMore: false, error: e);
+      state = state.copyWith(isLoadingMore: false, error: e.toString());
     }
   }
 
