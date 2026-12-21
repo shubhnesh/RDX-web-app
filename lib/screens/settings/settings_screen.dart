@@ -218,6 +218,7 @@ class SettingScreen extends ConsumerWidget {
                             context: 'Settings',
                             operation: 'sign out',
                           );
+                          if (exception.code == 'permission-denied') return;
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
                               content: Text(exception.message),

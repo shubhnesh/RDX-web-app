@@ -393,6 +393,9 @@ async function findExistingOrderForRequest(requestRef, uid, requestHash) {
 exports.createUserOrder = functions
   .region("us-central1")
   .https.onCall(async (data, context) => {
+    const requestStartedAt = Date.now();
+    let phaseStartedAt = requestStartedAt;
+
     // 1. Auth required
     if (!context.auth) {
       throw new functions.https.HttpsError(
@@ -418,7 +421,19 @@ exports.createUserOrder = functions
       uid,
       requestHash
     );
-    if (existingOrder) return existingOrder;
+    functions.logger.info("createUserOrder timing", {
+      phase: "idempotency_lookup",
+      duration_ms: Date.now() - phaseStartedAt,
+    });
+    if (existingOrder) {
+      functions.logger.info("createUserOrder timing", {
+        phase: "complete_idempotent",
+        duration_ms: Date.now() - requestStartedAt,
+      });
+      return existingOrder;
+    }
+
+    phaseStartedAt = Date.now();
 
     const {
       items = [],
@@ -565,6 +580,11 @@ exports.createUserOrder = functions
         }
       }
     }
+    functions.logger.info("createUserOrder timing", {
+      phase: "authoritative_reads",
+      duration_ms: Date.now() - phaseStartedAt,
+    });
+    phaseStartedAt = Date.now();
 
     // 3. Build order lines with authoritative server prices
     let itemTotal = 0;
@@ -1269,6 +1289,12 @@ exports.createUserOrder = functions
       updated_at: admin.firestore.FieldValue.serverTimestamp(),
     };
 
+    functions.logger.info("createUserOrder timing", {
+      phase: "pricing_and_validation",
+      duration_ms: Date.now() - phaseStartedAt,
+    });
+    phaseStartedAt = Date.now();
+
     const commitOrderTransaction = () =>
       db.runTransaction(async (transaction) => {
         const requestSnapshot = await transaction.get(idempotencyRef);
@@ -1558,7 +1584,13 @@ exports.createUserOrder = functions
 
       try {
         const result = await commitOrderTransaction();
-        if (result.response) return result.response;
+        if (result.response) {
+          functions.logger.info("createUserOrder timing", {
+            phase: "complete_idempotent",
+            duration_ms: Date.now() - requestStartedAt,
+          });
+          return result.response;
+        }
         committedOrderId = result.orderId;
         break;
       } catch (error) {
@@ -1571,7 +1603,16 @@ exports.createUserOrder = functions
     }
 
     const savedOrder = await db.collection("orders").doc(committedOrderId).get();
-    return toOrderResponse(committedOrderId, savedOrder.data() || {});
+    const response = toOrderResponse(committedOrderId, savedOrder.data() || {});
+    functions.logger.info("createUserOrder timing", {
+      phase: "transaction_and_readback",
+      duration_ms: Date.now() - phaseStartedAt,
+    });
+    functions.logger.info("createUserOrder timing", {
+      phase: "complete",
+      duration_ms: Date.now() - requestStartedAt,
+    });
+    return response;
   });
 
 exports._private = {

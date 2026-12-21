@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 import 'notification_service.dart';
@@ -83,8 +84,25 @@ class AuthService {
   }
 
   Future<void> signOut() async {
-    await NotificationService.instance.unregisterCurrentDevice();
+    try {
+      await NotificationService.instance.unregisterCurrentDevice();
+    } catch (error, stackTrace) {
+      if (kDebugMode) {
+        debugPrint(
+            '[Auth] Notification cleanup failed during sign-out: $error');
+        debugPrintStack(stackTrace: stackTrace);
+      }
+    }
+
     await _auth.signOut();
-    await _googleSignIn.signOut();
+    try {
+      await _googleSignIn.signOut();
+    } catch (error, stackTrace) {
+      if (kDebugMode) {
+        debugPrint(
+            '[Auth] Google session cleanup failed during sign-out: $error');
+        debugPrintStack(stackTrace: stackTrace);
+      }
+    }
   }
 }

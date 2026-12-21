@@ -353,6 +353,10 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
 
       setState(() => _isPlacingOrder = false);
       context.go(AppRoutes.orderSuccess);
+    } on RazorpayPaymentCancelledException {
+      if (mounted) {
+        setState(() => _isPlacingOrder = false);
+      }
     } catch (error, stackTrace) {
       if (kDebugMode) {
         debugPrint('[Checkout] Order/payment flow failed: $error');
