@@ -291,6 +291,10 @@ function orderRequestDocumentId(uid, key) {
     .digest("hex");
 }
 
+function normalizeOrderNotes(value) {
+  return (value || "").toString().trim().slice(0, 500) || null;
+}
+
 function toOrderResponse(orderId, order) {
   const createdAt =
     order.created_at && typeof order.created_at.toDate === "function"
@@ -305,6 +309,7 @@ function toOrderResponse(orderId, order) {
     customer_phone: order.customer_phone || "",
     delivery_address: order.delivery_address || "",
     delivery_sub_address: order.delivery_sub_address || "",
+    notes: order.notes || null,
     status: order.status || "pending",
     order_type: order.order_type || "delivery",
     order_source: order.order_source || "app",
@@ -448,7 +453,9 @@ exports.createUserOrder = functions
       payment_method = "",
       customer_name = "",
       customer_phone = "",
+      notes = "",
     } = data || {};
+    const orderNotes = normalizeOrderNotes(notes);
     const normalizedPaymentMethod = normalizeUserPaymentMethod(payment_method);
 
     const requestedRewardPoints = Math.max(
@@ -1192,6 +1199,7 @@ exports.createUserOrder = functions
       customer_phone: (customer_phone || "").toString().trim(),
       delivery_address: (delivery_address || "").toString().trim(),
       delivery_sub_address: (delivery_sub_address || "").toString().trim(),
+      notes: orderNotes,
       status:
         normalizedPaymentMethod === "online" ? "payment_pending" : "pending",
       order_type: "delivery",
@@ -1529,4 +1537,5 @@ exports._private = {
   getIdempotencyKey,
   validateIdempotencyKey,
   normalizeUserPaymentMethod,
+  normalizeOrderNotes,
 };

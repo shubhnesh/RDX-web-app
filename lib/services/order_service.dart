@@ -156,6 +156,7 @@ class OrderService {
     required String paymentMethod,
     String? customerName,
     String? customerPhone,
+    String? notes,
     int rewardPointsToUse = 0,
     required String idempotencyKey,
   }) async {
@@ -175,6 +176,7 @@ class OrderService {
       'payment_method': paymentMethod.trim().toLowerCase(),
       'customer_name': customerName?.trim(),
       'customer_phone': customerPhone?.trim(),
+      'notes': notes?.trim(),
       'reward_points_to_use': rewardPointsToUse,
       'idempotency_key': idempotencyKey,
     });

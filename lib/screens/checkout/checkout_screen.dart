@@ -34,6 +34,8 @@ import '../../widgets/fade_rise_in.dart';
 import '../../widgets/quantity_pill.dart';
 import '../../widgets/rdx_compact_switch.dart';
 import '../../widgets/screen_loading_shimmers.dart';
+import '../../widgets/priority_bottom_sheet.dart';
+import 'widgets/checkout_order_notes_sheet.dart';
 
 enum PaymentMethod {
   onlinePayment,
@@ -56,6 +58,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   bool _useRewards = false;
   bool _couponExpanded = false;
   bool? _lastCouponAutoExpansion;
+  String _orderNotes = '';
   String? _submissionError;
   Object? _screenException;
   StackTrace? _screenExceptionStackTrace;
@@ -247,6 +250,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     required String? couponCode,
     required String? offerId,
     required int rewardPointsToUse,
+    required String orderNotes,
   }) async {
     setState(() {
       _isPlacingOrder = true;
@@ -299,6 +303,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                 : 'cash',
             customerName: profile?.fullName,
             customerPhone: profile?.phone,
+            notes: orderNotes,
             rewardPointsToUse: rewardPointsToUse,
           );
       if (kDebugMode) {
@@ -360,9 +365,23 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
           couponCode: couponCode,
           offerId: offerId,
           rewardPointsToUse: rewardPointsToUse,
+          orderNotes: orderNotes,
         ),
       );
     }
+  }
+
+  Future<void> _editOrderNotes() async {
+    final notes = await showPriorityBottomSheet<String>(
+      context: context,
+      ref: ref,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: AppColors.surface,
+      builder: (_) => CheckoutOrderNotesSheet(initialNotes: _orderNotes),
+    );
+    if (!mounted || notes == null) return;
+    setState(() => _orderNotes = notes);
   }
 
   void _showPriceChangeWarning(List<CartItemModel> changedItems) {
@@ -889,6 +908,70 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                                 },
                               ),
                             ),
+                            SizedBox(height: context.h(16)),
+                            if (_orderNotes.isEmpty)
+                              OutlinedButton.icon(
+                                onPressed:
+                                    _isPlacingOrder ? null : _editOrderNotes,
+                                icon: const Icon(Icons.edit_note_rounded),
+                                label: const Text('Add order instructions'),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: AppColors.textPrimary,
+                                  side: const BorderSide(
+                                    color: AppColors.borderStrong,
+                                  ),
+                                  minimumSize: Size(
+                                    double.infinity,
+                                    context.h(48),
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(
+                                      context.w(12),
+                                    ),
+                                  ),
+                                ),
+                              )
+                            else
+                              Container(
+                                width: double.infinity,
+                                padding: EdgeInsets.all(context.w(12)),
+                                decoration: BoxDecoration(
+                                  color: AppColors.surfaceLight,
+                                  borderRadius: BorderRadius.circular(
+                                    context.w(12),
+                                  ),
+                                  border: Border.all(
+                                    color: AppColors.border,
+                                  ),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            'Order instructions',
+                                            style: AppTextStyles.bodySemi(
+                                              context,
+                                            ),
+                                          ),
+                                        ),
+                                        TextButton(
+                                          onPressed: _isPlacingOrder
+                                              ? null
+                                              : _editOrderNotes,
+                                          child: const Text('Edit'),
+                                        ),
+                                      ],
+                                    ),
+                                    Text(
+                                      _orderNotes,
+                                      style: AppTextStyles.body(context),
+                                    ),
+                                  ],
+                                ),
+                              ),
                           ],
                         ),
                       ),
@@ -1210,6 +1293,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                                       : null,
                                   offerId: selectedOffer?.id,
                                   rewardPointsToUse: rewardPointsToUse,
+                                  orderNotes: _orderNotes,
                                 ));
                               },
                       ),

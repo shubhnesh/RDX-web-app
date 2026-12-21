@@ -39,6 +39,7 @@ class OrderController extends StateNotifier<OrderModel?> {
     required String paymentMethod,
     String? customerName,
     String? customerPhone,
+    String? notes,
     int rewardPointsToUse = 0,
   }) async {
     if (_placing) {
@@ -54,6 +55,7 @@ class OrderController extends StateNotifier<OrderModel?> {
       'paymentMethod': paymentMethod,
       'customerName': customerName,
       'customerPhone': customerPhone,
+      'notes': notes,
       'rewardPointsToUse': rewardPointsToUse,
     });
     if (_pendingRequestSignature != requestSignature ||
@@ -77,6 +79,7 @@ class OrderController extends StateNotifier<OrderModel?> {
         paymentMethod: paymentMethod,
         customerName: customerName,
         customerPhone: customerPhone,
+        notes: notes,
         rewardPointsToUse: rewardPointsToUse,
         idempotencyKey: _pendingIdempotencyKey!,
       );
