@@ -76,6 +76,9 @@ class FoodItemCard extends StatelessWidget {
                     final cacheWidth = constraints.hasBoundedWidth
                         ? (constraints.maxWidth * pixelRatio).round()
                         : null;
+                    final cacheHeight = constraints.hasBoundedHeight
+                        ? (constraints.maxHeight * pixelRatio).round()
+                        : null;
 
                     return Stack(
                       fit: StackFit.expand,
@@ -85,6 +88,7 @@ class FoodItemCard extends StatelessWidget {
                             imageUrl: imageUrl,
                             fit: BoxFit.cover,
                             memCacheWidth: cacheWidth,
+                            memCacheHeight: cacheHeight,
                             placeholder: (_, __) => _imagePlaceholder(context),
                             errorWidget: (_, __, ___) =>
                                 _imagePlaceholder(context),

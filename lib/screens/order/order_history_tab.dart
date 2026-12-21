@@ -556,6 +556,10 @@ class OrderHistoryTab extends ConsumerWidget {
             : CachedNetworkImage(
                 imageUrl: imageUrl,
                 fit: BoxFit.cover,
+                memCacheWidth:
+                    (size * MediaQuery.devicePixelRatioOf(context)).round(),
+                memCacheHeight:
+                    (size * MediaQuery.devicePixelRatioOf(context)).round(),
                 placeholder: (_, __) => placeholder,
                 errorWidget: (_, __, ___) => placeholder,
               ),
@@ -944,6 +948,13 @@ class OrderHistoryTab extends ConsumerWidget {
                       order.paymentMethodLabel,
                     ),
 
+                    if (order.notes?.trim().isNotEmpty == true)
+                      _detailRow(
+                        sheetContext,
+                        'Order instructions',
+                        order.notes!.trim(),
+                      ),
+
                     SizedBox(height: context.h(12)),
 
                     Text(
@@ -960,10 +971,30 @@ class OrderHistoryTab extends ConsumerWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Expanded(
-                              child: Text(
-                                '${item.quantity} x ${item.name}${item.size == null ? '' : ' (${item.size})'}${item.isExtra && item.extraFor != null ? ' (Extra for ${item.extraFor})' : ''}',
-                                style: AppTextStyles.body(sheetContext)
-                                    .copyWith(color: AppColors.primaryRedDark),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '${item.quantity} x ${item.name}${item.size == null ? '' : ' (${item.size})'}${item.isExtra && item.extraFor != null ? ' (Extra for ${item.extraFor})' : ''}',
+                                    style: AppTextStyles.body(sheetContext)
+                                        .copyWith(
+                                            color: AppColors.primaryRedDark),
+                                  ),
+                                  if (item.notes?.trim().isNotEmpty == true)
+                                    Padding(
+                                      padding: EdgeInsets.only(
+                                        top: context.h(2),
+                                      ),
+                                      child: Text(
+                                        'Notes: ${item.notes!.trim()}',
+                                        style: AppTextStyles.bodySmall(
+                                          sheetContext,
+                                        ).copyWith(
+                                          color: AppColors.textSecondary,
+                                        ),
+                                      ),
+                                    ),
+                                ],
                               ),
                             ),
                             SizedBox(width: context.w(24)),

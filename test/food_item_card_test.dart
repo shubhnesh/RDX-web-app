@@ -5,7 +5,8 @@ import 'package:rdx_app/models/menu_item_model.dart';
 import 'package:rdx_app/screens/cart/widgets/food_item_card.dart';
 
 void main() {
-  testWidgets('decodes food images at their rendered size', (tester) async {
+  testWidgets('decodes food images at their rendered dimensions',
+      (tester) async {
     final product = MenuItemModel.fromJson({
       'id': 'image-card-item',
       'name': 'Soup',
@@ -34,7 +35,7 @@ void main() {
     );
     final renderedImageSize = tester.getSize(find.byType(CachedNetworkImage));
     expect(image.memCacheWidth, (renderedImageSize.width * 2).round());
-    expect(image.memCacheHeight, isNull);
+    expect(image.memCacheHeight, (renderedImageSize.height * 2).round());
   });
 
   testWidgets('shows the product subcategory above its name', (tester) async {

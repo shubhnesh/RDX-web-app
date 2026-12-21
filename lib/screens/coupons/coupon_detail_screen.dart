@@ -87,6 +87,12 @@ class CouponDetailScreen extends ConsumerWidget {
                           CachedNetworkImage(
                             imageUrl: coupon.imageUrl!,
                             fit: BoxFit.cover,
+                            memCacheWidth: (MediaQuery.sizeOf(context).width *
+                                    MediaQuery.devicePixelRatioOf(context))
+                                .round(),
+                            memCacheHeight: (heroHeight *
+                                    MediaQuery.devicePixelRatioOf(context))
+                                .round(),
                             placeholder: (_, __) => Container(
                               color: AppColors.surfaceLight,
                             ),

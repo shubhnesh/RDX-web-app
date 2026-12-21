@@ -57,6 +57,12 @@ class OfferDetailScreen extends ConsumerWidget {
                     CachedNetworkImage(
                       imageUrl: imageUrl,
                       fit: BoxFit.cover,
+                      memCacheWidth: (MediaQuery.sizeOf(context).width *
+                              MediaQuery.devicePixelRatioOf(context))
+                          .round(),
+                      memCacheHeight:
+                          (heroHeight * MediaQuery.devicePixelRatioOf(context))
+                              .round(),
                       placeholder: (_, __) =>
                           Container(color: AppColors.surfaceLight),
                       errorWidget: (_, __, ___) => _heroFallback(context),

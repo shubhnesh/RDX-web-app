@@ -295,9 +295,17 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                             onPageChanged: (index) =>
                                 _selectedImageIndex.value = index,
                             itemBuilder: (context, index) {
+                              final pixelRatio =
+                                  MediaQuery.devicePixelRatioOf(context);
                               return CachedNetworkImage(
                                 imageUrl: galleryImages[index],
                                 fit: BoxFit.cover,
+                                memCacheWidth:
+                                    (MediaQuery.sizeOf(context).width *
+                                            pixelRatio)
+                                        .round(),
+                                memCacheHeight:
+                                    (heroHeight * pixelRatio).round(),
                                 placeholder: (_, __) => Container(
                                   color: AppColors.surfaceLight,
                                 ),

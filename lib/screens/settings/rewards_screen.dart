@@ -176,7 +176,19 @@ class _RewardsScreenState extends ConsumerState<RewardsScreen> {
           SizedBox(height: context.h(28)),
           Padding(
             padding: EdgeInsets.only(bottom: context.h(8)),
-            child: Text('Activity', style: AppTextStyles.h3(context)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Points activity', style: AppTextStyles.h3(context)),
+                SizedBox(height: context.h(3)),
+                Text(
+                  'A record of the points you earn and redeem.',
+                  style: AppTextStyles.bodySmall(context).copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
           ),
           Expanded(
             child: transactions.when(
@@ -232,6 +244,10 @@ class _RewardsScreenState extends ConsumerState<RewardsScreen> {
   Widget _walletCard(BuildContext context, RewardWallet wallet) {
     final muted = Colors.white.withAlpha(190);
     final line = Colors.white.withAlpha(46);
+    final redemptionSummary = wallet.enabled
+        ? '₹${wallet.redemptionValue.toStringAsFixed(2)} available to redeem'
+        : 'Estimated redemption value: '
+            '₹${wallet.redemptionValue.toStringAsFixed(2)}';
 
     return Column(
       children: [
@@ -263,7 +279,7 @@ class _RewardsScreenState extends ConsumerState<RewardsScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Available points',
+                            'Your points balance',
                             style: AppTextStyles.bodySmall(context)
                                 .copyWith(color: muted),
                           ),
@@ -296,7 +312,7 @@ class _RewardsScreenState extends ConsumerState<RewardsScreen> {
                               borderRadius: BorderRadius.circular(999),
                             ),
                             child: Text(
-                              'Worth ₹${wallet.redemptionValue.toStringAsFixed(2)}',
+                              redemptionSummary,
                               style: AppTextStyles.bodySmall(context).copyWith(
                                 color: Colors.white,
                                 fontWeight: FontWeight.w600,
@@ -683,10 +699,14 @@ class _RewardsScreenState extends ConsumerState<RewardsScreen> {
         children: [
           _iconBadge(context, Icons.history, AppColors.primaryRedDark),
           SizedBox(height: context.h(12)),
-          Text('No activity yet', style: AppTextStyles.bodyLargeSemi(context)),
+          Text(
+            'Your rewards journey starts here',
+            style: AppTextStyles.bodyLargeSemi(context),
+            textAlign: TextAlign.center,
+          ),
           SizedBox(height: context.h(4)),
           Text(
-            'Points you earn or redeem will show up here.',
+            'Points earned or redeemed on eligible orders will appear here.',
             style: AppTextStyles.bodySmall(context)
                 .copyWith(color: AppColors.textSecondary),
             textAlign: TextAlign.center,

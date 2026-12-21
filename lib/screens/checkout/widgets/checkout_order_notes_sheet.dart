@@ -44,7 +44,9 @@ class _CheckoutOrderNotesSheetState extends State<CheckoutOrderNotesSheet> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Add order instructions',
+            widget.initialNotes.isEmpty
+                ? 'Add order instructions'
+                : 'Edit order instructions',
             style: AppTextStyles.h3(context),
           ),
           SizedBox(height: context.h(8)),

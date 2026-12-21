@@ -633,6 +633,14 @@ class CartSheet extends ConsumerWidget {
                                           imageUrl: imageUrl,
                                           height: context.h(70),
                                           width: context.h(70),
+                                          memCacheWidth: (context.h(70) *
+                                                  MediaQuery.devicePixelRatioOf(
+                                                      context))
+                                              .round(),
+                                          memCacheHeight: (context.h(70) *
+                                                  MediaQuery.devicePixelRatioOf(
+                                                      context))
+                                              .round(),
                                           fit: BoxFit.cover,
                                           errorWidget: (_, __, ___) =>
                                               _cartItemImagePlaceholder(

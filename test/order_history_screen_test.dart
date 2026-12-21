@@ -21,7 +21,14 @@ void main() {
       UserOrdersPage(
           items: [_order('order-1', 'First order item')], hasMore: true),
       UserOrdersPage(
-        items: [_order('order-2', 'Second order item')],
+        items: [
+          _order(
+            'order-2',
+            'Second order item',
+            orderNotes: 'Ring the bell',
+            itemNotes: 'No onions',
+          ),
+        ],
         hasMore: false,
       ),
     ]);
@@ -58,17 +65,36 @@ void main() {
     );
     expect(find.text('Second order item'), findsOneWidget);
     expect(service.requestCount, 2);
+
+    await tester.tap(find.text('Second order item'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Order instructions'), findsOneWidget);
+    expect(find.text('Ring the bell'), findsOneWidget);
+    expect(find.text('Notes: No onions'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }
 
-OrderModel _order(String id, String itemName) => OrderModel.fromJson({
+OrderModel _order(
+  String id,
+  String itemName, {
+  String? orderNotes,
+  String? itemNotes,
+}) =>
+    OrderModel.fromJson({
       'id': id,
       'created_at': DateTime(2026, 1, 1),
       'status': 'delivered',
       'total': 25,
+      'notes': orderNotes,
       'items': [
-        {'name': itemName, 'quantity': 1, 'price': 25},
+        {
+          'name': itemName,
+          'quantity': 1,
+          'price': 25,
+          'notes': itemNotes,
+        },
       ],
     });
 

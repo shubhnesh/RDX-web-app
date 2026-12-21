@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import '../../core/router/app_router.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/text_styles.dart';
 import '../../core/utils/responsive.dart';
@@ -10,12 +12,18 @@ import '../../models/order_model.dart';
 import '../../providers/order_provider.dart';
 import '../../widgets/app_back_button.dart';
 import '../../widgets/contact_support_button.dart';
+import '../../widgets/custom_button.dart';
 import '../../widgets/pay_pending_order_button.dart';
 
 class TrackOrderScreen extends ConsumerStatefulWidget {
   final OrderModel? order;
+  final bool showReturnToHome;
 
-  const TrackOrderScreen({super.key, this.order});
+  const TrackOrderScreen({
+    super.key,
+    this.order,
+    this.showReturnToHome = false,
+  });
 
   @override
   ConsumerState<TrackOrderScreen> createState() => _TrackOrderScreenState();
@@ -113,9 +121,27 @@ class _TrackOrderScreenState extends ConsumerState<TrackOrderScreen>
         ),
       ),
       body: trackedOrder == null
-          ? Center(
-              child:
-                  Text('No active order', style: AppTextStyles.body(context)),
+          ? Column(
+              children: [
+                Expanded(
+                  child: Center(
+                    child: Text(
+                      'No active order',
+                      style: AppTextStyles.body(context),
+                    ),
+                  ),
+                ),
+                if (widget.showReturnToHome)
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      gutter,
+                      0,
+                      gutter,
+                      context.h(16),
+                    ),
+                    child: _returnToHomeButton(context),
+                  ),
+              ],
             )
           : Padding(
               padding: EdgeInsets.fromLTRB(
@@ -239,10 +265,22 @@ class _TrackOrderScreenState extends ConsumerState<TrackOrderScreen>
                       SizedBox(height: context.h(12)),
                     ],
                     const ContactSupportButton(),
+                    if (widget.showReturnToHome) ...[
+                      SizedBox(height: context.h(12)),
+                      _returnToHomeButton(context),
+                    ],
                   ],
                 ),
               ),
             ),
+    );
+  }
+
+  Widget _returnToHomeButton(BuildContext context) {
+    return CustomButton(
+      label: 'Return to Home',
+      type: CustomButtonType.secondary,
+      onPressed: () => context.go(AppRoutes.home),
     );
   }
 

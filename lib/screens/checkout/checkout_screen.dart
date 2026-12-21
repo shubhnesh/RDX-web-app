@@ -807,6 +807,18 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                                                         imageUrl: item
                                                             .product.imageUrl,
                                                         fit: BoxFit.cover,
+                                                        memCacheWidth: (context
+                                                                    .h(72) *
+                                                                MediaQuery
+                                                                    .devicePixelRatioOf(
+                                                                        context))
+                                                            .round(),
+                                                        memCacheHeight: (context
+                                                                    .h(72) *
+                                                                MediaQuery
+                                                                    .devicePixelRatioOf(
+                                                                        context))
+                                                            .round(),
                                                         placeholder: (_, __) =>
                                                             imagePlaceholder,
                                                         errorWidget: (_, __,
@@ -916,73 +928,13 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                                 },
                               ),
                             ),
-                            SizedBox(height: context.h(16)),
-                            if (_orderNotes.isEmpty)
-                              OutlinedButton.icon(
-                                onPressed:
-                                    _isPlacingOrder ? null : _editOrderNotes,
-                                icon: const Icon(Icons.edit_note_rounded),
-                                label: const Text('Add order instructions'),
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor: AppColors.textPrimary,
-                                  side: const BorderSide(
-                                    color: AppColors.borderStrong,
-                                  ),
-                                  minimumSize: Size(
-                                    double.infinity,
-                                    context.h(48),
-                                  ),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(
-                                      context.w(12),
-                                    ),
-                                  ),
-                                ),
-                              )
-                            else
-                              Container(
-                                width: double.infinity,
-                                padding: EdgeInsets.all(context.w(12)),
-                                decoration: BoxDecoration(
-                                  color: AppColors.surfaceLight,
-                                  borderRadius: BorderRadius.circular(
-                                    context.w(12),
-                                  ),
-                                  border: Border.all(
-                                    color: AppColors.border,
-                                  ),
-                                ),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        Expanded(
-                                          child: Text(
-                                            'Order instructions',
-                                            style: AppTextStyles.bodySemi(
-                                              context,
-                                            ),
-                                          ),
-                                        ),
-                                        TextButton(
-                                          onPressed: _isPlacingOrder
-                                              ? null
-                                              : _editOrderNotes,
-                                          child: const Text('Edit'),
-                                        ),
-                                      ],
-                                    ),
-                                    Text(
-                                      _orderNotes,
-                                      style: AppTextStyles.body(context),
-                                    ),
-                                  ],
-                                ),
-                              ),
                           ],
                         ),
                       ),
+                      SizedBox(height: context.h(20)),
+
+                      // -------------------- ORDER INSTRUCTIONS --------------------
+                      _orderInstructionsCard(context),
                       SizedBox(height: context.h(20)),
 
                       // -------------------- DELIVERY ADDRESS --------------------
@@ -1046,9 +998,18 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('Use reward points',
-                                style: AppTextStyles.h3(context)),
-                            SizedBox(height: context.h(12)),
+                            Text(
+                              'Save with reward points',
+                              style: AppTextStyles.h3(context),
+                            ),
+                            SizedBox(height: context.h(4)),
+                            Text(
+                              'Redeem points to lower your order total.',
+                              style: AppTextStyles.bodySmall(context).copyWith(
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                            SizedBox(height: context.h(16)),
                             rewardWalletAsync.when(
                               loading: () => const SizedBox.shrink(),
                               error: (_, __) => const SizedBox.shrink(),
@@ -1060,51 +1021,106 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
 
                                 if (!wallet.enabled) {
                                   return Text(
-                                    'Rewards are temporarily unavailable.',
-                                    style: AppTextStyles.bodySmall(context),
+                                    'Reward redemption is unavailable right now. '
+                                    'Your points remain in your balance.',
+                                    style: AppTextStyles.bodySmall(context)
+                                        .copyWith(
+                                      color: AppColors.textSecondary,
+                                    ),
                                   );
                                 }
 
                                 final availableForOrder =
                                     wallet.maxRedeemableForOrder;
                                 final isAvailable = availableForOrder > 0;
-                                final detailsStyle =
-                                    AppTextStyles.bodySmall(context).copyWith(
-                                  color: AppColors.textSecondary,
-                                );
-                                return Row(
+                                return Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
+                                    Container(
+                                      padding: EdgeInsets.all(context.w(12)),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.surfaceLight,
+                                        borderRadius: BorderRadius.circular(
+                                          context.w(12),
+                                        ),
+                                        border: Border.all(
+                                          color: AppColors.border,
+                                        ),
+                                      ),
+                                      child: Row(
                                         children: [
-                                          Text(
-                                            'Total points: ${wallet.balance}',
-                                            style: detailsStyle,
-                                          ),
-                                          SizedBox(height: context.h(3)),
-                                          Text(
-                                            'Using '
-                                            '${_useRewards ? rewardPointsToUse : 0} points '
-                                            '(usable limit is $availableForOrder points)',
-                                            style: detailsStyle.copyWith(
-                                              color: _useRewards &&
-                                                      rewardPointsToUse > 0
-                                                  ? AppColors.success
-                                                  : AppColors.textSecondary,
+                                          Container(
+                                            height: context.h(40),
+                                            width: context.h(40),
+                                            decoration: BoxDecoration(
+                                              color: AppColors.primaryRedDark
+                                                  .withValues(alpha: 0.10),
+                                              borderRadius:
+                                                  BorderRadius.circular(
+                                                context.w(10),
+                                              ),
                                             ),
+                                            child: Icon(
+                                              Icons.stars_rounded,
+                                              color: AppColors.primaryRedDark,
+                                              size: context.w(22),
+                                            ),
+                                          ),
+                                          SizedBox(width: context.w(12)),
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
+                                                  'Available balance',
+                                                  style:
+                                                      AppTextStyles.bodySmall(
+                                                              context)
+                                                          .copyWith(
+                                                    color:
+                                                        AppColors.textSecondary,
+                                                  ),
+                                                ),
+                                                SizedBox(height: context.h(2)),
+                                                Text(
+                                                  '${wallet.balance} points',
+                                                  style: AppTextStyles
+                                                      .bodyLargeSemi(context),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                          RdxCompactSwitch(
+                                            value: _useRewards && isAvailable,
+                                            onChanged: isAvailable
+                                                ? (value) => setState(
+                                                    () => _useRewards = value)
+                                                : null,
                                           ),
                                         ],
                                       ),
                                     ),
-                                    RdxCompactSwitch(
-                                      value: _useRewards && isAvailable,
-                                      onChanged: isAvailable
-                                          ? (value) => setState(
-                                              () => _useRewards = value)
-                                          : null,
+                                    SizedBox(height: context.h(10)),
+                                    Text(
+                                      isAvailable
+                                          ? _useRewards && rewardPointsToUse > 0
+                                              ? '$rewardPointsToUse points applied. '
+                                                  'You save ₹${rewardDiscount.toStringAsFixed(2)}.'
+                                              : 'Use up to $availableForOrder points '
+                                                  'on this order.'
+                                          : wallet.balance == 0
+                                              ? 'Earn points on eligible orders and '
+                                                  'redeem them at checkout.'
+                                              : "Your points can't be applied to "
+                                                  'this order.',
+                                      style: AppTextStyles.bodySmall(context)
+                                          .copyWith(
+                                        color:
+                                            _useRewards && rewardPointsToUse > 0
+                                                ? AppColors.success
+                                                : AppColors.textSecondary,
+                                      ),
                                     ),
                                   ],
                                 );
@@ -1330,6 +1346,110 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     ref.read(selectedAddressProvider.notifier).state = address;
   }
 
+  Widget _orderInstructionsCard(BuildContext context) {
+    final notes = _orderNotes.trim();
+    final hasNotes = notes.isNotEmpty;
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: !hasNotes && !_isPlacingOrder ? _editOrderNotes : null,
+        borderRadius: BorderRadius.circular(context.w(14)),
+        child: Container(
+          width: double.infinity,
+          padding: EdgeInsets.all(context.w(14)),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(context.w(14)),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Container(
+                height: context.h(42),
+                width: context.h(42),
+                decoration: BoxDecoration(
+                  color: AppColors.surfaceLight,
+                  borderRadius: BorderRadius.circular(context.w(10)),
+                ),
+                child: Icon(
+                  Icons.edit_note_rounded,
+                  color: AppColors.primaryRedDark,
+                  size: context.w(24),
+                ),
+              ),
+              SizedBox(width: context.w(12)),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Order instructions',
+                      style: AppTextStyles.bodyLargeSemi(context),
+                    ),
+                    SizedBox(height: context.h(4)),
+                    Text(
+                      hasNotes ? notes : 'Add a note for the restaurant',
+                      style: AppTextStyles.body(context).copyWith(
+                        color: hasNotes
+                            ? AppColors.textSecondary
+                            : AppColors.textMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (hasNotes) ...[
+                IconButton(
+                  tooltip: 'Edit instructions',
+                  onPressed: _isPlacingOrder ? null : _editOrderNotes,
+                  icon: Icon(
+                    Icons.edit_outlined,
+                    size: context.w(22),
+                  ),
+                  color: AppColors.textSecondary,
+                  padding: EdgeInsets.zero,
+                  visualDensity: VisualDensity.compact,
+                  constraints: BoxConstraints.tightFor(
+                    width: context.w(32),
+                    height: context.h(32),
+                  ),
+                ),
+                Tooltip(
+                  message: 'Delete instructions',
+                  child: Material(
+                    color: AppColors.surface,
+                    shape: const CircleBorder(),
+                    child: InkWell(
+                      customBorder: const CircleBorder(),
+                      onTap: _isPlacingOrder
+                          ? null
+                          : () => setState(() => _orderNotes = ''),
+                      child: Padding(
+                        padding: EdgeInsets.all(context.w(8)),
+                        child: Icon(
+                          Icons.close_rounded,
+                          color: AppColors.textMuted,
+                          size: context.w(20),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ] else
+                Text(
+                  'Add',
+                  style: AppTextStyles.bodySmallSemi(context)
+                      .copyWith(color: AppColors.primaryRedDark),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _addressMapPlaceholder(BuildContext context) {
     return Stack(
       fit: StackFit.expand,
@@ -1412,6 +1532,12 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                     : CachedNetworkImage(
                         imageUrl: selectedAddress.imageUrl,
                         fit: BoxFit.cover,
+                        memCacheWidth: (context.h(64) *
+                                MediaQuery.devicePixelRatioOf(context))
+                            .round(),
+                        memCacheHeight: (context.h(64) *
+                                MediaQuery.devicePixelRatioOf(context))
+                            .round(),
                         errorWidget: (_, __, ___) =>
                             _addressMapPlaceholder(context),
                       ),
@@ -1739,6 +1865,12 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                     : CachedNetworkImage(
                         imageUrl: product.imageUrl,
                         fit: BoxFit.cover,
+                        memCacheWidth: (context.h(72) *
+                                MediaQuery.devicePixelRatioOf(context))
+                            .round(),
+                        memCacheHeight: (context.h(72) *
+                                MediaQuery.devicePixelRatioOf(context))
+                            .round(),
                         placeholder: (_, __) => imagePlaceholder,
                         errorWidget: (_, __, ___) => imagePlaceholder,
                       ),
@@ -2173,6 +2305,12 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                         : CachedNetworkImage(
                             imageUrl: product.imageUrl,
                             fit: BoxFit.cover,
+                            memCacheWidth: (context.h(56) *
+                                    MediaQuery.devicePixelRatioOf(context))
+                                .round(),
+                            memCacheHeight: (context.h(56) *
+                                    MediaQuery.devicePixelRatioOf(context))
+                                .round(),
                           ),
                   ),
                 ),

@@ -16,11 +16,27 @@ import 'services/notification_service.dart';
 
 Future<void> main() async {
   debugPrint('[Startup] main() started');
-  WidgetsFlutterBinding.ensureInitialized();
-  ErrorHandler.install();
-  debugPrint('[Startup] Flutter binding and error handler initialized');
   runZonedGuarded<void>(
-    () async => _initializeApp(),
+    () async {
+      try {
+        WidgetsFlutterBinding.ensureInitialized();
+        ErrorHandler.install();
+        debugPrint('[Startup] Flutter binding and error handler initialized');
+        await _initializeApp();
+      } catch (error, stackTrace) {
+        ErrorHandler.handle(
+          error,
+          stackTrace: stackTrace,
+          context: 'App startup',
+          operation: 'initialize app',
+        );
+        if (Firebase.apps.isEmpty) {
+          _runStartupFailureApp();
+        } else {
+          _runMainApp();
+        }
+      }
+    },
     (error, stackTrace) {
       debugPrint('[Startup] Uncaught zone error: $error');
       debugPrintStack(stackTrace: stackTrace);
@@ -30,7 +46,6 @@ Future<void> main() async {
         context: 'App startup',
         operation: 'zone guarded startup',
       );
-      _runMainApp();
     },
   );
 }
@@ -128,7 +143,11 @@ Future<void> _initializeApp() async {
       context: 'App startup',
       operation: startupOperation,
     );
-    _runMainApp();
+    if (Firebase.apps.isEmpty) {
+      _runStartupFailureApp();
+    } else {
+      _runMainApp();
+    }
   }
 }
 
@@ -143,6 +162,93 @@ void _runMainApp() {
       child: RdxApp(),
     ),
   );
+}
+
+void _runStartupFailureApp() {
+  if (_mainAppStarted) return;
+  _mainAppStarted = true;
+  runApp(
+    _StartupFailureApp(
+      onRetry: () {
+        _mainAppStarted = false;
+        return _initializeApp();
+      },
+    ),
+  );
+}
+
+class _StartupFailureApp extends StatefulWidget {
+  const _StartupFailureApp({required this.onRetry});
+
+  final Future<void> Function() onRetry;
+
+  @override
+  State<_StartupFailureApp> createState() => _StartupFailureAppState();
+}
+
+class _StartupFailureAppState extends State<_StartupFailureApp> {
+  bool _isRetrying = false;
+
+  Future<void> _retry() async {
+    if (_isRetrying) return;
+    setState(() => _isRetrying = true);
+    await widget.onRetry();
+    if (mounted && !_mainAppStarted) {
+      setState(() => _isRetrying = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        brightness: Brightness.dark,
+        scaffoldBackgroundColor: AppColors.background,
+      ),
+      home: Scaffold(
+        body: SafeArea(
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.error_outline,
+                    color: AppColors.primaryRedDark,
+                    size: 44,
+                  ),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'Unable to start the app',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 20,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'The app could not initialize its services. Please try '
+                    'again in a moment.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Colors.white70),
+                  ),
+                  const SizedBox(height: 20),
+                  ElevatedButton(
+                    onPressed: _isRetrying ? null : _retry,
+                    child: Text(_isRetrying ? 'Retrying...' : 'Try again'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 Future<void> _activateAppCheck() async {

@@ -235,7 +235,8 @@ class _OrderConfirmationScreenState
                                       : 'Track Order',
                                   trailingIcon: Icons.arrow_forward,
                                   onPressed: () => context.push(
-                                    AppRoutes.trackOrder,
+                                    '${AppRoutes.trackOrder}'
+                                    '?source=order-success',
                                     extra: confirmedOrder,
                                   ),
                                 ),

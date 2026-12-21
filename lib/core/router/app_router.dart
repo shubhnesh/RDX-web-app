@@ -401,6 +401,8 @@ final GoRouter appRouter = GoRouter(
         final order = state.extra;
         return TrackOrderScreen(
           order: order is OrderModel ? order : null,
+          showReturnToHome:
+              state.uri.queryParameters['source'] == 'order-success',
         );
       },
     ),

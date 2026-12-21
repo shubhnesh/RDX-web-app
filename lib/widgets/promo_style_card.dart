@@ -144,6 +144,9 @@ class PromoStyleCard extends StatelessWidget {
               CachedNetworkImage(
                 imageUrl: imageUrl!,
                 fit: BoxFit.cover,
+                memCacheWidth: (MediaQuery.sizeOf(context).width *
+                        MediaQuery.devicePixelRatioOf(context))
+                    .round(),
                 errorWidget: (_, __, ___) => _buildPlaceholder(context),
                 placeholder: (_, __) => _buildPlaceholder(context),
               )

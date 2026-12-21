@@ -87,7 +87,7 @@ class _OrderSuccessScreenState extends ConsumerState<OrderSuccessScreen> {
 
           const Spacer(),
 
-          _buildHeroImage(order),
+          _buildHeroImage(context, order),
 
           const SizedBox(height: 28),
 
@@ -139,7 +139,7 @@ class _OrderSuccessScreenState extends ConsumerState<OrderSuccessScreen> {
 
           const SizedBox(height: 40),
 
-          _buildHeroImage(order),
+          _buildHeroImage(context, order),
 
           const SizedBox(height: 28),
 
@@ -254,7 +254,7 @@ class _OrderSuccessScreenState extends ConsumerState<OrderSuccessScreen> {
   //   );
   // }
 
-  Widget _buildHeroImage(OrderModel? order) {
+  Widget _buildHeroImage(BuildContext context, OrderModel? order) {
     return SizedBox(
       height: 140,
       width: 140,
@@ -273,6 +273,7 @@ class _OrderSuccessScreenState extends ConsumerState<OrderSuccessScreen> {
               child: ClipOval(
                 child: SizedBox.expand(
                   child: _orderedItemImage(
+                    context,
                     order?.items.isNotEmpty == true
                         ? order!.items.first.imageUrl
                         : '',
@@ -635,7 +636,7 @@ class _OrderSuccessScreenState extends ConsumerState<OrderSuccessScreen> {
   // IMAGE
   // ---------------------------------------------------------------------------
 
-  Widget _orderedItemImage(String imageUrl) {
+  Widget _orderedItemImage(BuildContext context, String imageUrl) {
     if (imageUrl.trim().isEmpty) {
       return Container(
         color: AppColors.surfaceLight,
@@ -650,6 +651,10 @@ class _OrderSuccessScreenState extends ConsumerState<OrderSuccessScreen> {
     return CachedNetworkImage(
       imageUrl: imageUrl,
       fit: BoxFit.cover,
+      memCacheWidth:
+          (context.h(140) * MediaQuery.devicePixelRatioOf(context)).round(),
+      memCacheHeight:
+          (context.h(140) * MediaQuery.devicePixelRatioOf(context)).round(),
       placeholder: (_, __) => Container(
         color: AppColors.surfaceLight,
       ),
