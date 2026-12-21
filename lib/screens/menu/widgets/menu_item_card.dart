@@ -217,20 +217,29 @@ class MenuItemCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final cart = ref.watch(cartControllerProvider);
-    final productLines =
-        cart.where((item) => item.product.id == product.id).toList();
-    final quantity = productLines.fold<int>(
-      0,
-      (currentQuantity, item) => currentQuantity + item.quantity,
+    final productCartState = ref.watch(
+      cartControllerProvider.select((cart) {
+        final productLines =
+            cart.where((item) => item.product.id == product.id).toList();
+        final quantity = productLines.fold<int>(
+          0,
+          (currentQuantity, item) => currentQuantity + item.quantity,
+        );
+        final lastAddedLine = productLines.isEmpty
+            ? null
+            : productLines.reduce((a, b) {
+                if (a.selectedAt == null) return b;
+                if (b.selectedAt == null) return a;
+                return a.selectedAt!.isAfter(b.selectedAt!) ? a : b;
+              });
+
+        return (
+          quantity: quantity,
+          lastAddedLineKey: lastAddedLine?.lineKey,
+        );
+      }),
     );
-    final lastAddedLine = productLines.isEmpty
-        ? null
-        : productLines.reduce((a, b) {
-            if (a.selectedAt == null) return b;
-            if (b.selectedAt == null) return a;
-            return a.selectedAt!.isAfter(b.selectedAt!) ? a : b;
-          });
+    final lastAddedLineKey = productCartState.lastAddedLineKey;
 
     void add() {
       if (!product.hasSizes) {
@@ -259,17 +268,19 @@ class MenuItemCard extends ConsumerWidget {
       ),
       footerAction: showCartControl
           ? CartQuantityControl(
-              quantity: quantity,
+              quantity: productCartState.quantity,
               addButtonWidth: 96,
               addButtonHeight: 38,
               onAdd: add,
-              onDecrease: lastAddedLine == null
+              onDecrease: lastAddedLineKey == null
                   ? () {}
                   : () async {
                       try {
                         await ref
                             .read(cartControllerProvider.notifier)
-                            .decrementQuantity(lastAddedLine.lineKey);
+                            .decrementQuantity(
+                              lastAddedLineKey,
+                            );
                       } catch (error, stackTrace) {
                         if (context.mounted) {
                           final exception = ErrorHandler.handle(

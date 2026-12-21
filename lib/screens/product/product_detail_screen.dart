@@ -36,10 +36,10 @@ class ProductDetailScreen extends ConsumerStatefulWidget {
 
 class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
   final _notesController = TextEditingController();
-  bool _descExpanded = false;
-  int _selectedQuantity = 1;
-  int _selectedImageIndex = 0;
-  String? _selectedSizeName;
+  final ValueNotifier<bool> _descExpanded = ValueNotifier(false);
+  final ValueNotifier<int> _selectedQuantity = ValueNotifier(1);
+  final ValueNotifier<int> _selectedImageIndex = ValueNotifier(0);
+  final ValueNotifier<String?> _selectedSizeName = ValueNotifier(null);
   dynamic get _product => widget.product;
 
   @override
@@ -47,7 +47,7 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
     super.initState();
     final sizes = _sizes;
     if (sizes.isNotEmpty) {
-      _selectedSizeName = sizes
+      _selectedSizeName.value = sizes
           .reduce(
             (a, b) => a.price <= b.price ? a : b,
           )
@@ -59,13 +59,17 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
   void didUpdateWidget(covariant ProductDetailScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.product != oldWidget.product) {
-      _selectedImageIndex = 0;
+      _selectedImageIndex.value = 0;
     }
   }
 
   @override
   void dispose() {
     _notesController.dispose();
+    _descExpanded.dispose();
+    _selectedQuantity.dispose();
+    _selectedImageIndex.dispose();
+    _selectedSizeName.dispose();
     super.dispose();
   }
 
@@ -113,7 +117,7 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
 
   double get _selectedPrice {
     try {
-      return (_product as MenuItemModel).priceForSize(_selectedSizeName);
+      return (_product as MenuItemModel).priceForSize(_selectedSizeName.value);
     } catch (_) {
       return _price;
     }
@@ -227,10 +231,11 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
     try {
       await ref.read(cartControllerProvider.notifier).addProduct(
             _product,
-            quantity:
-                widget.isCartAddOn || _sizes.isNotEmpty ? _selectedQuantity : 1,
+            quantity: widget.isCartAddOn || _sizes.isNotEmpty
+                ? _selectedQuantity.value
+                : 1,
             notes: widget.isCartAddOn ? _notesController.text : '',
-            selectedSize: _selectedSizeName,
+            selectedSize: _selectedSizeName.value,
           );
     } catch (error, stackTrace) {
       if (!mounted) return;
@@ -257,20 +262,6 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
     final heroHeight = MediaQuery.sizeOf(context).height * 0.32;
     final galleryImages = _galleryImages;
     final hasImage = galleryImages.isNotEmpty;
-    final cartItems = ref.watch(cartControllerProvider);
-    final cartItemIndex = cartItems.indexWhere(
-      (item) =>
-          item.product.id == _productId &&
-          item.selectedSize == _selectedSizeName,
-    );
-    final cartQuantity =
-        cartItemIndex < 0 ? 0 : cartItems[cartItemIndex].quantity;
-    final selectedLineKey =
-        cartItemIndex < 0 ? _productId : cartItems[cartItemIndex].lineKey;
-    final isInCart = cartQuantity > 0;
-    final showQuantityControl =
-        isInCart || widget.isCartAddOn || _sizes.isNotEmpty;
-    final displayedQuantity = isInCart ? cartQuantity : _selectedQuantity;
     final description = _description;
     final ingredients = _ingredients;
     final tags = _tags;
@@ -301,9 +292,8 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                             physics: galleryImages.length > 1
                                 ? const PageScrollPhysics()
                                 : const NeverScrollableScrollPhysics(),
-                            onPageChanged: (index) {
-                              setState(() => _selectedImageIndex = index);
-                            },
+                            onPageChanged: (index) =>
+                                _selectedImageIndex.value = index,
                             itemBuilder: (context, index) {
                               return CachedNetworkImage(
                                 imageUrl: galleryImages[index],
@@ -354,37 +344,41 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                             bottom: context.h(16),
                             left: 0,
                             right: 0,
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: List.generate(
-                                galleryImages.length,
-                                (index) {
-                                  final isSelected =
-                                      index == _selectedImageIndex;
-                                  return Semantics(
-                                    label:
-                                        'Image ${index + 1} of ${galleryImages.length}',
-                                    selected: isSelected,
-                                    child: AnimatedContainer(
-                                      key: Key(
-                                        'product-image-indicator-$index',
-                                      ),
-                                      duration:
-                                          const Duration(milliseconds: 180),
-                                      margin: EdgeInsets.symmetric(
-                                        horizontal: context.w(3),
-                                      ),
-                                      width: context.w(isSelected ? 8 : 7),
-                                      height: context.w(7),
-                                      decoration: BoxDecoration(
-                                        color: Colors.white.withValues(
-                                          alpha: isSelected ? 1 : 0.55,
+                            child: ValueListenableBuilder<int>(
+                              valueListenable: _selectedImageIndex,
+                              builder: (context, selectedImageIndex, _) => Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: List.generate(
+                                  galleryImages.length,
+                                  (index) {
+                                    final isSelected =
+                                        index == selectedImageIndex;
+                                    return Semantics(
+                                      label:
+                                          'Image ${index + 1} of ${galleryImages.length}',
+                                      selected: isSelected,
+                                      child: AnimatedContainer(
+                                        key: Key(
+                                          'product-image-indicator-$index',
                                         ),
-                                        borderRadius: BorderRadius.circular(20),
+                                        duration:
+                                            const Duration(milliseconds: 180),
+                                        margin: EdgeInsets.symmetric(
+                                          horizontal: context.w(3),
+                                        ),
+                                        width: context.w(isSelected ? 8 : 7),
+                                        height: context.w(7),
+                                        decoration: BoxDecoration(
+                                          color: Colors.white.withValues(
+                                            alpha: isSelected ? 1 : 0.55,
+                                          ),
+                                          borderRadius:
+                                              BorderRadius.circular(20),
+                                        ),
                                       ),
-                                    ),
-                                  );
-                                },
+                                    );
+                                  },
+                                ),
                               ),
                             ),
                           ),
@@ -420,10 +414,13 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                           style: AppTextStyles.h1(context),
                         ),
                         SizedBox(height: context.h(6)),
-                        Text(
-                          '₹${_selectedPrice.toStringAsFixed(2)}',
-                          style: AppTextStyles.h2(context)
-                              .copyWith(color: AppColors.primaryRedDark),
+                        ValueListenableBuilder<String?>(
+                          valueListenable: _selectedSizeName,
+                          builder: (context, _, __) => Text(
+                            '₹${_selectedPrice.toStringAsFixed(2)}',
+                            style: AppTextStyles.h2(context)
+                                .copyWith(color: AppColors.primaryRedDark),
+                          ),
                         ),
 
                         SizedBox(height: context.h(16)),
@@ -433,19 +430,21 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                         if (_sizes.isNotEmpty) ...[
                           Text('Size', style: AppTextStyles.h3(context)),
                           SizedBox(height: context.h(10)),
-                          Wrap(
-                            spacing: context.w(8),
-                            runSpacing: context.h(8),
-                            children: _sizes.map((size) {
-                              final selected = size.name == _selectedSizeName;
-                              return ProductSizeChip(
-                                size: size,
-                                selected: selected,
-                                onSelected: () => setState(
-                                  () => _selectedSizeName = size.name,
-                                ),
-                              );
-                            }).toList(),
+                          ValueListenableBuilder<String?>(
+                            valueListenable: _selectedSizeName,
+                            builder: (context, selectedSize, _) => Wrap(
+                              spacing: context.w(8),
+                              runSpacing: context.h(8),
+                              children: _sizes.map((size) {
+                                final selected = size.name == selectedSize;
+                                return ProductSizeChip(
+                                  size: size,
+                                  selected: selected,
+                                  onSelected: () =>
+                                      _selectedSizeName.value = size.name,
+                                );
+                              }).toList(),
+                            ),
                           ),
                           if (description.isNotEmpty)
                             SizedBox(height: context.h(16)),
@@ -457,27 +456,39 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                             style: AppTextStyles.h3(context),
                           ),
                           SizedBox(height: context.h(8)),
-                          Text(
-                            description,
-                            maxLines: _descExpanded ? null : 3,
-                            overflow: _descExpanded
-                                ? TextOverflow.visible
-                                : TextOverflow.ellipsis,
-                            style: AppTextStyles.body(context).copyWith(
-                                color: AppColors.textMuted, height: 1.45),
-                          ),
-                          if (showDescriptionToggle) ...[
-                            SizedBox(height: context.h(4)),
-                            GestureDetector(
-                              onTap: () => setState(
-                                  () => _descExpanded = !_descExpanded),
-                              child: Text(
-                                _descExpanded ? 'Show less' : 'Read more',
-                                style: AppTextStyles.bodySemi(context)
-                                    .copyWith(color: AppColors.primaryRedDark),
-                              ),
+                          ValueListenableBuilder<bool>(
+                            valueListenable: _descExpanded,
+                            builder: (context, isExpanded, _) => Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  description,
+                                  maxLines: isExpanded ? null : 3,
+                                  overflow: isExpanded
+                                      ? TextOverflow.visible
+                                      : TextOverflow.ellipsis,
+                                  style: AppTextStyles.body(context).copyWith(
+                                    color: AppColors.textMuted,
+                                    height: 1.45,
+                                  ),
+                                ),
+                                if (showDescriptionToggle) ...[
+                                  SizedBox(height: context.h(4)),
+                                  GestureDetector(
+                                    onTap: () => _descExpanded.value =
+                                        !_descExpanded.value,
+                                    child: Text(
+                                      isExpanded ? 'Show less' : 'Read more',
+                                      style: AppTextStyles.bodySemi(context)
+                                          .copyWith(
+                                        color: AppColors.primaryRedDark,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
                             ),
-                          ],
+                          ),
                         ],
 
                         if (tags.isNotEmpty) ...[
@@ -602,121 +613,154 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
           ),
 
           // ── Sticky qty + Add ────────────────────────────────────────
-          Container(
-            padding: EdgeInsets.fromLTRB(
-              context.screenGutter,
-              context.h(10),
-              context.screenGutter,
-              context.h(10) + MediaQuery.paddingOf(context).bottom,
-            ),
-            decoration: const BoxDecoration(
-              color: AppColors.background,
-              border: Border(
-                top: BorderSide(color: AppColors.border),
-              ),
-            ),
-            child: Row(
-              children: [
-                if (showQuantityControl) ...[
-                  Container(
-                    width: context.w(172),
-                    height: context.h(56),
-                    padding: EdgeInsets.symmetric(horizontal: context.w(4)),
-                    decoration: BoxDecoration(
-                      color: AppColors.surfaceLight,
-                      borderRadius: BorderRadius.circular(context.w(50)),
+          ValueListenableBuilder<String?>(
+            valueListenable: _selectedSizeName,
+            builder: (context, selectedSize, _) => Consumer(
+              builder: (context, ref, _) {
+                final cartLine = ref.watch(
+                  cartControllerProvider.select((cart) {
+                    for (final item in cart) {
+                      if (item.product.id == _productId &&
+                          item.selectedSize == selectedSize) {
+                        return (
+                          quantity: item.quantity,
+                          lineKey: item.lineKey,
+                        );
+                      }
+                    }
+                    return (quantity: 0, lineKey: _productId);
+                  }),
+                );
+                final cartQuantity = cartLine.quantity;
+                final selectedLineKey = cartLine.lineKey;
+                final isInCart = cartQuantity > 0;
+                final showQuantityControl =
+                    isInCart || widget.isCartAddOn || _sizes.isNotEmpty;
+
+                return Container(
+                  padding: EdgeInsets.fromLTRB(
+                    context.screenGutter,
+                    context.h(10),
+                    context.screenGutter,
+                    context.h(10) + MediaQuery.paddingOf(context).bottom,
+                  ),
+                  decoration: const BoxDecoration(
+                    color: AppColors.background,
+                    border: Border(
+                      top: BorderSide(color: AppColors.border),
                     ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.max,
-                      children: [
-                        _qtyIcon(
-                          context,
-                          Icons.remove,
-                          () async {
-                            if (isInCart) {
-                              try {
-                                await ref
-                                    .read(cartControllerProvider.notifier)
-                                    .decrementQuantity(selectedLineKey);
-                              } catch (error, stackTrace) {
-                                if (context.mounted) {
-                                  final exception = ErrorHandler.handle(
-                                    error,
-                                    stackTrace: stackTrace,
-                                    context: 'Product details',
-                                    operation: 'decrease cart quantity',
-                                  );
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(exception.message),
+                  ),
+                  child: Row(
+                    children: [
+                      if (showQuantityControl) ...[
+                        Container(
+                          width: context.w(172),
+                          height: context.h(56),
+                          padding:
+                              EdgeInsets.symmetric(horizontal: context.w(4)),
+                          decoration: BoxDecoration(
+                            color: AppColors.surfaceLight,
+                            borderRadius: BorderRadius.circular(context.w(50)),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.max,
+                            children: [
+                              _qtyIcon(
+                                context,
+                                Icons.remove,
+                                () async {
+                                  if (isInCart) {
+                                    try {
+                                      await ref
+                                          .read(cartControllerProvider.notifier)
+                                          .decrementQuantity(selectedLineKey);
+                                    } catch (error, stackTrace) {
+                                      if (context.mounted) {
+                                        final exception = ErrorHandler.handle(
+                                          error,
+                                          stackTrace: stackTrace,
+                                          context: 'Product details',
+                                          operation: 'decrease cart quantity',
+                                        );
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(
+                                          SnackBar(
+                                            content: Text(exception.message),
+                                          ),
+                                        );
+                                      }
+                                    }
+                                  } else {
+                                    _selectedQuantity.value =
+                                        (_selectedQuantity.value - 1)
+                                            .clamp(1, 99);
+                                  }
+                                },
+                              ),
+                              Expanded(
+                                child: Center(
+                                  child: ValueListenableBuilder<int>(
+                                    valueListenable: _selectedQuantity,
+                                    builder: (context, selectedQuantity, _) =>
+                                        Text(
+                                      '${isInCart ? cartQuantity : selectedQuantity}',
+                                      style:
+                                          AppTextStyles.bodyLargeSemi(context),
                                     ),
-                                  );
-                                }
-                              }
-                            } else {
-                              setState(() {
-                                _selectedQuantity =
-                                    (_selectedQuantity - 1).clamp(1, 99);
-                              });
-                            }
-                          },
-                        ),
-                        Expanded(
-                          child: Center(
-                            child: Text(
-                              '$displayedQuantity',
-                              style: AppTextStyles.bodyLargeSemi(context),
-                            ),
+                                  ),
+                                ),
+                              ),
+                              _qtyIcon(
+                                context,
+                                Icons.add,
+                                () async {
+                                  if (isInCart) {
+                                    try {
+                                      await ref
+                                          .read(cartControllerProvider.notifier)
+                                          .incrementQuantity(selectedLineKey);
+                                    } catch (error, stackTrace) {
+                                      if (context.mounted) {
+                                        final exception = ErrorHandler.handle(
+                                          error,
+                                          stackTrace: stackTrace,
+                                          context: 'Product details',
+                                          operation: 'increase cart quantity',
+                                        );
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(
+                                          SnackBar(
+                                            content: Text(exception.message),
+                                          ),
+                                        );
+                                      }
+                                    }
+                                  } else {
+                                    _selectedQuantity.value =
+                                        (_selectedQuantity.value + 1)
+                                            .clamp(1, 99);
+                                  }
+                                },
+                              ),
+                            ],
                           ),
                         ),
-                        _qtyIcon(
-                          context,
-                          Icons.add,
-                          () async {
-                            if (isInCart) {
-                              try {
-                                await ref
-                                    .read(cartControllerProvider.notifier)
-                                    .incrementQuantity(selectedLineKey);
-                              } catch (error, stackTrace) {
-                                if (context.mounted) {
-                                  final exception = ErrorHandler.handle(
-                                    error,
-                                    stackTrace: stackTrace,
-                                    context: 'Product details',
-                                    operation: 'increase cart quantity',
-                                  );
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(exception.message),
-                                    ),
-                                  );
-                                }
-                              }
-                            } else {
-                              setState(() {
-                                _selectedQuantity =
-                                    (_selectedQuantity + 1).clamp(1, 99);
-                              });
-                            }
-                          },
-                        ),
+                        SizedBox(width: context.w(8)),
                       ],
-                    ),
+                      // Add once, then offer checkout while the item is in cart.
+                      Expanded(
+                        child: CustomButton(
+                          label: isInCart ? 'Checkout' : 'Add',
+                          trailingIcon: isInCart ? Icons.arrow_forward : null,
+                          onPressed: isInCart
+                              ? () => context.push(AppRoutes.checkout)
+                              : _addToCart,
+                        ),
+                      ),
+                    ],
                   ),
-                  SizedBox(width: context.w(8)),
-                ],
-                // Add once, then offer checkout while the item is in cart.
-                Expanded(
-                  child: CustomButton(
-                    label: isInCart ? 'Checkout' : 'Add',
-                    trailingIcon: isInCart ? Icons.arrow_forward : null,
-                    onPressed: isInCart
-                        ? () => context.push(AppRoutes.checkout)
-                        : _addToCart,
-                  ),
-                ),
-              ],
+                );
+              },
             ),
           ),
         ],

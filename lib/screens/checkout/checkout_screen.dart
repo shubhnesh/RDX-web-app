@@ -292,6 +292,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       if (kDebugMode) {
         debugPrint('[Checkout] Calling createUserOrder.');
       }
+      final orderCreationTimer = Stopwatch()..start();
       final order = await ref.read(orderControllerProvider.notifier).placeOrder(
             items: itemsWithImage,
             couponCode: couponCode,
@@ -307,7 +308,10 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
             rewardPointsToUse: rewardPointsToUse,
           );
       if (kDebugMode) {
-        debugPrint('[Checkout] Order creation succeeded.');
+        debugPrint(
+          '[Checkout] Order creation succeeded in '
+          '${orderCreationTimer.elapsedMilliseconds} ms.',
+        );
       }
       ref.read(claimedFreeItemsProvider.notifier).state = const [];
 

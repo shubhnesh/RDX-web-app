@@ -312,64 +312,6 @@ class _HomeTabState extends ConsumerState<HomeTab> {
 
   @override
   Widget build(BuildContext context) {
-    // Preload the full catalog so Quick Pick sheets open with data ready.
-    final allProductsAsync = ref.watch(productsProvider);
-    final productsAsync = ref.watch(popularProductsProvider);
-    final topSellingProductsAsync = ref.watch(topSellingProductsProvider);
-    final categoriesAsync = ref.watch(categoriesProvider);
-    final couponsAsync = ref.watch(couponsProvider);
-    final offersAsync = ref.watch(offersProvider);
-    final addressesAsync = ref.watch(addressControllerProvider);
-    final rewardWalletAsync = ref.watch(rewardWalletProvider(0));
-    final serverProgressAsync = ref.watch(serverCartOfferProgressProvider);
-    final selectedQuickPick = ref.watch(menuProvider);
-    final hasCartOffer = ref.watch(cartProgressOfferProvider) != null;
-
-    final isLoadingInitialData =
-        (productsAsync.isLoading && !productsAsync.hasValue) ||
-            (topSellingProductsAsync.isLoading &&
-                !topSellingProductsAsync.hasValue) ||
-            (categoriesAsync.isLoading && !categoriesAsync.hasValue) ||
-            (couponsAsync.isLoading && !couponsAsync.hasValue) ||
-            (offersAsync.isLoading && !offersAsync.hasValue) ||
-            (addressesAsync.isLoading && !addressesAsync.hasValue) ||
-            (rewardWalletAsync.isLoading && !rewardWalletAsync.hasValue);
-    if (isLoadingInitialData) {
-      return const FadeRiseSwitcher(
-        child: HomeScreenShimmer(key: ValueKey('home-screen-loading')),
-      );
-    }
-
-    final screenError = screenErrorForValues(
-      values: <AsyncValue<dynamic>>[
-        allProductsAsync,
-        productsAsync,
-        topSellingProductsAsync,
-        categoriesAsync,
-        couponsAsync,
-        offersAsync,
-        addressesAsync,
-        rewardWalletAsync,
-        serverProgressAsync,
-      ],
-      onRetry: () {
-        ref.invalidate(productsProvider);
-        ref.invalidate(topSellingProductsProvider);
-        ref.invalidate(categoriesProvider);
-        ref.invalidate(couponsProvider);
-        ref.invalidate(offersProvider);
-        ref.invalidate(addressControllerProvider);
-        ref.invalidate(rewardWalletProvider(0));
-        ref.invalidate(serverCartOfferProgressProvider);
-      },
-    );
-    if (screenError != null) {
-      return Scaffold(
-        backgroundColor: AppColors.background,
-        body: screenError,
-      );
-    }
-
     final videoHeight = context.h(320);
     final overlap = context.h(6);
     final headerHeight = MediaQuery.paddingOf(context).top + context.h(56);
@@ -405,33 +347,36 @@ class _HomeTabState extends ConsumerState<HomeTab> {
               subtitle: 'Tasty favorites loved by everyone.',
             ),
             SizedBox(height: context.h(14)),
-            FadeRiseSwitcher(
-              child: productsAsync.when(
-                data: (products) {
-                  if (products.isEmpty) {
-                    return Padding(
-                      padding: EdgeInsets.symmetric(vertical: context.h(32)),
-                      child: Center(
-                        child: Text(
-                          'No popular items yet',
-                          style: AppTextStyles.body(context)
-                              .copyWith(color: AppColors.textMuted),
+            Consumer(
+              builder: (context, ref, _) => FadeRiseSwitcher(
+                child: ref.watch(popularProductsProvider).when(
+                      data: (products) {
+                        if (products.isEmpty) {
+                          return Padding(
+                            padding:
+                                EdgeInsets.symmetric(vertical: context.h(32)),
+                            child: Center(
+                              child: Text(
+                                'No popular items yet',
+                                style: AppTextStyles.body(context)
+                                    .copyWith(color: AppColors.textMuted),
+                              ),
+                            ),
+                          );
+                        }
+                        return _buildProductList(context, products);
+                      },
+                      loading: () => const HomeProductCarouselLoadingShimmer(),
+                      error: (_, __) => Padding(
+                        padding: EdgeInsets.symmetric(vertical: context.h(40)),
+                        child: Center(
+                          child: Text(
+                            'Something went wrong',
+                            style: AppTextStyles.body(context),
+                          ),
                         ),
                       ),
-                    );
-                  }
-                  return _buildProductList(context, products);
-                },
-                loading: () => const HomeProductCarouselLoadingShimmer(),
-                error: (_, __) => Padding(
-                  padding: EdgeInsets.symmetric(vertical: context.h(40)),
-                  child: Center(
-                    child: Text(
-                      'Something went wrong',
-                      style: AppTextStyles.body(context),
                     ),
-                  ),
-                ),
               ),
             ),
             SizedBox(height: context.h(36)),
@@ -451,43 +396,46 @@ class _HomeTabState extends ConsumerState<HomeTab> {
               subtitle: 'This week\'s most-loved dishes.',
             ),
             SizedBox(height: context.h(14)),
-            FadeRiseSwitcher(
-              child: topSellingProductsAsync.when(
-                data: (products) {
-                  if (products.isEmpty) {
-                    return Padding(
-                      padding: EdgeInsets.symmetric(vertical: context.h(24)),
-                      child: Center(
-                        child: Text(
-                          'Top sellers will appear after orders are placed.',
-                          textAlign: TextAlign.center,
-                          style: AppTextStyles.body(context)
-                              .copyWith(color: AppColors.textMuted),
+            Consumer(
+              builder: (context, ref, _) => FadeRiseSwitcher(
+                child: ref.watch(topSellingProductsProvider).when(
+                      data: (products) {
+                        if (products.isEmpty) {
+                          return Padding(
+                            padding:
+                                EdgeInsets.symmetric(vertical: context.h(24)),
+                            child: Center(
+                              child: Text(
+                                'Top sellers will appear after orders are placed.',
+                                textAlign: TextAlign.center,
+                                style: AppTextStyles.body(context)
+                                    .copyWith(color: AppColors.textMuted),
+                              ),
+                            ),
+                          );
+                        }
+                        return _buildTopSellingProducts(context, products);
+                      },
+                      loading: () => const HomeProductCarouselLoadingShimmer(),
+                      error: (_, __) => Padding(
+                        padding: EdgeInsets.symmetric(vertical: context.h(20)),
+                        child: Center(
+                          child: Column(
+                            children: [
+                              Text(
+                                'Could not load top sellers.',
+                                style: AppTextStyles.body(context),
+                              ),
+                              TextButton(
+                                onPressed: () =>
+                                    ref.invalidate(topSellingProductsProvider),
+                                child: const Text('Retry'),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
-                    );
-                  }
-                  return _buildTopSellingProducts(context, products);
-                },
-                loading: () => const HomeProductCarouselLoadingShimmer(),
-                error: (_, __) => Padding(
-                  padding: EdgeInsets.symmetric(vertical: context.h(20)),
-                  child: Center(
-                    child: Column(
-                      children: [
-                        Text(
-                          'Could not load top sellers.',
-                          style: AppTextStyles.body(context),
-                        ),
-                        TextButton(
-                          onPressed: () =>
-                              ref.invalidate(topSellingProductsProvider),
-                          child: const Text('Retry'),
-                        ),
-                      ],
                     ),
-                  ),
-                ),
               ),
             ),
             SizedBox(height: context.h(36)),
@@ -497,40 +445,46 @@ class _HomeTabState extends ConsumerState<HomeTab> {
       FadeRiseIn(
         key: const ValueKey('combos-section'),
         delay: const Duration(milliseconds: 160),
-        child: _buildCategoryProductsSection(
-          context,
-          productsAsync: allProductsAsync,
-          title: 'Combo Cravings',
-          subtitle: 'The perfect pairings for every craving.',
-          categoryMatch: 'combo',
-          icon: Icons.lunch_dining_rounded,
-          onExplore: () => _exploreMenu(category: 'Combos'),
+        child: Consumer(
+          builder: (context, ref, _) => _buildCategoryProductsSection(
+            context,
+            productsAsync: ref.watch(productsProvider),
+            title: 'Combo Cravings',
+            subtitle: 'The perfect pairings for every craving.',
+            categoryMatch: 'combo',
+            icon: Icons.lunch_dining_rounded,
+            onExplore: () => _exploreMenu(category: 'Combos'),
+          ),
         ),
       ),
       FadeRiseIn(
         key: const ValueKey('shakes-section'),
         delay: const Duration(milliseconds: 80),
-        child: _buildCategoryProductsSection(
-          context,
-          productsAsync: allProductsAsync,
-          title: 'Shakes',
-          subtitle: 'Cool, creamy sips for every mood.',
-          categoryMatch: 'shake',
-          icon: Icons.local_cafe_rounded,
-          onExplore: () => _exploreMenu(category: 'Shakes'),
+        child: Consumer(
+          builder: (context, ref, _) => _buildCategoryProductsSection(
+            context,
+            productsAsync: ref.watch(productsProvider),
+            title: 'Shakes',
+            subtitle: 'Cool, creamy sips for every mood.',
+            categoryMatch: 'shake',
+            icon: Icons.local_cafe_rounded,
+            onExplore: () => _exploreMenu(category: 'Shakes'),
+          ),
         ),
       ),
       FadeRiseIn(
         key: const ValueKey('starters-section'),
         delay: const Duration(milliseconds: 160),
-        child: _buildCategoryProductsSection(
-          context,
-          productsAsync: allProductsAsync,
-          title: 'Starters',
-          subtitle: 'Kick off your meal with a delicious bite.',
-          categoryMatch: 'starter',
-          icon: Icons.restaurant_rounded,
-          onExplore: () => _exploreMenu(category: 'Starters'),
+        child: Consumer(
+          builder: (context, ref, _) => _buildCategoryProductsSection(
+            context,
+            productsAsync: ref.watch(productsProvider),
+            title: 'Starters',
+            subtitle: 'Kick off your meal with a delicious bite.',
+            categoryMatch: 'starter',
+            icon: Icons.restaurant_rounded,
+            onExplore: () => _exploreMenu(category: 'Starters'),
+          ),
         ),
       ),
     ];
@@ -541,63 +495,73 @@ class _HomeTabState extends ConsumerState<HomeTab> {
       _totalSectionCount - _loadedSectionCount,
     );
 
-    return FadeRiseSwitcher(
-      child: SafeArea(
-        top: false,
-        bottom: false,
-        child: NotificationListener<ScrollNotification>(
-          onNotification: _onHomeScroll,
-          child: CustomScrollView(
-            slivers: [
-              SliverPersistentHeader(
-                pinned: true,
-                delegate: _HomeHeroHeaderDelegate(
-                  maxExtent: videoHeight,
-                  minExtent: headerHeight + overlap,
-                  builder: (context, shrinkOffset) => _buildHomeHero(
-                    context,
-                    ref: ref,
-                    shrinkOffset: shrinkOffset,
-                    videoHeight: videoHeight,
-                    collapsedExtent: headerHeight + overlap,
-                  ),
-                ),
-              ),
-              SliverToBoxAdapter(
-                child: FadeRiseIn(
-                  key: const ValueKey('quick-picks-section'),
-                  delay: Duration.zero,
-                  child: Transform.translate(
-                    offset: Offset(0, -overlap),
-                    child: _buildQuickPicksSection(
+    return _HomeScreenGate(
+      child: FadeRiseSwitcher(
+        child: SafeArea(
+          top: false,
+          bottom: false,
+          child: NotificationListener<ScrollNotification>(
+            onNotification: _onHomeScroll,
+            child: CustomScrollView(
+              slivers: [
+                SliverPersistentHeader(
+                  pinned: true,
+                  delegate: _HomeHeroHeaderDelegate(
+                    maxExtent: videoHeight,
+                    minExtent: headerHeight + overlap,
+                    builder: (context, shrinkOffset) => _buildHomeHero(
                       context,
-                      ref,
-                      categoriesAsync,
-                      selectedQuickPick,
+                      shrinkOffset: shrinkOffset,
+                      videoHeight: videoHeight,
+                      collapsedExtent: headerHeight + overlap,
                     ),
                   ),
                 ),
-              ),
-              SliverPadding(
-                padding: EdgeInsets.fromLTRB(
-                  context.screenGutter,
-                  0,
-                  context.screenGutter,
-                  context.h(72) + (hasCartOffer ? context.h(60) : 0),
-                ),
-                sliver: SliverList(
-                  delegate: SliverChildListDelegate([
-                    ...contentSections.take(visibleProductSectionCount),
-                    for (var index = 0;
-                        index < remainingSectionShimmers;
-                        index++)
-                      _HomeSectionLoadingShimmer(
-                        key: ValueKey('home-section-shimmer-$index'),
+                SliverToBoxAdapter(
+                  child: FadeRiseIn(
+                    key: const ValueKey('quick-picks-section'),
+                    delay: Duration.zero,
+                    child: Transform.translate(
+                      offset: Offset(0, -overlap),
+                      child: Consumer(
+                        builder: (context, ref, _) => _buildQuickPicksSection(
+                          context,
+                          ref,
+                          ref.watch(categoriesProvider),
+                          ref.watch(menuProvider),
+                        ),
                       ),
-                  ]),
+                    ),
+                  ),
                 ),
-              ),
-            ],
+                SliverPadding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: context.screenGutter,
+                  ),
+                  sliver: SliverList(
+                    delegate: SliverChildListDelegate([
+                      ...contentSections.take(visibleProductSectionCount),
+                      for (var index = 0;
+                          index < remainingSectionShimmers;
+                          index++)
+                        _HomeSectionLoadingShimmer(
+                          key: ValueKey('home-section-shimmer-$index'),
+                        ),
+                    ]),
+                  ),
+                ),
+                Consumer(
+                  builder: (context, ref, _) => SliverToBoxAdapter(
+                    child: SizedBox(
+                      height: context.h(72) +
+                          (ref.watch(cartProgressOfferProvider) != null
+                              ? context.h(60)
+                              : 0),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -606,7 +570,6 @@ class _HomeTabState extends ConsumerState<HomeTab> {
 
   Widget _buildHomeHero(
     BuildContext context, {
-    required WidgetRef ref,
     required double shrinkOffset,
     required double videoHeight,
     required double collapsedExtent,
@@ -614,18 +577,6 @@ class _HomeTabState extends ConsumerState<HomeTab> {
     final collapseRange = math.max(videoHeight - collapsedExtent, 1);
     final collapseProgress =
         (shrinkOffset / collapseRange).clamp(0.0, 1.0).toDouble();
-    final addresses = ref.watch(addressControllerProvider).valueOrNull ??
-        const <AddressModel>[];
-    final defaultAddresses =
-        addresses.where((address) => address.isDefault).toList();
-    final selectedAddress = ref.watch(selectedAddressProvider) ??
-        (defaultAddresses.isNotEmpty
-            ? defaultAddresses.first
-            : addresses.isEmpty
-                ? null
-                : addresses.first);
-    final rewardWallet = ref.watch(rewardWalletProvider(0));
-    final isHomeVisible = ref.watch(homeScreenVisibleProvider);
 
     return Stack(
       clipBehavior: Clip.hardEdge,
@@ -636,8 +587,11 @@ class _HomeTabState extends ConsumerState<HomeTab> {
           right: 0,
           child: SizedBox(
             height: videoHeight,
-            child: VideoPromoCarousel(
-              isActive: collapseProgress < 1 && isHomeVisible,
+            child: Consumer(
+              builder: (context, ref, _) => VideoPromoCarousel(
+                isActive: collapseProgress < 1 &&
+                    ref.watch(homeScreenVisibleProvider),
+              ),
             ),
           ),
         ),
@@ -671,14 +625,33 @@ class _HomeTabState extends ConsumerState<HomeTab> {
                 padding: EdgeInsets.symmetric(
                   horizontal: context.screenGutter,
                 ),
-                child: RdxHeader(
-                  address: selectedAddress,
-                  rewardWallet: rewardWallet,
-                  onAddressTap: () => _openAddressSelector(context, ref),
-                  onRewardsTap: () => context.push(AppRoutes.rewards),
-                  onNotificationsTap: () =>
-                      context.push(AppRoutes.notifications),
-                  transparent: true,
+                child: Consumer(
+                  builder: (context, ref, _) {
+                    final addresses =
+                        ref.watch(addressControllerProvider).valueOrNull ??
+                            const <AddressModel>[];
+                    final defaultAddresses = addresses
+                        .where((address) => address.isDefault)
+                        .toList();
+                    final selectedAddress =
+                        ref.watch(selectedAddressProvider) ??
+                            (defaultAddresses.isNotEmpty
+                                ? defaultAddresses.first
+                                : addresses.isEmpty
+                                    ? null
+                                    : addresses.first);
+                    final rewardWallet = ref.watch(rewardWalletProvider(0));
+
+                    return RdxHeader(
+                      address: selectedAddress,
+                      rewardWallet: rewardWallet,
+                      onAddressTap: () => _openAddressSelector(context, ref),
+                      onRewardsTap: () => context.push(AppRoutes.rewards),
+                      onNotificationsTap: () =>
+                          context.push(AppRoutes.notifications),
+                      transparent: true,
+                    );
+                  },
                 ),
               ),
             ),
@@ -1021,6 +994,72 @@ class _HomeTabState extends ConsumerState<HomeTab> {
     List<ProductModel> products,
   ) {
     return _TopSellingProducts(products: products);
+  }
+}
+
+class _HomeScreenGate extends ConsumerWidget {
+  const _HomeScreenGate({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final allProductsAsync = ref.watch(productsProvider);
+    final productsAsync = ref.watch(popularProductsProvider);
+    final topSellingProductsAsync = ref.watch(topSellingProductsProvider);
+    final categoriesAsync = ref.watch(categoriesProvider);
+    final couponsAsync = ref.watch(couponsProvider);
+    final offersAsync = ref.watch(offersProvider);
+    final addressesAsync = ref.watch(addressControllerProvider);
+    final rewardWalletAsync = ref.watch(rewardWalletProvider(0));
+    final serverProgressAsync = ref.watch(serverCartOfferProgressProvider);
+
+    final isLoadingInitialData =
+        (productsAsync.isLoading && !productsAsync.hasValue) ||
+            (topSellingProductsAsync.isLoading &&
+                !topSellingProductsAsync.hasValue) ||
+            (categoriesAsync.isLoading && !categoriesAsync.hasValue) ||
+            (couponsAsync.isLoading && !couponsAsync.hasValue) ||
+            (offersAsync.isLoading && !offersAsync.hasValue) ||
+            (addressesAsync.isLoading && !addressesAsync.hasValue) ||
+            (rewardWalletAsync.isLoading && !rewardWalletAsync.hasValue);
+    if (isLoadingInitialData) {
+      return const FadeRiseSwitcher(
+        child: HomeScreenShimmer(key: ValueKey('home-screen-loading')),
+      );
+    }
+
+    final screenError = screenErrorForValues(
+      values: <AsyncValue<dynamic>>[
+        allProductsAsync,
+        productsAsync,
+        topSellingProductsAsync,
+        categoriesAsync,
+        couponsAsync,
+        offersAsync,
+        addressesAsync,
+        rewardWalletAsync,
+        serverProgressAsync,
+      ],
+      onRetry: () {
+        ref.invalidate(productsProvider);
+        ref.invalidate(topSellingProductsProvider);
+        ref.invalidate(categoriesProvider);
+        ref.invalidate(couponsProvider);
+        ref.invalidate(offersProvider);
+        ref.invalidate(addressControllerProvider);
+        ref.invalidate(rewardWalletProvider(0));
+        ref.invalidate(serverCartOfferProgressProvider);
+      },
+    );
+    if (screenError != null) {
+      return Scaffold(
+        backgroundColor: AppColors.background,
+        body: screenError,
+      );
+    }
+
+    return child;
   }
 }
 

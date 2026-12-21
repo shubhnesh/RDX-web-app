@@ -218,22 +218,33 @@ class RazorpayPaymentService {
     String callableName,
     Map<String, dynamic> data,
   ) async {
-    final user = await _refreshAuthToken();
+    final user = await _ensureAuthenticatedUser();
     final callable = _functions.httpsCallable(callableName);
+    final requestTimer = Stopwatch()..start();
     _log('$callableName request started.');
     try {
       final response = await callable.call(data);
-      _log('$callableName request succeeded.');
+      _log(
+        '$callableName request succeeded in '
+        '${requestTimer.elapsedMilliseconds} ms.',
+      );
       return response.data;
     } on FirebaseFunctionsException catch (error) {
       _logFunctionsFailure(callableName, error);
       if (error.code != 'unauthenticated') rethrow;
 
       _log('Refreshing authentication and retrying $callableName.');
-      await _refreshAuthToken(expectedUid: user.uid);
+      await _ensureAuthenticatedUser(
+        expectedUid: user.uid,
+        forceRefresh: true,
+      );
+      final retryTimer = Stopwatch()..start();
       try {
         final response = await callable.call(data);
-        _log('$callableName retry succeeded.');
+        _log(
+          '$callableName retry succeeded in '
+          '${retryTimer.elapsedMilliseconds} ms.',
+        );
         return response.data;
       } on FirebaseFunctionsException catch (retryError) {
         _logFunctionsFailure('$callableName retry', retryError);
@@ -242,8 +253,11 @@ class RazorpayPaymentService {
     }
   }
 
-  Future<User> _refreshAuthToken({String? expectedUid}) async {
-    _log('Refreshing Firebase authentication token.');
+  Future<User> _ensureAuthenticatedUser({
+    String? expectedUid,
+    bool forceRefresh = false,
+  }) async {
+    final timer = Stopwatch()..start();
     final user = _auth.currentUser;
     if (user == null) {
       throw StateError(
@@ -256,19 +270,27 @@ class RazorpayPaymentService {
       );
     }
 
-    final token = await user.getIdToken(true);
-    if (token == null || token.isEmpty) {
-      throw StateError(
-        'Firebase could not refresh your sign-in session. '
-        'Sign in again to complete payment.',
-      );
+    if (forceRefresh) {
+      _log('Refreshing Firebase authentication token after an auth failure.');
+      final token = await user.getIdToken(true);
+      if (token == null || token.isEmpty) {
+        throw StateError(
+          'Firebase could not refresh your sign-in session. '
+          'Sign in again to complete payment.',
+        );
+      }
     }
     if (_auth.currentUser?.uid != user.uid) {
       throw StateError(
         'Your sign-in session changed. Sign in again to complete payment.',
       );
     }
-    _log('Firebase authentication token refreshed.');
+    if (forceRefresh) {
+      _log(
+        'Firebase authentication token refreshed in '
+        '${timer.elapsedMilliseconds} ms.',
+      );
+    }
     return user;
   }
 

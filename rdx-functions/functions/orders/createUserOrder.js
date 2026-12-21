@@ -420,29 +420,6 @@ exports.createUserOrder = functions
     );
     if (existingOrder) return existingOrder;
 
-    // Redemption caps and reward availability are enforced from stored config.
-    const storedRewardConfiguration =
-      await readStoredRewardConfiguration();
-    const activeRewardConfig = {
-      enabled:
-        storedRewardConfiguration == null
-          ? rewardConfig.enabled !== false
-          : storedRewardConfiguration.enabled === true,
-      redeem: {
-        pointsToRupee: resolveRupeesPerPoint(
-          storedRewardConfiguration,
-          rewardConfig.redeem?.pointsToRupee
-        ),
-        minPoints: resolveMinimumPoints(
-          storedRewardConfiguration,
-          rewardConfig.redeem?.minPoints
-        ),
-        maxPointsPerOrder: resolveMaxPointsPerOrder(
-          storedRewardConfiguration,
-          rewardConfig.redeem?.maxPointsPerOrder
-        ),
-      },
-    };
     const {
       items = [],
       coupon_code = null,
@@ -496,8 +473,59 @@ exports.createUserOrder = functions
       );
     }
 
-    // 2. Fee settings (server-owned)
-    const feesSnap = await db.collection("settings").doc("fees").get();
+    const orderLines = items.map((line) => {
+      const productId = (line.product_id || line.menu_item_id || "")
+        .toString()
+        .trim();
+      const quantity = Number(line.quantity) || 0;
+      if (!productId || !Number.isInteger(quantity) || quantity <= 0) {
+        throw new functions.https.HttpsError(
+          "invalid-argument",
+          "Every item must have a valid product_id and positive integer quantity."
+        );
+      }
+
+      return {
+        line,
+        productId,
+        quantity,
+        size: line.size || line.selected_size || null,
+        notes: (line.notes || "").toString().trim() || null,
+      };
+    });
+    const productIds = [...new Set(orderLines.map(({ productId }) => productId))];
+
+    // Independent server-owned reads run concurrently before pricing.
+    const [storedRewardConfiguration, feesSnap, productSnapshots] =
+      await Promise.all([
+        readStoredRewardConfiguration(),
+        db.collection("settings").doc("fees").get(),
+        db.getAll(
+          ...productIds.map((productId) =>
+            db.collection("menu_items").doc(productId)
+          )
+        ),
+      ]);
+    const activeRewardConfig = {
+      enabled:
+        storedRewardConfiguration == null
+          ? rewardConfig.enabled !== false
+          : storedRewardConfiguration.enabled === true,
+      redeem: {
+        pointsToRupee: resolveRupeesPerPoint(
+          storedRewardConfiguration,
+          rewardConfig.redeem?.pointsToRupee
+        ),
+        minPoints: resolveMinimumPoints(
+          storedRewardConfiguration,
+          rewardConfig.redeem?.minPoints
+        ),
+        maxPointsPerOrder: resolveMaxPointsPerOrder(
+          storedRewardConfiguration,
+          rewardConfig.redeem?.maxPointsPerOrder
+        ),
+      },
+    };
     const fees = feesSnap.exists ? feesSnap.data() : {};
 
     // GST is ALWAYS applied (no toggle).
@@ -518,20 +546,20 @@ exports.createUserOrder = functions
       fees.long_distance_delivery === undefined
     ) {
       for (const id of ["restaurant", "config", "main", "general"]) {
-        const s = await db.collection("settings").doc(id).get();
-        if (s.exists) {
-          const d = s.data() || {};
+        const settingsSnapshot = await db.collection("settings").doc(id).get();
+        if (settingsSnapshot.exists) {
+          const settings = settingsSnapshot.data() || {};
           if (
             fees.late_night_delivery === undefined &&
-            d.late_night_delivery !== undefined
+            settings.late_night_delivery !== undefined
           ) {
-            lateNightDeliveryOn = d.late_night_delivery === true;
+            lateNightDeliveryOn = settings.late_night_delivery === true;
           }
           if (
             fees.long_distance_delivery === undefined &&
-            d.long_distance_delivery !== undefined
+            settings.long_distance_delivery !== undefined
           ) {
-            longDistanceDeliveryOn = d.long_distance_delivery === true;
+            longDistanceDeliveryOn = settings.long_distance_delivery === true;
           }
           break;
         }
@@ -544,28 +572,9 @@ exports.createUserOrder = functions
     const productCategories = new Map();
     const productsById = new Map();
 
-    for (const line of items) {
-      const productId = (line.product_id || line.menu_item_id || "")
-        .toString()
-        .trim();
-      const quantity = Number(line.quantity) || 0;
-      const size = line.size || line.selected_size || null;
-      const notes = (line.notes || "").toString().trim() || null;
-
-      if (!productId || !Number.isInteger(quantity) || quantity <= 0) {
-        throw new functions.https.HttpsError(
-          "invalid-argument",
-          "Every item must have a valid product_id and positive integer quantity."
-        );
-      }
-
-      const productSnap = await db.collection("menu_items").doc(productId).get();
-      if (!productSnap.exists) {
-        throw new functions.https.HttpsError(
-          "failed-precondition",
-          `Product ${productId} not found.`
-        );
-      }
+    for (const [index, productId] of productIds.entries()) {
+      const productSnap = productSnapshots[index];
+      if (!productSnap.exists) continue;
 
       const product = productSnap.data() || {};
       product.id = productId;
@@ -580,6 +589,16 @@ exports.createUserOrder = functions
           .trim(),
         name: (product.category || "").toString().trim(),
       });
+    }
+
+    for (const { line, productId, quantity, size, notes } of orderLines) {
+      const product = productsById.get(productId);
+      if (!product) {
+        throw new functions.https.HttpsError(
+          "failed-precondition",
+          `Product ${productId} not found.`
+        );
+      }
 
       // Support both field names used across admin / legacy data
       const available =
@@ -1001,14 +1020,32 @@ exports.createUserOrder = functions
           freeItemSizes: rewardPlan.freeItemSizes,
         };
 
+        const missingFreebieProductIds = [
+          ...new Set(
+            rewardPlan.freeItemIds.filter(
+              (productId) => !productsById.has(productId)
+            )
+          ),
+        ];
+        const freebieProductSnapshots = missingFreebieProductIds.length > 0
+          ? await db.getAll(
+              ...missingFreebieProductIds.map((productId) =>
+                db.collection("menu_items").doc(productId)
+              )
+            )
+          : [];
+        const freebieProductsById = new Map(
+          missingFreebieProductIds.map((productId, index) => [
+            productId,
+            freebieProductSnapshots[index],
+          ])
+        );
+
         for (const [index, productId] of rewardPlan.freeItemIds.entries()) {
           let product = productsById.get(productId);
           if (!product) {
-            const productSnapshot = await db
-              .collection("menu_items")
-              .doc(productId)
-              .get();
-            if (!productSnapshot.exists) {
+            const productSnapshot = freebieProductsById.get(productId);
+            if (!productSnapshot || !productSnapshot.exists) {
               throw new functions.https.HttpsError(
                 "failed-precondition",
                 "A Freebie item is no longer available."
@@ -1271,25 +1308,34 @@ exports.createUserOrder = functions
           };
         }
 
-        const existingOrder = await transaction.get(orderRef);
+        const shouldReadWallet =
+          activeRewardConfig.enabled &&
+          (requestedRewardPoints > 0 || potentialRewardPointsEarned > 0);
+        const transactionReadRefs = [orderRef];
+        if (shouldReadWallet) transactionReadRefs.push(walletRef);
+        if (couponRef) transactionReadRefs.push(couponRef);
+        if (offerRef) transactionReadRefs.push(offerRef);
+        const [transactionSnapshots, cartSnapshot] = await Promise.all([
+          transaction.getAll(...transactionReadRefs),
+          transaction.get(cartCollection),
+        ]);
+        let transactionSnapshotIndex = 0;
+        const existingOrder = transactionSnapshots[transactionSnapshotIndex++];
+        const walletSnapshot = shouldReadWallet
+          ? transactionSnapshots[transactionSnapshotIndex++]
+          : null;
+        const couponSnapshot = couponRef
+          ? transactionSnapshots[transactionSnapshotIndex++]
+          : null;
+        const offerSnapshot = offerRef
+          ? transactionSnapshots[transactionSnapshotIndex++]
+          : null;
         if (existingOrder.exists) {
           const collisionError = new Error("Generated order ID already exists.");
           collisionError.code = "ORDER_ID_COLLISION";
           throw collisionError;
         }
 
-        const walletSnapshot =
-          activeRewardConfig.enabled &&
-          (requestedRewardPoints > 0 || potentialRewardPointsEarned > 0)
-            ? await transaction.get(walletRef)
-            : null;
-        const couponSnapshot = couponRef
-          ? await transaction.get(couponRef)
-          : null;
-        const offerSnapshot = offerRef
-          ? await transaction.get(offerRef)
-          : null;
-        const cartSnapshot = await transaction.get(cartCollection);
         const cartConsumption = planCartConsumption(
           cartSnapshot.docs,
           orderItems

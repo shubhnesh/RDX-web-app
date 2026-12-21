@@ -18,22 +18,13 @@ import '../../widgets/fade_rise_in.dart';
 import '../../widgets/screen_loading_shimmers.dart';
 import '../../widgets/pay_pending_order_button.dart';
 
-Color _orderStatusColor(OrderStatus status) => switch (status) {
-      OrderStatus.paymentPending ||
-      OrderStatus.pending ||
-      OrderStatus.preparing =>
-        AppColors.warning,
-      OrderStatus.ready || OrderStatus.delivered => AppColors.success,
-      OrderStatus.outForDelivery => const Color(0xFF579DFF),
-      OrderStatus.cancelled => AppColors.primaryRedDark,
-    };
+class _OrderHistoryGate extends ConsumerWidget {
+  const _OrderHistoryGate({required this.child});
 
-class OrderHistoryTab extends ConsumerWidget {
-  const OrderHistoryTab({super.key});
+  final Widget child;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final pageState = ref.watch(ordersPaginationProvider);
     final ordersAsync = ref.watch(paginatedOrderHistoryProvider);
     final screenError = screenErrorForValues(
       values: <AsyncValue<dynamic>>[ordersAsync],
@@ -71,98 +62,147 @@ class OrderHistoryTab extends ConsumerWidget {
               ),
             );
           },
-          data: (orders) {
-            final activeOrder = orders.where((o) => o.isActive).toList();
-            final pastOrders = orders.where((o) => !o.isActive).toList();
-
-            return ListView(
-              key: const ValueKey('orders-content'),
-              padding: context.defaultScreenPadding(
-                top: context.h(24),
-                bottom: MainBottomNav.contentClearance(context),
-              ),
-              children: [
-                Text('Orders', style: AppTextStyles.h1(context)),
-                SizedBox(height: context.h(6)),
-                Text(
-                  'Track and manage your culinary journey.',
-                  style: AppTextStyles.body(context).copyWith(
-                    color: AppColors.textMuted,
-                  ),
-                ),
-                SizedBox(height: context.h(24)),
-                _ordersSectionHeading(
-                  context,
-                  title: 'Active Orders (${activeOrder.length})',
-                  icon: Icons.local_fire_department_rounded,
-                ),
-                SizedBox(height: context.h(14)),
-                if (activeOrder.isEmpty)
-                  _ordersEmptyState(
-                    context,
-                    icon: Icons.delivery_dining_rounded,
-                    title: 'Nothing on the way',
-                    message:
-                        'Your active orders will appear here while they are being prepared.',
-                  )
-                else ...[
-                  ...activeOrder.map(
-                    (order) => Padding(
-                      padding: EdgeInsets.only(bottom: context.h(12)),
-                      child: _activeOrderCard(context, order),
-                    ),
-                  ),
-                ],
-                SizedBox(height: context.h(30)),
-                _ordersSectionHeading(
-                  context,
-                  title: 'Past Orders',
-                  icon: Icons.receipt_long_rounded,
-                ),
-                SizedBox(height: context.h(14)),
-                if (pastOrders.isEmpty && !pageState.hasMore)
-                  _ordersEmptyState(
-                    context,
-                    icon: Icons.restaurant_menu_rounded,
-                    title: 'Your order story starts here',
-                    message:
-                        'Once an order is delivered, you will find its details here.',
-                  ),
-                ...pastOrders.map(
-                  (order) => Padding(
-                    padding: EdgeInsets.only(bottom: context.h(12)),
-                    child: order.order.status == OrderStatus.cancelled
-                        ? _activeOrderCard(context, order, showActions: false)
-                        : _pastOrderCard(context, order),
-                  ),
-                ),
-                if (pageState.hasMore)
-                  Center(
-                    child: TextButton(
-                      onPressed: pageState.isLoading || pageState.isLoadingMore
-                          ? null
-                          : () => ref
-                              .read(ordersPaginationProvider.notifier)
-                              .loadMore(),
-                      child: pageState.isLoading || pageState.isLoadingMore
-                          ? const SizedBox(
-                              height: 20,
-                              width: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : Text(
-                              pageState.error == null
-                                  ? 'Load more orders'
-                                  : 'Retry loading orders',
-                            ),
-                    ),
-                  ),
-                SizedBox(height: context.h(24)),
-              ],
-            );
-          },
+          data: (_) => child,
         ),
       ),
+    );
+  }
+}
+
+class _OrderHistoryContent extends ConsumerWidget {
+  const _OrderHistoryContent({required this.screen});
+
+  final OrderHistoryTab screen;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final pageState = ref.watch(ordersPaginationProvider);
+    final orders = ref.watch(paginatedOrderHistoryProvider).valueOrNull ??
+        const <OrderHistoryItemModel>[];
+    final activeOrders = orders.where((order) => order.isActive).toList();
+    final pastOrders = orders.where((order) => !order.isActive).toList();
+    final activeItemCount = activeOrders.isEmpty ? 1 : activeOrders.length;
+    final activeEnd = 6 + activeItemCount;
+    final pastStart = activeEnd + 3;
+    final pastItemCount =
+        pastOrders.isEmpty && !pageState.hasMore ? 1 : pastOrders.length;
+    final loadMoreIndex = pastStart + pastItemCount;
+    final endIndex = loadMoreIndex + (pageState.hasMore ? 1 : 0);
+
+    return ListView.builder(
+      key: const ValueKey('orders-content'),
+      padding: context.defaultScreenPadding(
+        top: context.h(24),
+        bottom: MainBottomNav.contentClearance(context),
+      ),
+      itemCount: endIndex + 1,
+      itemBuilder: (context, index) {
+        if (index == 0) return Text('Orders', style: AppTextStyles.h1(context));
+        if (index == 1) return SizedBox(height: context.h(6));
+        if (index == 2) {
+          return Text(
+            'Track and manage your culinary journey.',
+            style: AppTextStyles.body(context).copyWith(
+              color: AppColors.textMuted,
+            ),
+          );
+        }
+        if (index == 3) return SizedBox(height: context.h(24));
+        if (index == 4) {
+          return screen._ordersSectionHeading(
+            context,
+            title: 'Active Orders (${activeOrders.length})',
+            icon: Icons.local_fire_department_rounded,
+          );
+        }
+        if (index == 5) return SizedBox(height: context.h(14));
+        if (index < activeEnd) {
+          if (activeOrders.isEmpty) {
+            return screen._ordersEmptyState(
+              context,
+              icon: Icons.delivery_dining_rounded,
+              title: 'Nothing on the way',
+              message:
+                  'Your active orders will appear here while they are being prepared.',
+            );
+          }
+          final order = activeOrders[index - 6];
+          return Padding(
+            padding: EdgeInsets.only(bottom: context.h(12)),
+            child: screen._activeOrderCard(context, order),
+          );
+        }
+        if (index == activeEnd) return SizedBox(height: context.h(30));
+        if (index == activeEnd + 1) {
+          return screen._ordersSectionHeading(
+            context,
+            title: 'Past Orders',
+            icon: Icons.receipt_long_rounded,
+          );
+        }
+        if (index == activeEnd + 2) return SizedBox(height: context.h(14));
+        if (index < loadMoreIndex) {
+          if (pastOrders.isEmpty) {
+            return screen._ordersEmptyState(
+              context,
+              icon: Icons.restaurant_menu_rounded,
+              title: 'Your order story starts here',
+              message:
+                  'Once an order is delivered, you will find its details here.',
+            );
+          }
+          final order = pastOrders[index - pastStart];
+          return Padding(
+            padding: EdgeInsets.only(bottom: context.h(12)),
+            child: order.order.status == OrderStatus.cancelled
+                ? screen._activeOrderCard(context, order, showActions: false)
+                : screen._pastOrderCard(context, order),
+          );
+        }
+        if (pageState.hasMore && index == loadMoreIndex) {
+          return Center(
+            child: TextButton(
+              onPressed: pageState.isLoading || pageState.isLoadingMore
+                  ? null
+                  : () =>
+                      ref.read(ordersPaginationProvider.notifier).loadMore(),
+              child: pageState.isLoading || pageState.isLoadingMore
+                  ? const SizedBox(
+                      height: 20,
+                      width: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Text(
+                      pageState.error == null
+                          ? 'Load more orders'
+                          : 'Retry loading orders',
+                    ),
+            ),
+          );
+        }
+        return SizedBox(height: context.h(24));
+      },
+    );
+  }
+}
+
+Color _orderStatusColor(OrderStatus status) => switch (status) {
+      OrderStatus.paymentPending ||
+      OrderStatus.pending ||
+      OrderStatus.preparing =>
+        AppColors.warning,
+      OrderStatus.ready || OrderStatus.delivered => AppColors.success,
+      OrderStatus.outForDelivery => const Color(0xFF579DFF),
+      OrderStatus.cancelled => AppColors.primaryRedDark,
+    };
+
+class OrderHistoryTab extends ConsumerWidget {
+  const OrderHistoryTab({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return _OrderHistoryGate(
+      child: _OrderHistoryContent(screen: this),
     );
   }
 

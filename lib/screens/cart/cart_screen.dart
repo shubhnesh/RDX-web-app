@@ -48,19 +48,45 @@ class _CartScreenState extends ConsumerState<CartScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final cart = ref.watch(cartControllerProvider);
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      body: SafeArea(
+        bottom: false,
+        child: FadeRiseSwitcher(
+          child: _CartScreenGate(
+            content: KeyedSubtree(
+              key: const ValueKey('cart-screen-content'),
+              child: _CartContent(
+                visibleCartItemCount: _visibleCartItemCount,
+                onLoadMore: () => setState(() {
+                  _visibleCartItemCount += _cartItemsPageSize;
+                }),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CartScreenGate extends ConsumerWidget {
+  const _CartScreenGate({
+    required this.content,
+  });
+
+  final Widget content;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isCartEmpty =
+        ref.watch(cartControllerProvider.select((cart) => cart.isEmpty));
     final isCartHydrated = ref.watch(cartHydratedProvider);
-    final total = ref.watch(cartTotalProvider);
-    final itemCount = ref.watch(cartCountProvider);
     final productsAsync = ref.watch(productsProvider);
     final categoriesAsync = ref.watch(categoriesProvider);
     final serverProgressAsync = ref.watch(serverCartOfferProgressProvider);
-    debugPrint(
-      '[CartScreen] build: hydrated=$isCartHydrated, '
-      'lines=${cart.length}, items=$itemCount, total=$total',
-    );
 
-    if (cart.isNotEmpty) {
+    if (!isCartEmpty) {
       final screenError = screenErrorForValues(
         values: <AsyncValue<dynamic>>[
           productsAsync,
@@ -81,295 +107,248 @@ class _CartScreenState extends ConsumerState<CartScreen> {
       }
     }
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: SafeArea(
-        bottom: false,
-        child: FadeRiseSwitcher(
-          child: !isCartHydrated
-              ? const CartLoadingShimmer(
-                  key: ValueKey('cart-screen-loading'),
-                )
-              : cart.isEmpty
-                  ? const _EmptyCart()
-                  : KeyedSubtree(
-                      key: const ValueKey('cart-screen-content'),
-                      child: Column(
-                        children: [
-                          Expanded(
-                            child: ListView(
-                              padding: EdgeInsets.fromLTRB(
-                                context.screenGutter,
-                                context.h(24),
-                                context.screenGutter,
-                                context.h(16),
-                              ),
-                              children: [
-                                Text('Your cart',
-                                    style: AppTextStyles.h1(context)),
-                                SizedBox(height: context.h(6)),
-                                Text(
-                                  'Review your selection and make it yours.',
-                                  style: AppTextStyles.body(context).copyWith(
-                                    color: AppColors.textMuted,
-                                  ),
-                                ),
-                                SizedBox(height: context.h(24)),
-                                LayoutBuilder(
-                                  builder: (context, constraints) {
-                                    final spacing = context.w(10);
-                                    final cardWidth =
-                                        (constraints.maxWidth - spacing) / 2;
+    if (!isCartHydrated) {
+      return const CartLoadingShimmer(
+        key: ValueKey('cart-screen-loading'),
+      );
+    }
+    if (isCartEmpty) return const _EmptyCart();
 
-                                    return Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.stretch,
-                                      children: [
-                                        Wrap(
-                                          spacing: spacing,
-                                          runSpacing: context.h(8),
-                                          children: cart
-                                              .take(_visibleCartItemCount)
-                                              .toList()
-                                              .asMap()
-                                              .entries
-                                              .map((entry) {
-                                            final index = entry.key;
-                                            final item = entry.value;
-                                            return FadeRiseIn(
-                                              key: ValueKey(
-                                                'cart-item-${item.lineKey}',
-                                              ),
-                                              delay: Duration(
-                                                milliseconds: (index % 8) * 35,
-                                              ),
-                                              child: SizedBox(
-                                                width: cardWidth,
-                                                height: context.h(284),
-                                                child: _CartProductCard(
-                                                  item: item,
-                                                  onTap: () {
-                                                    debugPrint(
-                                                      '[CartScreen] Open '
-                                                      'product '
-                                                      '${item.product.id} '
-                                                      'from cart.',
-                                                    );
-                                                    context.pushNamed(
-                                                      'productDetail',
-                                                      extra: item.product,
-                                                    );
-                                                  },
-                                                  onRemove: () => unawaited(
-                                                    _runCartMutation(
-                                                      context,
-                                                      'remove ${item.lineKey}',
-                                                      () => ref
-                                                          .read(
-                                                            cartControllerProvider
-                                                                .notifier,
-                                                          )
-                                                          .removeProduct(
-                                                            item.lineKey,
-                                                          ),
-                                                    ),
-                                                  ),
-                                                  onDecrease: () => unawaited(
-                                                    _runCartMutation(
-                                                      context,
-                                                      'decrease ${item.lineKey}',
-                                                      () => ref
-                                                          .read(
-                                                            cartControllerProvider
-                                                                .notifier,
-                                                          )
-                                                          .decrementQuantity(
-                                                            item.lineKey,
-                                                          ),
-                                                    ),
-                                                  ),
-                                                  onIncrease: () => unawaited(
-                                                    _runCartMutation(
-                                                      context,
-                                                      'increase ${item.lineKey}',
-                                                      () => ref
-                                                          .read(
-                                                            cartControllerProvider
-                                                                .notifier,
-                                                          )
-                                                          .incrementQuantity(
-                                                            item.lineKey,
-                                                          ),
-                                                    ),
-                                                  ),
-                                                ),
-                                              ),
-                                            );
-                                          }).toList(),
-                                        ),
-                                        if (cart.length > _visibleCartItemCount)
-                                          Center(
-                                            child: TextButton(
-                                              onPressed: () => setState(() {
-                                                _visibleCartItemCount +=
-                                                    _cartItemsPageSize;
-                                              }),
-                                              child: const Text(
-                                                'Load more cart items',
-                                              ),
-                                            ),
-                                          ),
-                                      ],
-                                    );
-                                  },
-                                ),
-                                _CartAddOnSection(cart: cart),
-                              ],
-                            ),
-                          ),
-                          // Bottom summary
-                          Container(
-                            padding: EdgeInsets.fromLTRB(
-                              context.screenGutter,
-                              context.h(12),
-                              context.screenGutter,
-                              context.h(88),
-                            ),
-                            decoration: const BoxDecoration(
-                              color: AppColors.background,
-                              border: Border(
-                                top: BorderSide(color: AppColors.border),
-                              ),
-                            ),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Text(
-                                      'Items:',
-                                      style: AppTextStyles.body(context),
-                                    ),
-                                    Text(
-                                      '$itemCount ${itemCount == 1 ? 'item' : 'items'}',
-                                      style: AppTextStyles.body(context),
-                                    ),
-                                  ],
-                                ),
-                                SizedBox(height: context.h(8)),
-                                Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Text(
-                                      'Total:',
-                                      style: AppTextStyles.body(context),
-                                    ),
-                                    Text(
-                                      '₹${total.toStringAsFixed(0)}',
-                                      style: AppTextStyles.h3Bold(context)
-                                          .copyWith(
-                                              color: AppColors.primaryRedDark),
-                                    ),
-                                  ],
-                                ),
-                                SizedBox(height: context.h(14)),
-                                Row(
-                                  children: [
-                                    SizedBox(
-                                      width: context.w(140),
-                                      height: context.h(56),
-                                      child: Material(
-                                        color: AppColors.surfaceLight,
-                                        borderRadius: BorderRadius.circular(
-                                            context.w(50)),
-                                        child: InkWell(
-                                          borderRadius: BorderRadius.circular(
-                                              context.w(50)),
-                                          onTap: () async {
-                                            debugPrint(
-                                              '[CartScreen] Clear all tapped.',
-                                            );
-                                            final confirmed =
-                                                await showConfirmationDialog(
-                                              context,
-                                            );
-                                            debugPrint(
-                                              '[CartScreen] Clear all '
-                                              'confirmation: $confirmed.',
-                                            );
-                                            if (confirmed) {
-                                              try {
-                                                await ref
-                                                    .read(
-                                                      cartControllerProvider
-                                                          .notifier,
-                                                    )
-                                                    .clear();
-                                                debugPrint(
-                                                  '[CartScreen] Cart cleared.',
-                                                );
-                                              } catch (error, stackTrace) {
-                                                debugPrint(
-                                                  '[CartScreen] Failed to clear '
-                                                  'cart: $error',
-                                                );
-                                                if (context.mounted) {
-                                                  final exception =
-                                                      ErrorHandler.handle(
-                                                    error,
-                                                    stackTrace: stackTrace,
-                                                    context: 'Cart',
-                                                    operation: 'clear cart',
-                                                  );
-                                                  ScaffoldMessenger.of(context)
-                                                      .showSnackBar(
-                                                    SnackBar(
-                                                      content: Text(
-                                                          exception.message),
-                                                    ),
-                                                  );
-                                                }
-                                              }
-                                            }
-                                          },
-                                          child: Center(
-                                            child: Text(
-                                              'Clear all',
-                                              style: AppTextStyles.bodySemi(
-                                                      context)
-                                                  .copyWith(
-                                                      color: AppColors
-                                                          .textSecondary),
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                    SizedBox(width: context.w(10)),
-                                    Expanded(
-                                      child: CustomButton(
-                                        label: 'Continue to checkout',
-                                        onPressed: () {
-                                          debugPrint(
-                                            '[CartScreen] Continue to checkout: '
-                                            'items=$itemCount, total=$total.',
-                                          );
-                                          context.push(AppRoutes.checkout);
-                                        },
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
+    return content;
+  }
+}
+
+class _CartContent extends StatelessWidget {
+  const _CartContent({
+    required this.visibleCartItemCount,
+    required this.onLoadMore,
+  });
+
+  final int visibleCartItemCount;
+  final VoidCallback onLoadMore;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Expanded(
+          child: ListView(
+            padding: EdgeInsets.fromLTRB(
+              context.screenGutter,
+              context.h(24),
+              context.screenGutter,
+              context.h(16),
+            ),
+            children: [
+              Text('Your cart', style: AppTextStyles.h1(context)),
+              SizedBox(height: context.h(6)),
+              Text(
+                'Review your selection and make it yours.',
+                style: AppTextStyles.body(context).copyWith(
+                  color: AppColors.textMuted,
+                ),
+              ),
+              SizedBox(height: context.h(24)),
+              _CartProductList(
+                visibleCartItemCount: visibleCartItemCount,
+                onLoadMore: onLoadMore,
+              ),
+              Consumer(
+                builder: (context, ref, _) => _CartAddOnSection(
+                  cart: ref.watch(cartControllerProvider),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const _CartSummary(),
+      ],
+    );
+  }
+}
+
+class _CartProductList extends ConsumerWidget {
+  const _CartProductList({
+    required this.visibleCartItemCount,
+    required this.onLoadMore,
+  });
+
+  final int visibleCartItemCount;
+  final VoidCallback onLoadMore;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final cart = ref.watch(cartControllerProvider);
+    final visibleItems = cart.take(visibleCartItemCount).toList();
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final spacing = context.w(10);
+        final cardWidth = (constraints.maxWidth - spacing) / 2;
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Wrap(
+              spacing: spacing,
+              runSpacing: context.h(8),
+              children: visibleItems.asMap().entries.map((entry) {
+                final index = entry.key;
+                final item = entry.value;
+                return FadeRiseIn(
+                  key: ValueKey('cart-item-${item.lineKey}'),
+                  delay: Duration(milliseconds: (index % 8) * 35),
+                  child: SizedBox(
+                    width: cardWidth,
+                    height: context.h(284),
+                    child: _CartProductCard(
+                      item: item,
+                      onTap: () => context.pushNamed(
+                        'productDetail',
+                        extra: item.product,
+                      ),
+                      onRemove: () => unawaited(
+                        _runCartMutation(
+                          context,
+                          'remove ${item.lineKey}',
+                          () => ref
+                              .read(cartControllerProvider.notifier)
+                              .removeProduct(item.lineKey),
+                        ),
+                      ),
+                      onDecrease: () => unawaited(
+                        _runCartMutation(
+                          context,
+                          'decrease ${item.lineKey}',
+                          () => ref
+                              .read(cartControllerProvider.notifier)
+                              .decrementQuantity(item.lineKey),
+                        ),
+                      ),
+                      onIncrease: () => unawaited(
+                        _runCartMutation(
+                          context,
+                          'increase ${item.lineKey}',
+                          () => ref
+                              .read(cartControllerProvider.notifier)
+                              .incrementQuantity(item.lineKey),
+                        ),
                       ),
                     ),
-        ),
+                  ),
+                );
+              }).toList(),
+            ),
+            if (cart.length > visibleCartItemCount)
+              Center(
+                child: TextButton(
+                  onPressed: onLoadMore,
+                  child: const Text('Load more cart items'),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _CartSummary extends ConsumerWidget {
+  const _CartSummary();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final total = ref.watch(cartTotalProvider);
+    final itemCount = ref.watch(cartCountProvider);
+
+    return Container(
+      padding: EdgeInsets.fromLTRB(
+        context.screenGutter,
+        context.h(12),
+        context.screenGutter,
+        context.h(88),
+      ),
+      decoration: const BoxDecoration(
+        color: AppColors.background,
+        border: Border(top: BorderSide(color: AppColors.border)),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text('Items:', style: AppTextStyles.body(context)),
+              Text(
+                '$itemCount ${itemCount == 1 ? 'item' : 'items'}',
+                style: AppTextStyles.body(context),
+              ),
+            ],
+          ),
+          SizedBox(height: context.h(8)),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text('Total:', style: AppTextStyles.body(context)),
+              Text(
+                '₹${total.toStringAsFixed(0)}',
+                style: AppTextStyles.h3Bold(context).copyWith(
+                  color: AppColors.primaryRedDark,
+                ),
+              ),
+            ],
+          ),
+          SizedBox(height: context.h(14)),
+          Row(
+            children: [
+              SizedBox(
+                width: context.w(140),
+                height: context.h(56),
+                child: Material(
+                  color: AppColors.surfaceLight,
+                  borderRadius: BorderRadius.circular(context.w(50)),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(context.w(50)),
+                    onTap: () async {
+                      final confirmed = await showConfirmationDialog(context);
+                      if (!confirmed) return;
+
+                      try {
+                        await ref.read(cartControllerProvider.notifier).clear();
+                      } catch (error, stackTrace) {
+                        if (!context.mounted) return;
+                        final exception = ErrorHandler.handle(
+                          error,
+                          stackTrace: stackTrace,
+                          context: 'Cart',
+                          operation: 'clear cart',
+                        );
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text(exception.message)),
+                        );
+                      }
+                    },
+                    child: Center(
+                      child: Text(
+                        'Clear all',
+                        style: AppTextStyles.bodySemi(context).copyWith(
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              SizedBox(width: context.w(10)),
+              Expanded(
+                child: CustomButton(
+                  label: 'Continue to checkout',
+                  onPressed: () => context.push(AppRoutes.checkout),
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -519,14 +498,6 @@ class _CartAddOnSectionState extends ConsumerState<_CartAddOnSection> {
     final canLoadMoreRecommendations =
         _visibleRecommendedCount < _maxRecommendedProducts &&
             recommendedProducts.length > visibleRecommendedProducts.length;
-
-    debugPrint(
-      '[CartScreen] add-ons: products=${products.length}, '
-      'dips=${dipProducts.length}, '
-      'recommended=${recommendedProducts.length}, '
-      'offer=${offer?.id ?? 'none'}, '
-      'checking=$isCheckingProgress, error=$hasProgressError',
-    );
 
     if (extraMatches.isEmpty &&
         dipProducts.isEmpty &&

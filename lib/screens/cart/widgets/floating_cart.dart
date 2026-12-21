@@ -68,31 +68,11 @@ class _FloatingCartState extends ConsumerState<FloatingCart> {
 
   @override
   Widget build(BuildContext context) {
-    final cart = ref.watch(cartControllerProvider);
-    final isCartHydrated = ref.watch(cartHydratedProvider);
-    debugPrint(
-      '[FloatingCart] build: hydrated=$isCartHydrated, '
-      'lines=${cart.length}, showOfferBanner=${widget.showOfferBanner}',
-    );
-
-    if (cart.isEmpty) {
-      debugPrint('[FloatingCart] Hidden because the cart is empty.');
+    final isCartEmpty =
+        ref.watch(cartControllerProvider.select((cart) => cart.isEmpty));
+    if (isCartEmpty) {
       return const SizedBox.shrink();
     }
-
-    final count = ref.watch(cartCountProvider);
-    final offerProgressAsync = widget.showOfferBanner
-        ? ref.watch(serverCartOfferProgressProvider)
-        : null;
-    final cachedProgress = widget.showOfferBanner
-        ? ref.read(cartOfferProgressServiceProvider).readFreshProgress(cart)
-        : (isFresh: false, progress: null);
-    final serverProgress =
-        offerProgressAsync?.valueOrNull ?? cachedProgress.progress;
-    final isCheckingProgress =
-        offerProgressAsync?.isLoading == true && !cachedProgress.isFresh;
-    final hasProgressError =
-        offerProgressAsync?.hasError == true && !cachedProgress.isFresh;
 
     return SafeArea(
       top: false,
@@ -115,40 +95,65 @@ class _FloatingCartState extends ConsumerState<FloatingCart> {
                     padding: EdgeInsets.only(right: context.w(8)),
                     child: Align(
                       alignment: Alignment.centerLeft,
-                      child: serverProgress != null
-                          ? CartOfferProgressBanner(
+                      child: Consumer(
+                        builder: (context, ref, _) {
+                          final cart = ref.watch(cartControllerProvider);
+                          final progressAsync =
+                              ref.watch(serverCartOfferProgressProvider);
+                          final cachedProgress = ref
+                              .read(cartOfferProgressServiceProvider)
+                              .readFreshProgress(cart);
+                          final serverProgress = progressAsync.valueOrNull ??
+                              cachedProgress.progress;
+                          final isCheckingProgress = progressAsync.isLoading &&
+                              !cachedProgress.isFresh;
+                          final hasProgressError =
+                              progressAsync.hasError && !cachedProgress.isFresh;
+
+                          if (serverProgress != null) {
+                            return CartOfferProgressBanner(
                               serverProgress: serverProgress,
                               isCompact: true,
                               onTap: _showOfferBottomSheet,
-                            )
-                          : isCheckingProgress
-                              ? _buildOfferProgressStatus(
-                                  context,
-                                  isLoading: true,
-                                )
-                              : hasProgressError
-                                  ? _buildOfferProgressStatus(
-                                      context,
-                                      isLoading: false,
-                                    )
-                                  : const SizedBox.shrink(),
+                            );
+                          }
+                          if (isCheckingProgress) {
+                            return _buildOfferProgressStatus(
+                              context,
+                              isLoading: true,
+                            );
+                          }
+                          if (hasProgressError) {
+                            return _buildOfferProgressStatus(
+                              context,
+                              isLoading: false,
+                            );
+                          }
+                          return const SizedBox.shrink();
+                        },
+                      ),
                     ),
                   ),
                 ),
               ] else
                 const Spacer(),
-              _buildFloatingCartControls(
-                context: context,
-                count: count,
-                filterButton: widget.filterButton,
-                onCartTap: () {
-                  debugPrint(
-                      '[FloatingCart] Cart button tapped: items=$count.');
-                  if (widget.onCartTap != null) {
-                    widget.onCartTap!();
-                  } else {
-                    _showCartSheet(context, ref);
-                  }
+              Consumer(
+                builder: (context, ref, _) {
+                  final count = ref.watch(cartCountProvider);
+                  return _buildFloatingCartControls(
+                    context: context,
+                    count: count,
+                    filterButton: widget.filterButton,
+                    onCartTap: () {
+                      debugPrint(
+                          '[FloatingCart] Cart button tapped: items=$count.');
+                      if (widget.onCartTap != null) {
+                        widget.onCartTap!();
+                      } else {
+                        _showCartSheet(context, ref);
+                      }
+                    },
+                  );
                 },
               ),
             ],
@@ -551,15 +556,11 @@ class CartSheet extends ConsumerWidget {
       }
     });
 
-    final cart = ref.watch(cartControllerProvider);
+    final isCartEmpty =
+        ref.watch(cartControllerProvider.select((cart) => cart.isEmpty));
     final cartIsHydrated = ref.watch(cartHydratedProvider);
-    final total = ref.watch(cartTotalProvider);
-    debugPrint(
-      '[FloatingCartSheet] build: hydrated=$cartIsHydrated, '
-      'lines=${cart.length}, total=$total',
-    );
 
-    if (cart.isEmpty && cartIsHydrated) {
+    if (isCartEmpty && cartIsHydrated) {
       _closeIfEmpty(context, ref);
       return const SizedBox.shrink();
     }
@@ -570,7 +571,7 @@ class CartSheet extends ConsumerWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (cart.isEmpty)
+          if (isCartEmpty)
             Padding(
               padding: EdgeInsets.symmetric(
                 vertical: context.h(30),
@@ -585,346 +586,376 @@ class CartSheet extends ConsumerWidget {
               ),
             )
           else ...[
-            ConstrainedBox(
-              constraints: BoxConstraints(
-                maxHeight: context.h(310),
-              ),
-              child: ListView.separated(
-                shrinkWrap: true,
-                itemCount: cart.length,
-                separatorBuilder: (_, __) => SizedBox(height: context.h(10)),
-                itemBuilder: (context, index) {
-                  final item = cart[index];
+            Consumer(
+              builder: (context, ref, _) {
+                final cart = ref.watch(cartControllerProvider);
+                return ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: context.h(310),
+                  ),
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    itemCount: cart.length,
+                    separatorBuilder: (_, __) =>
+                        SizedBox(height: context.h(10)),
+                    itemBuilder: (context, index) {
+                      final item = cart[index];
 
-                  final imageUrl = item.product.imageUrl.trim();
-                  return Material(
-                    color: AppColors.surfaceLight,
-                    elevation: 2,
-                    shadowColor: AppColors.overlayDarkStrong,
-                    borderRadius: BorderRadius.circular(context.w(14)),
-                    clipBehavior: Clip.antiAlias,
-                    child: InkWell(
-                      onTap: () {
-                        debugPrint(
-                          '[FloatingCartSheet] Open product '
-                          '${item.product.id} from cart.',
-                        );
-                        context.pushNamed(
-                          'productDetail',
-                          extra: item.product,
-                        );
-                      },
-                      borderRadius: BorderRadius.circular(context.w(14)),
-                      child: Container(
-                        padding: EdgeInsets.all(context.w(10)),
-                        child: Row(
-                          children: [
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(
-                                context.w(12),
-                              ),
-                              child: imageUrl.isNotEmpty
-                                  ? CachedNetworkImage(
-                                      imageUrl: imageUrl,
-                                      height: context.h(70),
-                                      width: context.h(70),
-                                      fit: BoxFit.cover,
-                                      errorWidget: (_, __, ___) =>
-                                          _cartItemImagePlaceholder(context),
-                                    )
-                                  : _cartItemImagePlaceholder(context),
-                            ),
-                            SizedBox(width: context.w(14)),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    item.selectedSize ??
-                                        (item.product.subCategory
-                                                .trim()
-                                                .isNotEmpty
-                                            ? item.product.subCategory
-                                            : 'In your cart'),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: AppTextStyles.bodySmallSemi(context)
-                                        .copyWith(
-                                            color: AppColors.primaryRedDark),
+                      final imageUrl = item.product.imageUrl.trim();
+                      return Material(
+                        color: AppColors.surfaceLight,
+                        elevation: 2,
+                        shadowColor: AppColors.overlayDarkStrong,
+                        borderRadius: BorderRadius.circular(context.w(14)),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: () {
+                            debugPrint(
+                              '[FloatingCartSheet] Open product '
+                              '${item.product.id} from cart.',
+                            );
+                            context.pushNamed(
+                              'productDetail',
+                              extra: item.product,
+                            );
+                          },
+                          borderRadius: BorderRadius.circular(context.w(14)),
+                          child: Container(
+                            padding: EdgeInsets.all(context.w(10)),
+                            child: Row(
+                              children: [
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(
+                                    context.w(12),
                                   ),
-                                  SizedBox(height: context.h(2)),
-                                  Text(
-                                    item.product.name,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: AppTextStyles.bodyLargeSemi(context)
-                                        .copyWith(color: AppColors.textPrimary),
-                                  ),
-                                  SizedBox(height: context.h(4)),
-                                  Text(
-                                    '₹${item.unitPrice.toStringAsFixed(0)}',
-                                    style: AppTextStyles.bodySmallSemi(context)
-                                        .copyWith(
-                                            color: AppColors.primaryRedDark),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            SizedBox(width: context.w(8)),
-                            QuantityPill(
-                              quantity: item.quantity,
-                              backgroundColor: AppColors.border,
-                              iconColor: AppColors.textPrimary,
-                              onDecrease: () async {
-                                debugPrint(
-                                  '[FloatingCartSheet] Decrease '
-                                  '${item.lineKey} from ${item.quantity}.',
-                                );
-                                try {
-                                  await ref
-                                      .read(cartControllerProvider.notifier)
-                                      .decrementQuantity(item.lineKey);
-                                  debugPrint(
-                                    '[FloatingCartSheet] Decrease completed '
-                                    'for ${item.lineKey}.',
-                                  );
-                                } catch (error, stackTrace) {
-                                  debugPrint(
-                                    '[FloatingCartSheet] Decrease failed '
-                                    'for ${item.lineKey}: $error',
-                                  );
-                                  debugPrintStack(stackTrace: stackTrace);
-                                  if (context.mounted) {
-                                    final exception = ErrorHandler.handle(
-                                      error,
-                                      stackTrace: stackTrace,
-                                      context: 'Cart',
-                                      operation: 'decrease item quantity',
-                                    );
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                        content: Text(exception.message),
+                                  child: imageUrl.isNotEmpty
+                                      ? CachedNetworkImage(
+                                          imageUrl: imageUrl,
+                                          height: context.h(70),
+                                          width: context.h(70),
+                                          fit: BoxFit.cover,
+                                          errorWidget: (_, __, ___) =>
+                                              _cartItemImagePlaceholder(
+                                                  context),
+                                        )
+                                      : _cartItemImagePlaceholder(context),
+                                ),
+                                SizedBox(width: context.w(14)),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        item.selectedSize ??
+                                            (item.product.subCategory
+                                                    .trim()
+                                                    .isNotEmpty
+                                                ? item.product.subCategory
+                                                : 'In your cart'),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style:
+                                            AppTextStyles.bodySmallSemi(context)
+                                                .copyWith(
+                                                    color: AppColors
+                                                        .primaryRedDark),
                                       ),
-                                    );
-                                  }
-                                  return;
-                                }
-                              },
-                              onIncrease: () async {
-                                debugPrint(
-                                  '[FloatingCartSheet] Increase '
-                                  '${item.lineKey} from ${item.quantity}.',
-                                );
-                                try {
-                                  await ref
-                                      .read(cartControllerProvider.notifier)
-                                      .incrementQuantity(item.lineKey);
-                                  debugPrint(
-                                    '[FloatingCartSheet] Increase completed '
-                                    'for ${item.lineKey}.',
-                                  );
-                                } catch (error, stackTrace) {
-                                  debugPrint(
-                                    '[FloatingCartSheet] Increase failed '
-                                    'for ${item.lineKey}: $error',
-                                  );
-                                  debugPrintStack(stackTrace: stackTrace);
-                                  if (context.mounted) {
-                                    final exception = ErrorHandler.handle(
-                                      error,
-                                      stackTrace: stackTrace,
-                                      context: 'Cart',
-                                      operation: 'increase item quantity',
-                                    );
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                        content: Text(exception.message),
+                                      SizedBox(height: context.h(2)),
+                                      Text(
+                                        item.product.name,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style:
+                                            AppTextStyles.bodyLargeSemi(context)
+                                                .copyWith(
+                                                    color:
+                                                        AppColors.textPrimary),
                                       ),
-                                    );
-                                  }
-                                }
-                              },
-                            ),
-                            SizedBox(width: context.w(10)),
-                            Tooltip(
-                              message: 'Remove item',
-                              child: Material(
-                                color: AppColors.surface,
-                                shape: const CircleBorder(),
-                                child: InkWell(
-                                  customBorder: const CircleBorder(),
-                                  onTap: () async {
+                                      SizedBox(height: context.h(4)),
+                                      Text(
+                                        '₹${item.unitPrice.toStringAsFixed(0)}',
+                                        style:
+                                            AppTextStyles.bodySmallSemi(context)
+                                                .copyWith(
+                                                    color: AppColors
+                                                        .primaryRedDark),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                SizedBox(width: context.w(8)),
+                                QuantityPill(
+                                  quantity: item.quantity,
+                                  backgroundColor: AppColors.border,
+                                  iconColor: AppColors.textPrimary,
+                                  onDecrease: () async {
                                     debugPrint(
-                                      '[FloatingCartSheet] Remove '
-                                      '${item.lineKey} tapped.',
+                                      '[FloatingCartSheet] Decrease '
+                                      '${item.lineKey} from ${item.quantity}.',
                                     );
-                                    final messenger =
-                                        ScaffoldMessenger.maybeOf(context);
                                     try {
                                       await ref
                                           .read(cartControllerProvider.notifier)
-                                          .removeProduct(item.lineKey);
+                                          .decrementQuantity(item.lineKey);
                                       debugPrint(
-                                        '[FloatingCartSheet] Remove completed '
+                                        '[FloatingCartSheet] Decrease completed '
                                         'for ${item.lineKey}.',
                                       );
                                     } catch (error, stackTrace) {
                                       debugPrint(
-                                        '[FloatingCartSheet] Remove failed '
+                                        '[FloatingCartSheet] Decrease failed '
                                         'for ${item.lineKey}: $error',
                                       );
                                       debugPrintStack(stackTrace: stackTrace);
+                                      if (context.mounted) {
+                                        final exception = ErrorHandler.handle(
+                                          error,
+                                          stackTrace: stackTrace,
+                                          context: 'Cart',
+                                          operation: 'decrease item quantity',
+                                        );
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(
+                                          SnackBar(
+                                            content: Text(exception.message),
+                                          ),
+                                        );
+                                      }
+                                      return;
+                                    }
+                                  },
+                                  onIncrease: () async {
+                                    debugPrint(
+                                      '[FloatingCartSheet] Increase '
+                                      '${item.lineKey} from ${item.quantity}.',
+                                    );
+                                    try {
+                                      await ref
+                                          .read(cartControllerProvider.notifier)
+                                          .incrementQuantity(item.lineKey);
+                                      debugPrint(
+                                        '[FloatingCartSheet] Increase completed '
+                                        'for ${item.lineKey}.',
+                                      );
+                                    } catch (error, stackTrace) {
+                                      debugPrint(
+                                        '[FloatingCartSheet] Increase failed '
+                                        'for ${item.lineKey}: $error',
+                                      );
+                                      debugPrintStack(stackTrace: stackTrace);
+                                      if (context.mounted) {
+                                        final exception = ErrorHandler.handle(
+                                          error,
+                                          stackTrace: stackTrace,
+                                          context: 'Cart',
+                                          operation: 'increase item quantity',
+                                        );
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(
+                                          SnackBar(
+                                            content: Text(exception.message),
+                                          ),
+                                        );
+                                      }
+                                    }
+                                  },
+                                ),
+                                SizedBox(width: context.w(10)),
+                                Tooltip(
+                                  message: 'Remove item',
+                                  child: Material(
+                                    color: AppColors.surface,
+                                    shape: const CircleBorder(),
+                                    child: InkWell(
+                                      customBorder: const CircleBorder(),
+                                      onTap: () async {
+                                        debugPrint(
+                                          '[FloatingCartSheet] Remove '
+                                          '${item.lineKey} tapped.',
+                                        );
+                                        final messenger =
+                                            ScaffoldMessenger.maybeOf(context);
+                                        try {
+                                          await ref
+                                              .read(cartControllerProvider
+                                                  .notifier)
+                                              .removeProduct(item.lineKey);
+                                          debugPrint(
+                                            '[FloatingCartSheet] Remove completed '
+                                            'for ${item.lineKey}.',
+                                          );
+                                        } catch (error, stackTrace) {
+                                          debugPrint(
+                                            '[FloatingCartSheet] Remove failed '
+                                            'for ${item.lineKey}: $error',
+                                          );
+                                          debugPrintStack(
+                                              stackTrace: stackTrace);
+                                          final exception = ErrorHandler.handle(
+                                            error,
+                                            stackTrace: stackTrace,
+                                            context: 'Cart',
+                                            operation: 'remove item',
+                                          );
+                                          messenger?.showSnackBar(
+                                            SnackBar(
+                                              content: Text(exception.message),
+                                            ),
+                                          );
+                                        }
+                                      },
+                                      child: Padding(
+                                        padding: EdgeInsets.all(context.w(8)),
+                                        child: Icon(
+                                          Icons.close_rounded,
+                                          color: AppColors.textMuted,
+                                          size: context.w(20),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                );
+              },
+            ),
+            SizedBox(height: context.h(12)),
+            Consumer(
+              builder: (context, ref, _) {
+                final count = ref.watch(cartCountProvider);
+                final total = ref.watch(cartTotalProvider);
+                return Container(
+                  width: double.infinity,
+                  padding: EdgeInsets.only(top: context.h(12)),
+                  decoration: const BoxDecoration(
+                    border: Border(
+                      top: BorderSide(color: AppColors.border),
+                    ),
+                  ),
+                  child: Column(
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'Items in cart',
+                            style: AppTextStyles.body(context),
+                          ),
+                          Text(
+                            '$count',
+                            style: AppTextStyles.bodySemi(context),
+                          ),
+                        ],
+                      ),
+                      SizedBox(height: context.h(8)),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'Total cost',
+                            style: AppTextStyles.body(context),
+                          ),
+                          Text('₹${total.toStringAsFixed(0)}',
+                              style: AppTextStyles.h3(context)
+                                  .copyWith(color: AppColors.primaryRedDark)),
+                        ],
+                      ),
+                      SizedBox(height: context.h(14)),
+                      Row(
+                        children: [
+                          SizedBox(
+                            width: context.w(140),
+                            height: context.h(56),
+                            child: Material(
+                              color: AppColors.surfaceLight,
+                              borderRadius:
+                                  BorderRadius.circular(context.w(50)),
+                              child: InkWell(
+                                borderRadius:
+                                    BorderRadius.circular(context.w(50)),
+                                onTap: () async {
+                                  debugPrint(
+                                    '[FloatingCartSheet] Clear all tapped.',
+                                  );
+                                  final confirmed =
+                                      await showConfirmationDialog(
+                                    context,
+                                  );
+                                  debugPrint(
+                                    '[FloatingCartSheet] Clear all '
+                                    'confirmation: $confirmed.',
+                                  );
+                                  if (!confirmed) return;
+                                  try {
+                                    await ref
+                                        .read(cartControllerProvider.notifier)
+                                        .clear();
+                                    debugPrint(
+                                      '[FloatingCartSheet] Cart cleared.',
+                                    );
+                                  } catch (error, stackTrace) {
+                                    debugPrint(
+                                      '[FloatingCartSheet] Failed to clear '
+                                      'cart: $error',
+                                    );
+                                    debugPrintStack(stackTrace: stackTrace);
+                                    if (context.mounted) {
                                       final exception = ErrorHandler.handle(
                                         error,
                                         stackTrace: stackTrace,
                                         context: 'Cart',
-                                        operation: 'remove item',
+                                        operation: 'clear cart',
                                       );
-                                      messenger?.showSnackBar(
+                                      ScaffoldMessenger.of(context)
+                                          .showSnackBar(
                                         SnackBar(
                                           content: Text(exception.message),
                                         ),
                                       );
                                     }
-                                  },
-                                  child: Padding(
-                                    padding: EdgeInsets.all(context.w(8)),
-                                    child: Icon(
-                                      Icons.close_rounded,
-                                      color: AppColors.textMuted,
-                                      size: context.w(20),
-                                    ),
+                                    return;
+                                  }
+                                  if (!context.mounted) return;
+                                  Navigator.of(context).pop();
+                                },
+                                child: Center(
+                                  child: Text(
+                                    'Clear all',
+                                    style: AppTextStyles.bodySemi(context)
+                                        .copyWith(
+                                            color: AppColors.textSecondary),
                                   ),
                                 ),
                               ),
                             ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-            SizedBox(height: context.h(12)),
-            Container(
-              width: double.infinity,
-              padding: EdgeInsets.only(top: context.h(12)),
-              decoration: const BoxDecoration(
-                border: Border(
-                  top: BorderSide(color: AppColors.border),
-                ),
-              ),
-              child: Column(
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        'Items in cart',
-                        style: AppTextStyles.body(context),
-                      ),
-                      Text(
-                        '${cart.length}',
-                        style: AppTextStyles.bodySemi(context),
-                      ),
-                    ],
-                  ),
-                  SizedBox(height: context.h(8)),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        'Total cost',
-                        style: AppTextStyles.body(context),
-                      ),
-                      Text('₹${total.toStringAsFixed(0)}',
-                          style: AppTextStyles.h3(context)
-                              .copyWith(color: AppColors.primaryRedDark)),
-                    ],
-                  ),
-                  SizedBox(height: context.h(14)),
-                  Row(
-                    children: [
-                      SizedBox(
-                        width: context.w(140),
-                        height: context.h(56),
-                        child: Material(
-                          color: AppColors.surfaceLight,
-                          borderRadius: BorderRadius.circular(context.w(50)),
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(context.w(50)),
-                            onTap: () async {
-                              debugPrint(
-                                '[FloatingCartSheet] Clear all tapped.',
-                              );
-                              final confirmed = await showConfirmationDialog(
-                                context,
-                              );
-                              debugPrint(
-                                '[FloatingCartSheet] Clear all '
-                                'confirmation: $confirmed.',
-                              );
-                              if (!confirmed) return;
-                              try {
-                                await ref
-                                    .read(cartControllerProvider.notifier)
-                                    .clear();
+                          ),
+                          SizedBox(width: context.w(10)),
+                          Expanded(
+                            child: CustomButton(
+                              label: 'Continue to checkout',
+                              onPressed: () {
                                 debugPrint(
-                                  '[FloatingCartSheet] Cart cleared.',
+                                  '[FloatingCartSheet] Continue to checkout: '
+                                  'items=$count, total=$total.',
                                 );
-                              } catch (error, stackTrace) {
-                                debugPrint(
-                                  '[FloatingCartSheet] Failed to clear '
-                                  'cart: $error',
-                                );
-                                debugPrintStack(stackTrace: stackTrace);
-                                if (context.mounted) {
-                                  final exception = ErrorHandler.handle(
-                                    error,
-                                    stackTrace: stackTrace,
-                                    context: 'Cart',
-                                    operation: 'clear cart',
-                                  );
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(exception.message),
-                                    ),
-                                  );
-                                }
-                                return;
-                              }
-                              if (!context.mounted) return;
-                              Navigator.of(context).pop();
-                            },
-                            child: Center(
-                              child: Text(
-                                'Clear all',
-                                style: AppTextStyles.bodySemi(context)
-                                    .copyWith(color: AppColors.textSecondary),
-                              ),
+                                Navigator.of(context).pop();
+                                context.push(AppRoutes.checkout);
+                              },
                             ),
                           ),
-                        ),
-                      ),
-                      SizedBox(width: context.w(10)),
-                      Expanded(
-                        child: CustomButton(
-                          label: 'Continue to checkout',
-                          onPressed: () {
-                            debugPrint(
-                              '[FloatingCartSheet] Continue to checkout: '
-                              'lines=${cart.length}, total=$total.',
-                            );
-                            Navigator.of(context).pop();
-                            context.push(AppRoutes.checkout);
-                          },
-                        ),
+                        ],
                       ),
                     ],
                   ),
-                ],
-              ),
+                );
+              },
             ),
           ],
         ],

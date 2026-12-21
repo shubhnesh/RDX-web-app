@@ -151,4 +151,37 @@ void main() {
       greaterThan(tester.getBottomLeft(find.text(description)).dy),
     );
   });
+
+  testWidgets('updates add-on quantity without losing the selected value',
+      (tester) async {
+    final product = ProductModel.fromJson({
+      'id': 'quantity-item',
+      'name': 'Quantity Item',
+      'price': 10,
+    });
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          cartControllerProvider.overrideWith(
+            (ref) => CartController(_EmptyCartService()),
+          ),
+        ],
+        child: MaterialApp(
+          home: ProductDetailScreen(
+            product: product,
+            isCartAddOn: true,
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('1'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.add));
+    await tester.pump();
+
+    expect(find.text('2'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }
