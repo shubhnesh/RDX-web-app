@@ -70,25 +70,36 @@ class FoodItemCard extends StatelessWidget {
             children: [
               SizedBox(
                 height: context.h(imageHeight),
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    if (hasImage)
-                      CachedNetworkImage(
-                        imageUrl: imageUrl,
-                        fit: BoxFit.cover,
-                        placeholder: (_, __) => _imagePlaceholder(context),
-                        errorWidget: (_, __, ___) => _imagePlaceholder(context),
-                      )
-                    else
-                      _imagePlaceholder(context),
-                    if (imageAction != null)
-                      Positioned(
-                        top: context.h(6),
-                        right: context.w(6),
-                        child: imageAction!,
-                      ),
-                  ],
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final pixelRatio = MediaQuery.devicePixelRatioOf(context);
+                    final cacheWidth = constraints.hasBoundedWidth
+                        ? (constraints.maxWidth * pixelRatio).round()
+                        : null;
+
+                    return Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        if (hasImage)
+                          CachedNetworkImage(
+                            imageUrl: imageUrl,
+                            fit: BoxFit.cover,
+                            memCacheWidth: cacheWidth,
+                            placeholder: (_, __) => _imagePlaceholder(context),
+                            errorWidget: (_, __, ___) =>
+                                _imagePlaceholder(context),
+                          )
+                        else
+                          _imagePlaceholder(context),
+                        if (imageAction != null)
+                          Positioned(
+                            top: context.h(6),
+                            right: context.w(6),
+                            child: imageAction!,
+                          ),
+                      ],
+                    );
+                  },
                 ),
               ),
               Padding(
