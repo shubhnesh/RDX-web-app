@@ -1391,7 +1391,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                     SizedBox(height: context.h(4)),
                     Text(
                       hasNotes ? notes : 'Add a note for the restaurant',
-                      style: AppTextStyles.body(context).copyWith(
+                      style: AppTextStyles.bodySmall(context).copyWith(
                         color: hasNotes
                             ? AppColors.textSecondary
                             : AppColors.textMuted,
@@ -1419,7 +1419,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                 Tooltip(
                   message: 'Delete instructions',
                   child: Material(
-                    color: AppColors.surface,
+                    color: AppColors.surfaceLight,
                     shape: const CircleBorder(),
                     child: InkWell(
                       customBorder: const CircleBorder(),
