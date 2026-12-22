@@ -15,8 +15,13 @@ import '../../widgets/filter_chip.dart';
 
 class AddressEditorScreen extends ConsumerStatefulWidget {
   final AddressModel? address;
+  final bool manualEntry;
 
-  const AddressEditorScreen({super.key, this.address});
+  const AddressEditorScreen({
+    super.key,
+    this.address,
+    this.manualEntry = false,
+  });
 
   @override
   ConsumerState<AddressEditorScreen> createState() =>
@@ -41,7 +46,7 @@ class _AddressEditorScreenState extends ConsumerState<AddressEditorScreen> {
   void initState() {
     super.initState();
     final address = widget.address;
-    _labelType = address?.labelType ?? 'home';
+    _labelType = widget.manualEntry ? 'other' : address?.labelType ?? 'home';
     _initialLabelType = _labelType;
     _initialLabel = _labelType == 'other' ? address?.label ?? '' : '';
     _initialTag = address?.tag ?? '';
@@ -63,7 +68,9 @@ class _AddressEditorScreenState extends ConsumerState<AddressEditorScreen> {
 
   bool get _hasRequiredFields =>
       _addressController.text.trim().isNotEmpty &&
-      (_labelType != 'other' || _labelController.text.trim().isNotEmpty);
+      (widget.manualEntry ||
+          _labelType != 'other' ||
+          _labelController.text.trim().isNotEmpty);
 
   bool get _hasChanges =>
       !_isEditing ||
@@ -87,11 +94,13 @@ class _AddressEditorScreenState extends ConsumerState<AddressEditorScreen> {
     }
 
     final addressLine = _addressController.text.trim();
-    final label = switch (_labelType) {
-      'home' => 'Home',
-      'work' => 'Work',
-      _ => _labelController.text.trim(),
-    };
+    final label = widget.manualEntry
+        ? 'Delivery address'
+        : switch (_labelType) {
+            'home' => 'Home',
+            'work' => 'Work',
+            _ => _labelController.text.trim(),
+          };
     setState(() => _isSaving = true);
     final address = AddressModel(
       id: widget.address?.id ?? '',
@@ -105,6 +114,11 @@ class _AddressEditorScreenState extends ConsumerState<AddressEditorScreen> {
     AddressModel savedAddress = address;
 
     try {
+      if (widget.manualEntry) {
+        if (!mounted) return;
+        context.pop(address);
+        return;
+      }
       if (_isEditing) {
         await ref
             .read(addressControllerProvider.notifier)
@@ -158,7 +172,11 @@ class _AddressEditorScreenState extends ConsumerState<AddressEditorScreen> {
           child: const AppBackButton(),
         ),
         title: Text(
-          _isEditing ? 'Edit Address' : 'Add Address',
+          widget.manualEntry
+              ? 'Delivery Address'
+              : _isEditing
+                  ? 'Edit Address'
+                  : 'Add Address',
           style: AppTextStyles.h3(context),
         ),
       ),
@@ -170,55 +188,74 @@ class _AddressEditorScreenState extends ConsumerState<AddressEditorScreen> {
             bottom: context.h(24),
           ),
           children: [
-            Text('Delivery details', style: AppTextStyles.h2(context)),
+            Text(
+              widget.manualEntry
+                  ? 'Enter delivery details'
+                  : 'Delivery details',
+              style: AppTextStyles.h2(context),
+            ),
             SizedBox(height: context.h(8)),
             Text(
-              'Save this location for faster checkout next time.',
+              widget.manualEntry
+                  ? 'Use a different location for this order without saving it.'
+                  : 'Save this location for faster checkout next time.',
               style: AppTextStyles.body(context)
                   .copyWith(color: AppColors.textMuted),
             ),
             SizedBox(height: context.h(28)),
-            Text(
-              'Address label',
-              style: AppTextStyles.bodySemi(context),
-            ),
-            SizedBox(height: context.h(10)),
-            Wrap(
-              spacing: context.w(8),
-              runSpacing: context.h(8),
-              children: [
-                for (final option in const [
-                  ('home', 'Home'),
-                  ('work', 'Work'),
-                  ('other', 'Other'),
-                ])
-                  AppFilterChip(
-                    label: option.$2,
-                    isSelected: _labelType == option.$1,
-                    horizontalPadding: 18,
-                    onTap: () => setState(() => _labelType = option.$1),
-                  ),
+            if (!widget.manualEntry) ...[
+              Text(
+                'Address label',
+                style: AppTextStyles.bodySemi(context),
+              ),
+              SizedBox(height: context.h(10)),
+              Wrap(
+                spacing: context.w(8),
+                runSpacing: context.h(8),
+                children: [
+                  for (final option in const [
+                    ('home', 'Home'),
+                    ('work', 'Work'),
+                    ('other', 'Other'),
+                  ])
+                    AppFilterChip(
+                      label: option.$2,
+                      isSelected: _labelType == option.$1,
+                      horizontalPadding: 18,
+                      onTap: () => setState(() => _labelType = option.$1),
+                    ),
+                ],
+              ),
+              if (_labelType == 'other') ...[
+                SizedBox(height: context.h(16)),
+                _field(
+                  context,
+                  label: 'Custom address label',
+                  controller: _labelController,
+                  hint: 'Enter a label',
+                  maxLength: 40,
+                  onChanged: (_) => setState(() {}),
+                ),
               ],
-            ),
-            if (_labelType == 'other') ...[
-              SizedBox(height: context.h(16)),
+            ],
+            if (widget.manualEntry) ...[
               _field(
                 context,
-                label: 'Custom address label',
-                controller: _labelController,
-                hint: 'Enter a label',
-                maxLength: 40,
+                label: 'Landmark or area (optional)',
+                controller: _tagController,
+                hint: 'Apartment, floor, landmark…',
+                onChanged: (_) => setState(() {}),
+              ),
+            ] else ...[
+              SizedBox(height: context.h(20)),
+              _field(
+                context,
+                label: 'Building or area (optional)',
+                controller: _tagController,
+                hint: 'Apartment, floor, landmark…',
                 onChanged: (_) => setState(() {}),
               ),
             ],
-            SizedBox(height: context.h(20)),
-            _field(
-              context,
-              label: 'Building or area (optional)',
-              controller: _tagController,
-              hint: 'Apartment, floor, landmark…',
-              onChanged: (_) => setState(() {}),
-            ),
             SizedBox(height: context.h(20)),
             _field(
               context,
@@ -234,7 +271,11 @@ class _AddressEditorScreenState extends ConsumerState<AddressEditorScreen> {
               child: Column(
                 children: [
                   CustomButton(
-                    label: _isSaving ? 'Saving...' : 'Save Address',
+                    label: _isSaving
+                        ? 'Saving...'
+                        : widget.manualEntry
+                            ? 'Use This Address'
+                            : 'Save Address',
                     isLoading: _isSaving,
                     isEnabled: canSave,
                     disabledBackgroundColor: AppColors.surfaceElevated,

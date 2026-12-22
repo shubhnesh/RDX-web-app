@@ -1507,9 +1507,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                 : addressLine;
 
     return InkWell(
-      onTap: selectedAddress == null
-          ? () => context.push(AppRoutes.addressEditor)
-          : () => _selectSavedAddress(context),
+      onTap: () => _selectSavedAddress(context),
       borderRadius: BorderRadius.circular(context.w(14)),
       child: Container(
         padding: EdgeInsets.all(context.w(14)),

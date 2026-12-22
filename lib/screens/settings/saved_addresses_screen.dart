@@ -27,6 +27,7 @@ class SavedAddressesScreen extends ConsumerStatefulWidget {
 
 class _SavedAddressesScreenState extends ConsumerState<SavedAddressesScreen> {
   AddressModel? _pendingSelectedAddress;
+  bool _isApplyingSelection = false;
 
   @override
   void initState() {
@@ -58,7 +59,8 @@ class _SavedAddressesScreenState extends ConsumerState<SavedAddressesScreen> {
     final initialSelection = selectedAddress ??
         (defaultAddress.isNotEmpty ? defaultAddress.first : null);
     final currentSelection = _pendingSelectedAddress ?? initialSelection;
-    final hasSelectionChanged = currentSelection?.id != initialSelection?.id;
+    final hasSelectionChanged =
+        !_sameAddress(currentSelection, initialSelection);
     final gutter = context.screenGutter;
 
     return Scaffold(
@@ -170,6 +172,64 @@ class _SavedAddressesScreenState extends ConsumerState<SavedAddressesScreen> {
                                 ),
                               ),
                             ),
+                            if (widget.selectionMode) ...[
+                              SizedBox(height: context.h(12)),
+                              InkWell(
+                                onTap: _enterManualAddress,
+                                borderRadius:
+                                    BorderRadius.circular(context.w(14)),
+                                child: Container(
+                                  padding: EdgeInsets.all(context.w(14)),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.surface,
+                                    borderRadius: BorderRadius.circular(
+                                      context.w(14),
+                                    ),
+                                    border: Border.all(
+                                      color: AppColors.border,
+                                    ),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        Icons.edit_location_alt_outlined,
+                                        color: AppColors.primaryRedDark,
+                                        size: context.w(24),
+                                      ),
+                                      SizedBox(width: context.w(12)),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              'Enter address manually',
+                                              style:
+                                                  AppTextStyles.bodyLargeSemi(
+                                                      context),
+                                            ),
+                                            SizedBox(height: context.h(2)),
+                                            Text(
+                                              'Use a different delivery location',
+                                              style: AppTextStyles.bodySmall(
+                                                      context)
+                                                  .copyWith(
+                                                      color:
+                                                          AppColors.textMuted),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      Icon(
+                                        Icons.chevron_right,
+                                        color: AppColors.textMuted,
+                                        size: context.w(22),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
                             SizedBox(height: context.h(24)),
                             Text(
                               widget.selectionMode
@@ -369,6 +429,69 @@ class _SavedAddressesScreenState extends ConsumerState<SavedAddressesScreen> {
                                 );
                               },
                             ),
+                            if (widget.selectionMode &&
+                                currentSelection != null &&
+                                currentSelection.id.isEmpty) ...[
+                              Padding(
+                                padding: EdgeInsets.only(bottom: context.h(12)),
+                                child: InkWell(
+                                  onTap: _enterManualAddress,
+                                  borderRadius:
+                                      BorderRadius.circular(context.w(14)),
+                                  child: Container(
+                                    padding: EdgeInsets.all(context.w(14)),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.surface,
+                                      borderRadius: BorderRadius.circular(
+                                        context.w(14),
+                                      ),
+                                      border: Border.all(
+                                        color: AppColors.primaryRedDark,
+                                      ),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Icon(
+                                          Icons.check_circle_outline,
+                                          color: AppColors.primaryRedDark,
+                                          size: context.w(22),
+                                        ),
+                                        SizedBox(width: context.w(12)),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                currentSelection.label,
+                                                style:
+                                                    AppTextStyles.bodyLargeSemi(
+                                                        context),
+                                              ),
+                                              SizedBox(height: context.h(4)),
+                                              Text(
+                                                [
+                                                  if (currentSelection
+                                                      .tag.isNotEmpty)
+                                                    currentSelection.tag,
+                                                  currentSelection.addressLine,
+                                                ].join(' • '),
+                                                style: AppTextStyles.bodySmall(
+                                                        context)
+                                                    .copyWith(
+                                                  color:
+                                                      AppColors.textSecondary,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
                             // ),
                             // SizedBox(height: context.h(12)),
                             // Center(
@@ -404,8 +527,11 @@ class _SavedAddressesScreenState extends ConsumerState<SavedAddressesScreen> {
                     context.h(16),
                   ),
                   child: CustomButton(
-                    label: 'Done',
-                    onPressed: currentSelection == null || !hasSelectionChanged
+                    label: _isApplyingSelection ? 'Applying...' : 'Done',
+                    isLoading: _isApplyingSelection,
+                    onPressed: currentSelection == null ||
+                            !hasSelectionChanged ||
+                            _isApplyingSelection
                         ? null
                         : () => _saveSelectedAddress(currentSelection),
                     disabledBackgroundColor: AppColors.surfaceElevated,
@@ -419,7 +545,32 @@ class _SavedAddressesScreenState extends ConsumerState<SavedAddressesScreen> {
     );
   }
 
+  bool _sameAddress(AddressModel? first, AddressModel? second) {
+    if (first == null || second == null) return first == second;
+    if (first.id.isNotEmpty || second.id.isNotEmpty) {
+      return first.id == second.id;
+    }
+    return first.label == second.label &&
+        first.tag == second.tag &&
+        first.addressLine == second.addressLine;
+  }
+
+  Future<void> _enterManualAddress() async {
+    final address = await context.push<AddressModel>(
+      AppRoutes.addressEditor,
+      extra: 'manual',
+    );
+    if (!mounted || address == null) return;
+    setState(() => _pendingSelectedAddress = address);
+  }
+
   Future<void> _saveSelectedAddress(AddressModel address) async {
+    if (address.id.isEmpty) {
+      ref.read(selectedAddressProvider.notifier).state = address;
+      if (mounted) context.pop<AddressModel>(address);
+      return;
+    }
+    setState(() => _isApplyingSelection = true);
     try {
       final savedAddress = await ref
           .read(addressControllerProvider.notifier)
@@ -429,6 +580,7 @@ class _SavedAddressesScreenState extends ConsumerState<SavedAddressesScreen> {
       context.pop<AddressModel>(savedAddress);
     } catch (error, stackTrace) {
       if (!mounted) return;
+      setState(() => _isApplyingSelection = false);
       final exception = ErrorHandler.handle(
         error,
         stackTrace: stackTrace,

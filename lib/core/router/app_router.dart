@@ -139,6 +139,36 @@ CustomTransitionPage<void> _slowSlideFadePage({
   );
 }
 
+CustomTransitionPage<void> _quickSlideFadePage({
+  required LocalKey key,
+  required Widget child,
+}) {
+  const duration = Duration(milliseconds: 220);
+  return CustomTransitionPage<void>(
+    key: key,
+    child: child,
+    transitionDuration: duration,
+    reverseTransitionDuration: duration,
+    transitionsBuilder: (context, animation, secondaryAnimation, child) {
+      final curved = CurvedAnimation(
+        parent: animation,
+        curve: Curves.easeInOutCubic,
+        reverseCurve: Curves.easeInOutCubic,
+      );
+      return SlideTransition(
+        position: Tween<Offset>(
+          begin: const Offset(1, 0),
+          end: Offset.zero,
+        ).animate(curved),
+        child: FadeTransition(
+          opacity: curved,
+          child: child,
+        ),
+      );
+    },
+  );
+}
+
 /// Global application router.
 final rootNavigatorKey = GlobalKey<NavigatorState>();
 
@@ -480,12 +510,13 @@ final GoRouter appRouter = GoRouter(
 
     GoRoute(
       path: AppRoutes.savedAddresses,
-      pageBuilder: (context, state) => _slowSlideFadePage(
-        key: state.pageKey,
-        child: SavedAddressesScreen(
-          selectionMode: state.extra == true,
-        ),
-      ),
+      pageBuilder: (context, state) {
+        final selectionMode = state.extra == true;
+        final child = SavedAddressesScreen(selectionMode: selectionMode);
+        return selectionMode
+            ? _quickSlideFadePage(key: state.pageKey, child: child)
+            : _slowSlideFadePage(key: state.pageKey, child: child);
+      },
     ),
 
     GoRoute(
@@ -493,7 +524,9 @@ final GoRouter appRouter = GoRouter(
       pageBuilder: (context, state) => _slowSlideFadePage(
         key: state.pageKey,
         child: AddressEditorScreen(
-          address: state.extra as AddressModel?,
+          address:
+              state.extra is AddressModel ? state.extra as AddressModel : null,
+          manualEntry: state.extra == 'manual',
         ),
       ),
     ),
