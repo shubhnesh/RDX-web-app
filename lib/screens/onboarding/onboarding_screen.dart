@@ -406,16 +406,27 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                                             ),
                                             SizedBox(height: context.h(20)),
                                           ],
-                                          CustomButton(
-                                            label: index == _lastIndex
-                                                ? 'Get Started'
-                                                : 'Continue',
-                                            color: AppColors.primaryRedDark,
-                                            trailingIcon: Icons.arrow_forward,
-                                            onPressed: index == _currentPage
-                                                ? _next
-                                                : null,
-                                          ),
+                                          if (index == _lastIndex)
+                                            CustomButton(
+                                              label: 'Get Started',
+                                              color: AppColors.primaryRedDark,
+                                              trailingIcon: Icons.arrow_forward,
+                                              onPressed: index == _currentPage
+                                                  ? _next
+                                                  : null,
+                                            )
+                                          else
+                                            Text(
+                                              index == 0
+                                                  ? 'Swipe →'
+                                                  : '← Swipe →',
+                                              style:
+                                                  AppTextStyles.bodyLargeSemi(
+                                                context,
+                                              ).copyWith(
+                                                color: AppColors.primaryRedDark,
+                                              ),
+                                            ),
                                         ],
                                       ),
                                     ),

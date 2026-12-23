@@ -13,17 +13,15 @@ double _firstSlideTextOpacity(WidgetTester tester) {
   return tester.widget<Opacity>(opacity).opacity;
 }
 
-double _buttonOpacity(WidgetTester tester) {
-  final button = find.byType(CustomButton);
+double _controlsOpacity(WidgetTester tester, Finder control) {
   final fade =
-      find.ancestor(of: button, matching: find.byType(FadeTransition)).first;
+      find.ancestor(of: control, matching: find.byType(FadeTransition)).first;
   return tester.widget<FadeTransition>(fade).opacity.value;
 }
 
-bool _buttonIsIgnoringInput(WidgetTester tester) {
-  final button = find.byType(CustomButton);
+bool _controlsAreIgnoringInput(WidgetTester tester, Finder control) {
   final ignorePointer =
-      find.ancestor(of: button, matching: find.byType(IgnorePointer)).first;
+      find.ancestor(of: control, matching: find.byType(IgnorePointer)).first;
   return tester.widget<IgnorePointer>(ignorePointer).ignoring;
 }
 
@@ -41,20 +39,21 @@ double _imageOpacity(WidgetTester tester, String asset) {
 
 void main() {
   testWidgets(
-    'delays first-slide text and button, then reveals them together slowly',
+    'delays first-slide text and swipe hint, then reveals them together',
     (tester) async {
       await tester.pumpWidget(
         const MaterialApp(home: OnboardingScreen()),
       );
       await tester.pump();
 
+      final swipeHint = find.text('Swipe →');
       expect(_firstSlideTextOpacity(tester), 0);
-      expect(_buttonOpacity(tester), 0);
+      expect(_controlsOpacity(tester, swipeHint), 0);
       expect(_imageOpacity(tester, _firstSlideImage), 0);
 
       await tester.pump(const Duration(milliseconds: 1700));
       expect(_firstSlideTextOpacity(tester), 0);
-      expect(_buttonOpacity(tester), 0);
+      expect(_controlsOpacity(tester, swipeHint), 0);
       expect(_imageOpacity(tester, _firstSlideImage), greaterThan(0));
 
       await tester.pump(const Duration(milliseconds: 100));
@@ -62,17 +61,19 @@ void main() {
       await tester.pump(const Duration(milliseconds: 1200));
       expect(
         _firstSlideTextOpacity(tester),
-        closeTo(_buttonOpacity(tester), 0.01),
+        closeTo(_controlsOpacity(tester, swipeHint), 0.01),
       );
       expect(
-        _buttonOpacity(tester),
+        _controlsOpacity(tester, swipeHint),
         allOf(greaterThan(0.0), lessThan(1.0)),
       );
 
       await tester.pumpAndSettle();
       expect(_firstSlideTextOpacity(tester), 1);
-      expect(_buttonOpacity(tester), 1);
-      expect(_buttonIsIgnoringInput(tester), isFalse);
+      expect(_controlsOpacity(tester, swipeHint), 1);
+      expect(_controlsAreIgnoringInput(tester, swipeHint), isFalse);
+      expect(find.text('Continue'), findsNothing);
+      expect(find.byType(CustomButton), findsNothing);
     },
   );
 
@@ -85,11 +86,14 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1800));
     await tester.pumpAndSettle();
 
-    expect(_buttonOpacity(tester), 1);
-    expect(_buttonIsIgnoringInput(tester), isFalse);
-    await tester.tap(find.byType(CustomButton));
+    final firstSwipeHint = find.text('Swipe →');
+    expect(_controlsOpacity(tester, firstSwipeHint), 1);
+    expect(_controlsAreIgnoringInput(tester, firstSwipeHint), isFalse);
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byType(PageView)),
+    );
+    await gesture.moveBy(const Offset(-300, 0));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 1200));
 
     expect(
       _imageOpacity(tester, _firstSlideImage),
@@ -99,9 +103,15 @@ void main() {
       _imageOpacity(tester, _secondSlideImage),
       allOf(greaterThan(0.0), lessThan(1.0)),
     );
+
+    await gesture.moveBy(const Offset(-250, 0));
+    await tester.pump();
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(find.text('← Swipe →'), findsOneWidget);
   });
 
-  testWidgets('fades controls out early and back in before the slide settles',
+  testWidgets('keeps the third page Get Started button unchanged',
       (tester) async {
     await tester.pumpWidget(
       const MaterialApp(home: OnboardingScreen()),
@@ -110,20 +120,13 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1800));
     await tester.pumpAndSettle();
 
-    expect(_buttonIsIgnoringInput(tester), isFalse);
-    await tester.tap(find.byType(CustomButton));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 600));
-    expect(_buttonOpacity(tester), lessThan(1));
-
-    await tester.pump(const Duration(milliseconds: 800));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(_buttonOpacity(tester), greaterThan(0));
-    expect(_buttonOpacity(tester), lessThan(1));
-
+    await tester.drag(find.byType(PageView), const Offset(-500, 0));
     await tester.pumpAndSettle();
-    expect(_buttonOpacity(tester), 1);
-    expect(_buttonIsIgnoringInput(tester), isFalse);
+    expect(find.text('← Swipe →'), findsOneWidget);
+
+    await tester.drag(find.byType(PageView), const Offset(-500, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('Get Started'), findsOneWidget);
+    expect(find.byType(CustomButton), findsOneWidget);
   });
 }
