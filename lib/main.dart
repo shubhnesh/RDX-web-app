@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'firebase_options.dart';
 import 'core/theme/app_colors.dart';
 import 'core/router/app_router.dart';
 import 'core/constants/storage_keys.dart';
@@ -55,12 +56,10 @@ Future<void> _initializeApp() async {
 
   try {
     debugPrint('[Startup] Firebase initialization started');
-    // Firebase reads its config directly from the native platform files:
-    //   Android -> android/app/google-services.json
-    //   iOS     -> ios/Runner/GoogleService-Info.plist
-    //   Web     -> the <script> config block in web/index.html
     if (Firebase.apps.isEmpty) {
-      await Firebase.initializeApp().timeout(
+      await Firebase.initializeApp(
+        options: DefaultFirebaseOptions.currentPlatform,
+      ).timeout(
         const Duration(seconds: 10),
         onTimeout: () {
           throw TimeoutException('Firebase initialization timed out');
