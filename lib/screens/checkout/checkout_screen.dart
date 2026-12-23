@@ -1019,20 +1019,36 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                                   return const SizedBox.shrink();
                                 }
 
-                                if (!wallet.enabled) {
-                                  return Text(
-                                    'Reward redemption is unavailable right now. '
-                                    'Your points remain in your balance.',
-                                    style: AppTextStyles.bodySmall(context)
-                                        .copyWith(
-                                      color: AppColors.textSecondary,
-                                    ),
-                                  );
-                                }
-
                                 final availableForOrder =
                                     wallet.maxRedeemableForOrder;
                                 final isAvailable = availableForOrder > 0;
+                                final rewardAction = wallet.enabled
+                                    ? 'redeem them at checkout.'
+                                    : 'redeem here.';
+                                final rewardMessage = isAvailable
+                                    ? _useRewards && rewardPointsToUse > 0
+                                        ? '$rewardPointsToUse points applied. '
+                                            'You save ₹${rewardDiscount.toStringAsFixed(2)}.'
+                                        : 'Use up to $availableForOrder points '
+                                            'on this order.'
+                                    : wallet.balance == 0
+                                        ? 'Earn points on eligible orders and '
+                                            '$rewardAction'
+                                        : "Your points can't be applied to "
+                                            'this order.';
+                                final rewardMessageColor =
+                                    _useRewards && rewardPointsToUse > 0
+                                        ? AppColors.success
+                                        : AppColors.textSecondary;
+
+                                if (!wallet.enabled) {
+                                  return Text(
+                                    rewardMessage,
+                                    style: AppTextStyles.bodySmall(context)
+                                        .copyWith(color: rewardMessageColor),
+                                  );
+                                }
+
                                 return Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
@@ -1103,24 +1119,9 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                                     ),
                                     SizedBox(height: context.h(10)),
                                     Text(
-                                      isAvailable
-                                          ? _useRewards && rewardPointsToUse > 0
-                                              ? '$rewardPointsToUse points applied. '
-                                                  'You save ₹${rewardDiscount.toStringAsFixed(2)}.'
-                                              : 'Use up to $availableForOrder points '
-                                                  'on this order.'
-                                          : wallet.balance == 0
-                                              ? 'Earn points on eligible orders and '
-                                                  'redeem them at checkout.'
-                                              : "Your points can't be applied to "
-                                                  'this order.',
+                                      rewardMessage,
                                       style: AppTextStyles.bodySmall(context)
-                                          .copyWith(
-                                        color:
-                                            _useRewards && rewardPointsToUse > 0
-                                                ? AppColors.success
-                                                : AppColors.textSecondary,
-                                      ),
+                                          .copyWith(color: rewardMessageColor),
                                     ),
                                   ],
                                 );
