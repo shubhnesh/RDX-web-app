@@ -51,7 +51,7 @@ class _CheckoutOrderNotesSheetState extends State<CheckoutOrderNotesSheet> {
           ),
           SizedBox(height: context.h(8)),
           Text(
-            'Share any customizations or special requests for the restaurant.',
+            'Share any customizations or special requests.',
             style: AppTextStyles.body(context),
           ),
           SizedBox(height: context.h(20)),
