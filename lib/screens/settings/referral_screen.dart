@@ -232,39 +232,17 @@ class _ReferralScreenState extends ConsumerState<ReferralScreen> {
         else
           _eligibilityCard(context, overview),
         SizedBox(height: context.h(12)),
-        TextButton(
-          onPressed: state.isCompletingOpportunity ||
-                  state.isApplying ||
-                  _isSkippingReferral ||
-                  _finishingFirstLogin
-              ? null
-              : _completeFirstLoginOpportunity,
-          style: TextButton.styleFrom(
-            foregroundColor: AppColors.textPrimary,
-            padding: EdgeInsets.symmetric(vertical: context.h(14)),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (state.isCompletingOpportunity ||
-                  _isSkippingReferral ||
-                  _finishingFirstLogin) ...[
-                SizedBox(
-                  height: context.h(18),
-                  width: context.h(18),
-                  child: const CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: AppColors.primaryRedDark,
-                  ),
-                ),
-                SizedBox(width: context.w(8)),
-              ],
-              Text(
-                'Continue without it',
-                style: AppTextStyles.bodyLarge(context),
-              ),
-            ],
-          ),
+        CustomButton(
+          label: 'Continue without it',
+          type: CustomButtonType.secondary,
+          isLoading: state.isCompletingOpportunity ||
+              _isSkippingReferral ||
+              _finishingFirstLogin,
+          isEnabled: !state.isCompletingOpportunity &&
+              !state.isApplying &&
+              !_isSkippingReferral &&
+              !_finishingFirstLogin,
+          onPressed: _completeFirstLoginOpportunity,
         ),
         if (_inlineFeedbackMessage != null) ...[
           SizedBox(height: context.h(4)),

@@ -119,7 +119,7 @@ class ErrorMapper {
         );
       case 'too-many-requests':
         return RateLimitException(
-          message: 'Too many attempts. Please try again later.',
+          message: 'Too many attempts.',
           technicalMessage: '${e.code}: ${e.message}',
           cause: e,
           stackTrace: stackTrace,
@@ -145,7 +145,7 @@ class ErrorMapper {
       case 'app-not-authorized':
       case 'missing-client-identifier':
         return AuthException(
-          message: 'Unable to verify this app. Please try again later.',
+          message: 'Unable to verify this app.',
           technicalMessage: '${e.code}: ${e.message}',
           cause: e,
           stackTrace: stackTrace,

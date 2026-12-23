@@ -12,6 +12,7 @@ import '../../core/utils/error_utils.dart';
 import '../../core/router/app_router.dart';
 import '../../providers/auth_provider.dart';
 import '../../widgets/custom_button.dart';
+import '../../widgets/error_dialog.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -58,33 +59,49 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       _screenException = null;
     });
     try {
-      await ref.read(otpControllerProvider.notifier).sendOtp(fullPhone);
-      if (!mounted) return;
-      final exception = ref.read(otpControllerProvider).exception;
-      if (exception != null) {
-        setState(() {
-          if (exception.type == ErrorType.validation) {
-            _requestError = exception.message;
-          } else {
-            _screenException = exception;
-          }
-        });
-        return;
-      }
-      context.push(AppRoutes.otp, extra: fullPhone);
-    } catch (error, stackTrace) {
-      if (!mounted) return;
-      setState(() {
-        _screenException = ErrorHandler.handle(
+      AppException? requestException;
+      try {
+        await ref.read(otpControllerProvider.notifier).sendOtp(fullPhone);
+      } catch (error, stackTrace) {
+        requestException = ErrorHandler.handle(
           error,
           stackTrace: stackTrace,
           context: 'Authentication',
           operation: 'request OTP',
         );
-      });
+      }
+
+      if (!mounted) return;
+      final exception =
+          requestException ?? ref.read(otpControllerProvider).exception;
+      if (exception != null) {
+        await _handleOtpException(exception);
+        return;
+      }
+      context.push(AppRoutes.otp, extra: fullPhone);
     } finally {
       if (mounted) setState(() => _isRequestingOtp = false);
     }
+  }
+
+  Future<void> _handleOtpException(AppException exception) async {
+    if (exception.code == 'too-many-requests') {
+      await showErrorDialog(
+        context,
+        title: 'Too many attempts',
+        message: exception.message,
+      );
+      return;
+    }
+
+    if (!mounted) return;
+    setState(() {
+      if (exception.type == ErrorType.validation) {
+        _requestError = exception.message;
+      } else {
+        _screenException = exception;
+      }
+    });
   }
 
   @override

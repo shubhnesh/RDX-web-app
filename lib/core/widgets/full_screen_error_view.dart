@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/text_styles.dart';
@@ -16,7 +17,7 @@ class FullScreenErrorView extends StatelessWidget {
     this.onRetry,
     this.retryLabel = 'Try again',
     this.onBack,
-    this.backLabel = 'Go back',
+    this.backLabel = 'Back',
   });
 
   final String message;
@@ -28,6 +29,17 @@ class FullScreenErrorView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final navigator = Navigator.of(context);
+    final canPop = onBack != null || navigator.canPop();
+    final backAction = onBack ??
+        () {
+          if (navigator.canPop()) {
+            navigator.pop();
+          } else {
+            SystemNavigator.pop();
+          }
+        };
+
     return Material(
       color: AppColors.background,
       child: SafeArea(
@@ -62,13 +74,11 @@ class FullScreenErrorView extends StatelessWidget {
                       child: Text(retryLabel),
                     ),
                   ],
-                  if (onBack != null) ...[
-                    SizedBox(height: context.h(8)),
-                    TextButton(
-                      onPressed: onBack,
-                      child: Text(backLabel),
-                    ),
-                  ],
+                  SizedBox(height: context.h(8)),
+                  TextButton(
+                    onPressed: backAction,
+                    child: Text(canPop ? backLabel : 'Exit'),
+                  ),
                 ],
               ),
             ),

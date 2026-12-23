@@ -960,22 +960,30 @@ class _HomeTabState extends ConsumerState<HomeTab> {
                 ]
               : null,
         ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
+        child: Stack(
+          alignment: Alignment.center,
           children: [
-            Icon(
-              pick.icon,
-              size: context.w(17),
-              color: isSelected ? Colors.white : AppColors.textPrimary,
+            Positioned(
+              left: 0,
+              child: Icon(
+                pick.icon,
+                size: context.w(17),
+                color: isSelected ? Colors.white : AppColors.textPrimary,
+              ),
             ),
-            SizedBox(width: context.w(3)),
-            Flexible(
-              child: Text(
-                pick.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppTextStyles.bodySmallSemi(context).copyWith(
-                  color: isSelected ? Colors.white : AppColors.textPrimary,
+            Positioned.fill(
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: context.w(22)),
+                child: Center(
+                  child: Text(
+                    pick.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: AppTextStyles.bodySmallSemi(context).copyWith(
+                      color: isSelected ? Colors.white : AppColors.textPrimary,
+                    ),
+                  ),
                 ),
               ),
             ),

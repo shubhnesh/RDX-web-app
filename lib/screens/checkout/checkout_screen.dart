@@ -1499,7 +1499,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     final tag = selectedAddress?.tag.trim() ?? '';
     final addressLine = selectedAddress?.addressLine.trim() ?? '';
     final title = selectedAddress == null
-        ? 'Add a delivery address'
+        ? 'Add Delivery Address'
         : label.isNotEmpty
             ? label
             : tag.isNotEmpty
@@ -1543,50 +1543,55 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
             ),
             SizedBox(width: context.w(28)),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: (label.isEmpty && tag.isEmpty
-                            ? AppTextStyles.bodySmall(context)
-                            : label.isEmpty
-                                ? AppTextStyles.body(context)
-                                : AppTextStyles.bodyLarge(context))
-                        .copyWith(
-                      color: label.isNotEmpty
-                          ? AppColors.textPrimary
-                          : tag.isNotEmpty
-                              ? AppColors.primaryRedDark
-                              : AppColors.textSecondary,
-                    ),
-                  ),
-                  if (label.isNotEmpty && tag.isNotEmpty) ...[
-                    SizedBox(height: context.h(2)),
+              child: SizedBox(
+                height: selectedAddress == null ? context.h(64) : null,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                     Text(
-                      tag,
-                      style: AppTextStyles.bodySmall(context)
-                          .copyWith(color: AppColors.primaryRedDark),
+                      title,
+                      style: selectedAddress == null
+                          ? AppTextStyles.bodyLargeSemi(context)
+                          : (label.isEmpty && tag.isEmpty
+                                  ? AppTextStyles.bodySmall(context)
+                                  : label.isEmpty
+                                      ? AppTextStyles.body(context)
+                                      : AppTextStyles.bodyLarge(context))
+                              .copyWith(
+                              color: label.isNotEmpty
+                                  ? AppColors.textPrimary
+                                  : tag.isNotEmpty
+                                      ? AppColors.primaryRedDark
+                                      : AppColors.textSecondary,
+                            ),
                     ),
+                    if (label.isNotEmpty && tag.isNotEmpty) ...[
+                      SizedBox(height: context.h(2)),
+                      Text(
+                        tag,
+                        style: AppTextStyles.bodySmall(context)
+                            .copyWith(color: AppColors.primaryRedDark),
+                      ),
+                    ],
+                    if (selectedAddress != null &&
+                        addressLine.isNotEmpty &&
+                        (label.isNotEmpty || tag.isNotEmpty)) ...[
+                      SizedBox(height: context.h(6)),
+                      Text(
+                        addressLine,
+                        style: AppTextStyles.bodySmall(context)
+                            .copyWith(color: AppColors.textSecondary),
+                      ),
+                    ],
+                    if (selectedAddress == null) ...[
+                      SizedBox(height: context.h(2)),
+                      Text(
+                        'Required before placing order',
+                        style: AppTextStyles.bodySmall(context),
+                      ),
+                    ],
                   ],
-                  if (selectedAddress != null &&
-                      addressLine.isNotEmpty &&
-                      (label.isNotEmpty || tag.isNotEmpty)) ...[
-                    SizedBox(height: context.h(6)),
-                    Text(
-                      addressLine,
-                      style: AppTextStyles.bodySmall(context)
-                          .copyWith(color: AppColors.textSecondary),
-                    ),
-                  ],
-                  if (selectedAddress == null) ...[
-                    SizedBox(height: context.h(2)),
-                    Text(
-                      'Required before placing order',
-                      style: AppTextStyles.bodySmall(context),
-                    ),
-                  ],
-                ],
+                ),
               ),
             ),
             SizedBox(width: context.w(8)),
