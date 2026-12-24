@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'cart_provider.dart';
 
@@ -30,11 +32,19 @@ final appBootstrapProvider = FutureProvider<void>((ref) async {
   await Future.wait([
     ref.watch(productsProvider.future),
     ref.watch(categoriesProvider.future),
+    // ref.watch(couponsProvider.future),
+    // ref.watch(tagsProvider.future),
+    // ref.watch(preparationsProvider.future),
+    // ref.watch(regionalitiesProvider.future),
+  ]);
+
+  // Warm the rest without blocking first paint
+  unawaited(Future.wait([
     ref.watch(couponsProvider.future),
     ref.watch(tagsProvider.future),
     ref.watch(preparationsProvider.future),
     ref.watch(regionalitiesProvider.future),
-  ]);
+  ]));
 
   final user = ref.watch(authStateProvider).valueOrNull;
   if (user != null) {

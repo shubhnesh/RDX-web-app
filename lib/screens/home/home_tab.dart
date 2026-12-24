@@ -53,7 +53,7 @@ class HomeTab extends ConsumerStatefulWidget {
 }
 
 class _HomeTabState extends ConsumerState<HomeTab> {
-  static const int _sectionsPerPage = 4;
+  static const int _sectionsPerPage = 2;
   static const int _totalSectionCount = 7;
 
   int _loadedSectionCount = _sectionsPerPage;
@@ -74,7 +74,7 @@ class _HomeTabState extends ConsumerState<HomeTab> {
   bool _onHomeScroll(ScrollNotification notification) {
     if (notification is! ScrollUpdateNotification ||
         notification.metrics.axis != Axis.vertical ||
-        notification.metrics.extentAfter >= context.h(420) ||
+        notification.metrics.extentAfter >= context.h(200) ||
         _isLoadingSectionPage ||
         _loadedSectionCount >= _totalSectionCount) {
       return false;
@@ -1022,15 +1022,18 @@ class _HomeScreenGate extends ConsumerWidget {
     final rewardWalletAsync = ref.watch(rewardWalletProvider(0));
     final serverProgressAsync = ref.watch(serverCartOfferProgressProvider);
 
+    // final isLoadingInitialData =
+    // (productsAsync.isLoading && !productsAsync.hasValue) ||
+    //     (topSellingProductsAsync.isLoading &&
+    //         !topSellingProductsAsync.hasValue) ||
+    //     (categoriesAsync.isLoading && !categoriesAsync.hasValue) ||
+    //     (couponsAsync.isLoading && !couponsAsync.hasValue) ||
+    //     (offersAsync.isLoading && !offersAsync.hasValue) ||
+    //     (addressesAsync.isLoading && !addressesAsync.hasValue) ||
+    //     (rewardWalletAsync.isLoading && !rewardWalletAsync.hasValue);
     final isLoadingInitialData =
         (productsAsync.isLoading && !productsAsync.hasValue) ||
-            (topSellingProductsAsync.isLoading &&
-                !topSellingProductsAsync.hasValue) ||
-            (categoriesAsync.isLoading && !categoriesAsync.hasValue) ||
-            (couponsAsync.isLoading && !couponsAsync.hasValue) ||
-            (offersAsync.isLoading && !offersAsync.hasValue) ||
-            (addressesAsync.isLoading && !addressesAsync.hasValue) ||
-            (rewardWalletAsync.isLoading && !rewardWalletAsync.hasValue);
+            (categoriesAsync.isLoading && !categoriesAsync.hasValue);
     if (isLoadingInitialData) {
       return const FadeRiseSwitcher(
         child: HomeScreenShimmer(key: ValueKey('home-screen-loading')),
@@ -1207,6 +1210,7 @@ class _TopSellingProducts extends ConsumerWidget {
     return SizedBox(
       height: context.h(330),
       child: ListView.separated(
+        cacheExtent: 250,
         scrollDirection: Axis.horizontal,
         itemCount: topProducts.length,
         separatorBuilder: (_, __) => SizedBox(width: context.w(12)),
@@ -1241,6 +1245,7 @@ class _CategoryProductsCarousel extends ConsumerWidget {
     return SizedBox(
       height: context.h(330),
       child: ListView.separated(
+        cacheExtent: 250,
         scrollDirection: Axis.horizontal,
         itemCount: products.length,
         separatorBuilder: (_, __) => SizedBox(width: context.w(12)),

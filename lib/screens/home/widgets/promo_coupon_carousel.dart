@@ -75,7 +75,7 @@ class _PromoCouponCarouselState extends ConsumerState<PromoCouponCarousel> {
   void _startAutoSlide() {
     _timer?.cancel();
     if (_itemCount <= 1) return;
-    _timer = Timer.periodic(const Duration(milliseconds: 2500), (_) {
+    _timer = Timer.periodic(const Duration(milliseconds: 4500), (_) {
       if (!_controller.hasClients) return;
       _controller.nextPage(
         duration: const Duration(milliseconds: 900),

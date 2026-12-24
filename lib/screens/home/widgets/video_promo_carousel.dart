@@ -200,7 +200,7 @@ class _VideoPromoCarouselState extends State<VideoPromoCarousel>
   void _startAutoAdvance() {
     _autoAdvanceTimer?.cancel();
     if (_itemCount <= 1 || !_canPlay) return;
-    _autoAdvanceTimer = Timer.periodic(const Duration(seconds: 3), (_) {
+    _autoAdvanceTimer = Timer.periodic(const Duration(seconds: 5), (_) {
       if (!_canPlay || !mounted) return;
       _onPageChanged((_currentPage.value + 1) % _itemCount);
     });
@@ -256,20 +256,27 @@ class _VideoPromoCarouselState extends State<VideoPromoCarousel>
     await init;
   }
 
+  // Only keep current + optional next; never 3 heavy players
   void _preloadAround(int pageIndex) {
     if (!_canPlay || _itemCount == 0) return;
     final logical = pageIndex % _itemCount;
-    final retainedIndices = <int>{};
-    for (final offset in [-1, 0, 1]) {
-      final idx = (logical + offset) % _itemCount;
-      if (idx < 0) continue;
-      retainedIndices.add(idx);
-    }
+    // Low-end friendly: only current frame ready
+    final retainedIndices = <int>{logical};
     _disposeControllersOutside(retainedIndices);
-    for (final idx in retainedIndices) {
-      unawaited(_ensureController(idx));
-    }
+    unawaited(_ensureController(logical));
   }
+
+  // final retainedIndices = <int>{};
+  // for (final offset in [-1, 0, 1]) {
+  //   final idx = (logical + offset) % _itemCount;
+  //   if (idx < 0) continue;
+  //   retainedIndices.add(idx);
+  // }
+  // _disposeControllersOutside(retainedIndices);
+  // for (final idx in retainedIndices) {
+  //   unawaited(_ensureController(idx));
+  // }
+  // }
 
   void _playCurrent() {
     if (!_canPlay || _itemCount == 0) return;
@@ -316,41 +323,56 @@ class _VideoPromoCarouselState extends State<VideoPromoCarousel>
       return SizedBox(
           height: height, child: const ColoredBox(color: Colors.black));
     }
-    final currentIndex = _currentPage.value;
+    final currentIndex = _currentPage.value % _itemCount;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SizedBox(
-          height: height,
-          width: double.infinity,
-          child: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 700),
-            switchInCurve: Curves.easeInOut,
-            switchOutCurve: Curves.easeInOut,
-            layoutBuilder: (currentChild, previousChildren) => Stack(
-              fit: StackFit.expand,
-              children: [
-                ...previousChildren,
-                if (currentChild != null) currentChild,
-              ],
-            ),
-            transitionBuilder: (child, animation) =>
-                FadeTransition(opacity: animation, child: child),
-            child: _VideoPage(
-              key: ValueKey<int>(currentIndex),
-              logicalIndex: currentIndex,
-              caption: _videos[currentIndex].caption,
-              height: height,
-              ensureController: () => _ensureController(currentIndex),
-              controller: _controllers[currentIndex],
-              initFuture: _initFutures[currentIndex],
-              isMuted: _muted[currentIndex] ?? true,
-              onToggleMute: () => _toggleMute(currentIndex),
-            ),
-          ),
-        ),
-      ],
+    // return Column(
+    //   crossAxisAlignment: CrossAxisAlignment.stretch,
+    //   children: [
+    //     SizedBox(
+    //       height: height,
+    //       width: double.infinity,
+    //       child: AnimatedSwitcher(
+    //         duration: const Duration(milliseconds: 700),
+    //         switchInCurve: Curves.easeInOut,
+    //         switchOutCurve: Curves.easeInOut,
+    //         layoutBuilder: (currentChild, previousChildren) => Stack(
+    //           fit: StackFit.expand,
+    //           children: [
+    //             ...previousChildren,
+    //             if (currentChild != null) currentChild,
+    //           ],
+    //         ),
+    //         transitionBuilder: (child, animation) =>
+    //             FadeTransition(opacity: animation, child: child),
+    //         child: _VideoPage(
+    //           key: ValueKey<int>(currentIndex),
+    //           logicalIndex: currentIndex,
+    //           caption: _videos[currentIndex].caption,
+    //           height: height,
+    //           ensureController: () => _ensureController(currentIndex),
+    //           controller: _controllers[currentIndex],
+    //           initFuture: _initFutures[currentIndex],
+    //           isMuted: _muted[currentIndex] ?? true,
+    //           onToggleMute: () => _toggleMute(currentIndex),
+    //         ),
+    //       ),
+    //     ),
+    //   ],
+    // );
+    return SizedBox(
+      height: height,
+      width: double.infinity,
+      child: _VideoPage(
+        key: ValueKey<int>(currentIndex),
+        logicalIndex: currentIndex,
+        caption: _videos[currentIndex].caption,
+        height: height,
+        ensureController: () => _ensureController(currentIndex),
+        controller: _controllers[currentIndex],
+        initFuture: _initFutures[currentIndex],
+        isMuted: _muted[currentIndex] ?? true,
+        onToggleMute: () => _toggleMute(currentIndex),
+      ),
     );
   }
 }

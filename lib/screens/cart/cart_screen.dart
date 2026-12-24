@@ -564,6 +564,7 @@ class _CartAddOnSectionState extends ConsumerState<_CartAddOnSection> {
             SizedBox(
               height: context.h(278),
               child: ListView.separated(
+                cacheExtent: 250,
                 scrollDirection: Axis.horizontal,
                 itemCount: visibleRecommendedProducts.length + 1,
                 separatorBuilder: (_, __) => SizedBox(width: context.w(10)),
@@ -647,6 +648,7 @@ class _CartAddOnSectionState extends ConsumerState<_CartAddOnSection> {
             SizedBox(
               height: context.h(278),
               child: ListView.separated(
+                cacheExtent: 250,
                 scrollDirection: Axis.horizontal,
                 itemCount: visibleDipProducts.length,
                 separatorBuilder: (_, __) => SizedBox(width: context.w(10)),
@@ -701,6 +703,7 @@ class _CartAddOnSectionState extends ConsumerState<_CartAddOnSection> {
             SizedBox(
               height: context.h(278),
               child: ListView.separated(
+                cacheExtent: 250,
                 scrollDirection: Axis.horizontal,
                 itemCount: extraMatches.length,
                 separatorBuilder: (_, __) => SizedBox(width: context.w(10)),
