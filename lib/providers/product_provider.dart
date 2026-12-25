@@ -141,15 +141,35 @@ final menuProductsProvider = Provider<AsyncValue<List<ProductModel>>>((ref) {
       StackTrace.current,
     );
   }
-  if (pageState.isLoading && pageState.items.isEmpty) {
+  // if (pageState.isLoading && pageState.items.isEmpty) {
+  //   return const AsyncLoading<List<ProductModel>>();
+  // }
+
+//   return filterResult?.when(
+//         data: (_) => AsyncData(presentResults(pageState.items)),
+//         loading: () => const AsyncLoading<List<ProductModel>>(),
+//         error: (error, stackTrace) =>
+//             AsyncError<List<ProductModel>>(error, stackTrace),
+//       ) ??
+//       AsyncData(presentResults(pageState.items));
+// });
+
+  // Prefer already-loaded page items while a filter request is in flight.
+  // Only show full-grid shimmer when there is truly nothing to display yet.
+  final hasVisibleItems = pageState.items.isNotEmpty;
+  if (pageState.isLoading && !hasVisibleItems) {
     return const AsyncLoading<List<ProductModel>>();
   }
 
   return filterResult?.when(
         data: (_) => AsyncData(presentResults(pageState.items)),
-        loading: () => const AsyncLoading<List<ProductModel>>(),
-        error: (error, stackTrace) =>
-            AsyncError<List<ProductModel>>(error, stackTrace),
+        // Keep showing current items (optimistic / previous) instead of shimmer.
+        loading: () => hasVisibleItems
+            ? AsyncData(presentResults(pageState.items))
+            : const AsyncLoading<List<ProductModel>>(),
+        error: (error, stackTrace) => hasVisibleItems
+            ? AsyncData(presentResults(pageState.items))
+            : AsyncError<List<ProductModel>>(error, stackTrace),
       ) ??
       AsyncData(presentResults(pageState.items));
 });
@@ -284,10 +304,24 @@ class ProductsPaginationController extends StateNotifier<ProductsPageState> {
     _filterType = filterIds == null ? null : filterType;
     _filterValue = filterIds == null ? null : filterValue;
     _sortOrder = filterIds == null ? null : sortOrder;
+    // state = state.copyWith(
+    //   items: preserveItemsForLoad || (!filterChanged && preserveItems)
+    //       ? state.items
+    //       : const [],
+    //   page: filterChanged ? -1 : state.page,
+    //   hasMore: filterChanged ? true : state.hasMore,
+    //   isLoading: true,
+    //   clearError: true,
+    //   isFromCache: filterChanged ? false : state.isFromCache,
+    // );
+
+    final keepPainted = state.items.isNotEmpty;
     state = state.copyWith(
-      items: preserveItemsForLoad || (!filterChanged && preserveItems)
+      items: keepPainted
           ? state.items
-          : const [],
+          : (preserveItemsForLoad || (!filterChanged && preserveItems)
+              ? state.items
+              : const []),
       page: filterChanged ? -1 : state.page,
       hasMore: filterChanged ? true : state.hasMore,
       isLoading: true,
@@ -423,3 +457,48 @@ final productsPaginationProvider =
     cache: CacheService.instance,
   ),
 );
+
+/// Instant client-side filter used only to paint the first frame while the
+/// server `filterMenuItems` callable returns the authoritative ID list.
+List<ProductModel> localFilterProducts({
+  required List<ProductModel> source,
+  required String filterType,
+  required String? filterValue,
+  required String sortOrder,
+}) {
+  final value = filterValue?.trim().toLowerCase() ?? '';
+  var list = source.where((p) {
+    if (!p.isAvailable || p.isConfiguredExtra || p.isDip) return false;
+    if (value.isEmpty) return true;
+    switch (filterType) {
+      case 'category':
+        return p.category.trim().toLowerCase() == value ||
+            p.subCategory.trim().toLowerCase() == value;
+      case 'regionality':
+        return p.regionality.trim().toLowerCase() == value;
+      case 'tag':
+        return p.tags.any((t) => t.trim().toLowerCase() == value);
+      case 'preparation':
+        return p.preparation.trim().toLowerCase() == value;
+      default:
+        return true;
+    }
+  }).toList();
+
+  switch (sortOrder) {
+    case 'priceLowToHigh':
+      list.sort((a, b) => a.displayPrice.compareTo(b.displayPrice));
+      break;
+    case 'priceHighToLow':
+      list.sort((a, b) => b.displayPrice.compareTo(a.displayPrice));
+      break;
+    default:
+      list.sort((a, b) {
+        final byOrder = a.sortOrder.compareTo(b.sortOrder);
+        return byOrder != 0
+            ? byOrder
+            : a.name.toLowerCase().compareTo(b.name.toLowerCase());
+      });
+  }
+  return list;
+}

@@ -62,6 +62,158 @@ class RazorpayPaymentService {
     }
   }
 
+  // Future<OrderModel> payForOrder({
+  //   required String orderId,
+  //   String? customerName,
+  //   String? customerPhone,
+  // }) async {
+  //   if (kIsWeb ||
+  //       (defaultTargetPlatform != TargetPlatform.android &&
+  //           defaultTargetPlatform != TargetPlatform.iOS)) {
+  //     _log('Checkout rejected on an unsupported platform.');
+  //     throw UnsupportedError(
+  //       'Razorpay checkout is available on Android and iOS. '
+  //       'Choose Cash on Delivery instead.',
+  //     );
+  //   }
+  //   if (_checkoutInProgress) {
+  //     _log('Checkout rejected because another payment is in progress.');
+  //     throw StateError('A Razorpay checkout is already in progress.');
+  //   }
+
+  //   _checkoutInProgress = true;
+  //   Razorpay? checkout;
+  //   try {
+  //     _log('Requesting payment order from createRazorpayOrder.');
+  //     final orderData = _asMap(
+  //       await _callAuthenticated('createRazorpayOrder', {'order_id': orderId}),
+  //       'createRazorpayOrder',
+  //     );
+
+  //     if (orderData['is_paid'] == true) {
+  //       _log('Server reports the order is already paid.');
+  //       final paidOrder = _requirePaidOnlineOrder(
+  //         orderData['order'],
+  //         orderId,
+  //         'createRazorpayOrder order',
+  //       );
+  //       _log('Existing payment status validated successfully.');
+  //       return paidOrder;
+  //     }
+
+  //     final keyId = orderData['key_id'];
+  //     final razorpayOrderId = orderData['razorpay_order_id'];
+  //     final amount = orderData['amount'];
+  //     if (keyId is! String ||
+  //         keyId.isEmpty ||
+  //         razorpayOrderId is! String ||
+  //         razorpayOrderId.isEmpty ||
+  //         amount is! num ||
+  //         amount <= 0 ||
+  //         orderData['currency'] != 'INR') {
+  //       _log(
+  //         'Payment order validation failed: '
+  //         'key ID present=${keyId is String && keyId.isNotEmpty}, '
+  //         'gateway order ID present='
+  //         '${razorpayOrderId is String && razorpayOrderId.isNotEmpty}, '
+  //         'valid amount=${amount is num && amount > 0}, '
+  //         'currency valid=${orderData['currency'] == 'INR'}.',
+  //       );
+  //       throw StateError('Razorpay returned invalid checkout details.');
+  //     }
+  //     _log('Payment order received and validated.');
+
+  //     final completer = Completer<PaymentSuccessResponse>();
+  //     checkout = Razorpay();
+  //     checkout.on(
+  //       Razorpay.EVENT_PAYMENT_SUCCESS,
+  //       (PaymentSuccessResponse response) {
+  //         _log('Payment SDK reported success.');
+  //         if (!completer.isCompleted) completer.complete(response);
+  //       },
+  //     );
+  //     checkout.on(
+  //       Razorpay.EVENT_PAYMENT_ERROR,
+  //       (PaymentFailureResponse response) {
+  //         if (completer.isCompleted) return;
+  //         final message = response.message?.trim();
+  //         _log(
+  //           'Payment SDK reported failure (code=${response.code}): '
+  //           '${message == null || message.isEmpty ? 'no message' : message}',
+  //         );
+  //         if (response.code == Razorpay.PAYMENT_CANCELLED) {
+  //           _log('Payment was cancelled by the user.');
+  //           completer.completeError(
+  //             const RazorpayPaymentCancelledException(),
+  //           );
+  //           return;
+  //         }
+  //         completer.completeError(
+  //           StateError(
+  //             message == null || message.isEmpty
+  //                 ? 'Razorpay could not complete the payment.'
+  //                 : message,
+  //           ),
+  //         );
+  //       },
+  //     );
+
+  //     _log('Opening Razorpay checkout sheet.');
+  //     checkout.open({
+  //       'key': keyId,
+  //       'amount': amount,
+  //       'currency': 'INR',
+  //       'name': 'RDX',
+  //       'description': 'Order $orderId',
+  //       'order_id': razorpayOrderId,
+  //       'prefill': {
+  //         if (customerName != null && customerName.trim().isNotEmpty)
+  //           'name': customerName.trim(),
+  //         if (customerPhone != null && customerPhone.trim().isNotEmpty)
+  //           'contact': customerPhone.trim(),
+  //       },
+  //     });
+
+  //     final payment = await completer.future;
+  //     final paymentId = payment.paymentId;
+  //     final signature = payment.signature;
+  //     _log('Validating payment response before server verification.');
+  //     if (paymentId == null ||
+  //         paymentId.isEmpty ||
+  //         signature == null ||
+  //         signature.isEmpty) {
+  //       _log(
+  //         'Payment response is incomplete: '
+  //         'payment ID present=${paymentId != null && paymentId.isNotEmpty}, '
+  //         'signature present=${signature != null && signature.isNotEmpty}.',
+  //       );
+  //       throw StateError('Razorpay returned incomplete payment details.');
+  //     }
+
+  //     _log('Verifying payment with verifyRazorpayPayment.');
+  //     final verification = await _callAuthenticated(
+  //       'verifyRazorpayPayment',
+  //       {
+  //         'order_id': orderId,
+  //         'razorpay_order_id': payment.orderId ?? razorpayOrderId,
+  //         'razorpay_payment_id': paymentId,
+  //         'razorpay_signature': signature,
+  //       },
+  //     );
+  //     final paidOrder = _requirePaidOnlineOrder(
+  //       verification,
+  //       orderId,
+  //       'verifyRazorpayPayment',
+  //     );
+  //     _log('Server confirmed the payment successfully.');
+  //     return paidOrder;
+  //   } finally {
+  //     _log('Cleaning up Razorpay checkout.');
+  //     checkout?.clear();
+  //     _checkoutInProgress = false;
+  //   }
+  // }
+
   Future<OrderModel> payForOrder({
     required String orderId,
     String? customerName,
@@ -70,35 +222,30 @@ class RazorpayPaymentService {
     if (kIsWeb ||
         (defaultTargetPlatform != TargetPlatform.android &&
             defaultTargetPlatform != TargetPlatform.iOS)) {
-      _log('Checkout rejected on an unsupported platform.');
       throw UnsupportedError(
         'Razorpay checkout is available on Android and iOS. '
         'Choose Cash on Delivery instead.',
       );
     }
     if (_checkoutInProgress) {
-      _log('Checkout rejected because another payment is in progress.');
       throw StateError('A Razorpay checkout is already in progress.');
     }
 
     _checkoutInProgress = true;
     Razorpay? checkout;
     try {
-      _log('Requesting payment order from createRazorpayOrder.');
+      // Single authenticated call — do NOT force token refresh first.
       final orderData = _asMap(
         await _callAuthenticated('createRazorpayOrder', {'order_id': orderId}),
         'createRazorpayOrder',
       );
 
       if (orderData['is_paid'] == true) {
-        _log('Server reports the order is already paid.');
-        final paidOrder = _requirePaidOnlineOrder(
+        return _requirePaidOnlineOrder(
           orderData['order'],
           orderId,
           'createRazorpayOrder order',
         );
-        _log('Existing payment status validated successfully.');
-        return paidOrder;
       }
 
       final keyId = orderData['key_id'];
@@ -111,54 +258,31 @@ class RazorpayPaymentService {
           amount is! num ||
           amount <= 0 ||
           orderData['currency'] != 'INR') {
-        _log(
-          'Payment order validation failed: '
-          'key ID present=${keyId is String && keyId.isNotEmpty}, '
-          'gateway order ID present='
-          '${razorpayOrderId is String && razorpayOrderId.isNotEmpty}, '
-          'valid amount=${amount is num && amount > 0}, '
-          'currency valid=${orderData['currency'] == 'INR'}.',
-        );
         throw StateError('Razorpay returned invalid checkout details.');
       }
-      _log('Payment order received and validated.');
 
       final completer = Completer<PaymentSuccessResponse>();
       checkout = Razorpay();
-      checkout.on(
-        Razorpay.EVENT_PAYMENT_SUCCESS,
-        (PaymentSuccessResponse response) {
-          _log('Payment SDK reported success.');
-          if (!completer.isCompleted) completer.complete(response);
-        },
-      );
-      checkout.on(
-        Razorpay.EVENT_PAYMENT_ERROR,
-        (PaymentFailureResponse response) {
-          if (completer.isCompleted) return;
-          final message = response.message?.trim();
-          _log(
-            'Payment SDK reported failure (code=${response.code}): '
-            '${message == null || message.isEmpty ? 'no message' : message}',
-          );
-          if (response.code == Razorpay.PAYMENT_CANCELLED) {
-            _log('Payment was cancelled by the user.');
-            completer.completeError(
-              const RazorpayPaymentCancelledException(),
-            );
-            return;
-          }
-          completer.completeError(
-            StateError(
-              message == null || message.isEmpty
-                  ? 'Razorpay could not complete the payment.'
-                  : message,
-            ),
-          );
-        },
-      );
+      checkout.on(Razorpay.EVENT_PAYMENT_SUCCESS, (PaymentSuccessResponse r) {
+        if (!completer.isCompleted) completer.complete(r);
+      });
+      checkout.on(Razorpay.EVENT_PAYMENT_ERROR, (PaymentFailureResponse r) {
+        if (completer.isCompleted) return;
+        final message = r.message?.trim();
+        if (r.code == Razorpay.PAYMENT_CANCELLED) {
+          completer.completeError(const RazorpayPaymentCancelledException());
+          return;
+        }
+        completer.completeError(
+          StateError(
+            message == null || message.isEmpty
+                ? 'Razorpay could not complete the payment.'
+                : message,
+          ),
+        );
+      });
 
-      _log('Opening Razorpay checkout sheet.');
+      // Open sheet immediately after createRazorpayOrder returns.
       checkout.open({
         'key': keyId,
         'amount': amount,
@@ -177,20 +301,13 @@ class RazorpayPaymentService {
       final payment = await completer.future;
       final paymentId = payment.paymentId;
       final signature = payment.signature;
-      _log('Validating payment response before server verification.');
       if (paymentId == null ||
           paymentId.isEmpty ||
           signature == null ||
           signature.isEmpty) {
-        _log(
-          'Payment response is incomplete: '
-          'payment ID present=${paymentId != null && paymentId.isNotEmpty}, '
-          'signature present=${signature != null && signature.isNotEmpty}.',
-        );
         throw StateError('Razorpay returned incomplete payment details.');
       }
 
-      _log('Verifying payment with verifyRazorpayPayment.');
       final verification = await _callAuthenticated(
         'verifyRazorpayPayment',
         {
@@ -200,15 +317,12 @@ class RazorpayPaymentService {
           'razorpay_signature': signature,
         },
       );
-      final paidOrder = _requirePaidOnlineOrder(
+      return _requirePaidOnlineOrder(
         verification,
         orderId,
         'verifyRazorpayPayment',
       );
-      _log('Server confirmed the payment successfully.');
-      return paidOrder;
     } finally {
-      _log('Cleaning up Razorpay checkout.');
       checkout?.clear();
       _checkoutInProgress = false;
     }

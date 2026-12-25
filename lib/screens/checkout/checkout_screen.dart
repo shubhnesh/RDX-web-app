@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -243,6 +244,142 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         retry: () => _adjustCartItemQuantity(lineKey, change),
       );
 
+  // Future<void> _placeOrder({
+  //   required AddressModel address,
+  //   required PaymentMethod paymentMethod,
+  //   required List<CartItemModel> cart,
+  //   required String? couponCode,
+  //   required String? offerId,
+  //   required int rewardPointsToUse,
+  //   required String orderNotes,
+  // }) async {
+  //   setState(() {
+  //     _isPlacingOrder = true;
+  //     _submissionError = null;
+  //   });
+  //   if (kDebugMode) {
+  //     debugPrint(
+  //       '[Checkout] Starting order submission '
+  //       '(payment method: ${paymentMethod.name}).',
+  //     );
+  //   }
+
+  //   try {
+  //     final profile = ref.read(profileControllerProvider).valueOrNull;
+  //     final itemsWithImage = cart
+  //         .map(
+  //           (item) => {
+  //             'product_id': item.product.id,
+  //             'quantity': item.quantity,
+  //             'size': item.selectedSize,
+  //             'notes': item.notes,
+  //             if (item.extraForProductId != null)
+  //               'extra_for_product_id': item.extraForProductId,
+  //           },
+  //         )
+  //         .toList();
+  //     final claimedFreeItems = ref.read(claimedFreeItemsProvider);
+  //     for (final freeItem in claimedFreeItems) {
+  //       itemsWithImage.add({
+  //         'product_id': freeItem.productId,
+  //         'quantity': freeItem.quantity,
+  //         'size': freeItem.size,
+  //         'notes': 'Claimed free item',
+  //         'is_freebie': true,
+  //         'freebie_offer_id': freeItem.offerId,
+  //       });
+  //     }
+
+  //     if (kDebugMode) {
+  //       debugPrint('[Checkout] Calling createUserOrder.');
+  //     }
+  //     final orderCreationTimer = Stopwatch()..start();
+  //     final order = await ref.read(orderControllerProvider.notifier).placeOrder(
+  //           items: itemsWithImage,
+  //           couponCode: couponCode,
+  //           offerId: offerId,
+  //           deliveryAddress: address.addressLine,
+  //           deliverySubAddress: address.tag,
+  //           paymentMethod: paymentMethod == PaymentMethod.onlinePayment
+  //               ? 'online'
+  //               : 'cash',
+  //           customerName: profile?.fullName,
+  //           customerPhone: profile?.phone,
+  //           notes: orderNotes,
+  //           rewardPointsToUse: rewardPointsToUse,
+  //         );
+  //     if (kDebugMode) {
+  //       debugPrint(
+  //         '[Checkout] Order creation succeeded in '
+  //         '${orderCreationTimer.elapsedMilliseconds} ms.',
+  //       );
+  //     }
+  //     ref.read(claimedFreeItemsProvider.notifier).state = const [];
+
+  //     if (paymentMethod == PaymentMethod.onlinePayment) {
+  //       if (kDebugMode) {
+  //         debugPrint('[Checkout] Starting Razorpay payment.');
+  //       }
+  //       final paidOrder =
+  //           await ref.read(razorpayPaymentServiceProvider).payForOrder(
+  //                 orderId: order.id,
+  //                 customerName: profile?.fullName,
+  //                 customerPhone: profile?.phone,
+  //               );
+  //       ref.read(orderControllerProvider.notifier).setCurrentOrder(paidOrder);
+  //     }
+
+  //     if (!mounted) return;
+
+  //     ref.read(appliedCouponProvider.notifier).state = null;
+  //     ref.read(selectedOfferProvider.notifier).state = null;
+  //     ref.read(promoApplyControllerProvider.notifier).remove();
+  //     _couponController.clear();
+
+  //     try {
+  //       await ref.read(cartControllerProvider.notifier).reloadFromBackend();
+  //     } catch (error, stackTrace) {
+  //       ErrorHandler.handle(
+  //         error,
+  //         stackTrace: stackTrace,
+  //         context: 'Checkout',
+  //         operation: 'refresh cart after order',
+  //       );
+  //     }
+
+  //     if (kDebugMode) {
+  //       debugPrint('[Checkout] Order/payment flow completed.');
+  //     }
+  //     if (!mounted) return;
+
+  //     setState(() => _isPlacingOrder = false);
+  //     context.go(AppRoutes.orderSuccess);
+  //   } on RazorpayPaymentCancelledException {
+  //     if (mounted) {
+  //       setState(() => _isPlacingOrder = false);
+  //     }
+  //   } catch (error, stackTrace) {
+  //     if (kDebugMode) {
+  //       debugPrint('[Checkout] Order/payment flow failed: $error');
+  //       debugPrintStack(stackTrace: stackTrace);
+  //     }
+  //     _showScreenException(
+  //       error,
+  //       stackTrace,
+  //       operation: 'place order',
+  //       retry: () => _placeOrder(
+  //         address: address,
+  //         paymentMethod: paymentMethod,
+  //         cart: cart,
+  //         couponCode: couponCode,
+  //         offerId: offerId,
+  //         rewardPointsToUse: rewardPointsToUse,
+  //         orderNotes: orderNotes,
+  //       ),
+  //     );
+  //   }
+  // }
+
   Future<void> _placeOrder({
     required AddressModel address,
     required PaymentMethod paymentMethod,
@@ -315,7 +452,12 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       }
       ref.read(claimedFreeItemsProvider.notifier).state = const [];
 
+      // ---------- ONLINE: stop button spinner, open Razorpay immediately ----------
       if (paymentMethod == PaymentMethod.onlinePayment) {
+        if (!mounted) return;
+        // Clear the long spinner as soon as the draft order exists.
+        setState(() => _isPlacingOrder = false);
+
         if (kDebugMode) {
           debugPrint('[Checkout] Starting Razorpay payment.');
         }
@@ -330,21 +472,25 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
 
       if (!mounted) return;
 
+      // Clear promo UI state (same as before)
       ref.read(appliedCouponProvider.notifier).state = null;
       ref.read(selectedOfferProvider.notifier).state = null;
       ref.read(promoApplyControllerProvider.notifier).remove();
       _couponController.clear();
 
-      try {
-        await ref.read(cartControllerProvider.notifier).reloadFromBackend();
-      } catch (error, stackTrace) {
-        ErrorHandler.handle(
-          error,
-          stackTrace: stackTrace,
-          context: 'Checkout',
-          operation: 'refresh cart after order',
-        );
-      }
+      // Refresh cart in the background — do NOT block navigation / payment.
+      unawaited(() async {
+        try {
+          await ref.read(cartControllerProvider.notifier).reloadFromBackend();
+        } catch (error, stackTrace) {
+          ErrorHandler.handle(
+            error,
+            stackTrace: stackTrace,
+            context: 'Checkout',
+            operation: 'refresh cart after order',
+          );
+        }
+      }());
 
       if (kDebugMode) {
         debugPrint('[Checkout] Order/payment flow completed.');
@@ -354,6 +500,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       setState(() => _isPlacingOrder = false);
       context.go(AppRoutes.orderSuccess);
     } on RazorpayPaymentCancelledException {
+      // User closed the Razorpay sheet — order stays as unpaid draft.
       if (mounted) {
         setState(() => _isPlacingOrder = false);
       }
@@ -2532,6 +2679,98 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     );
   }
 
+  // Widget _paymentTile(
+  //   BuildContext context,
+  //   PaymentMethod method,
+  //   IconData icon,
+  //   String label,
+  //   String? subtitle,
+  //   PaymentMethod? selected,
+  // ) {
+  //   final isSelected = method == selected;
+
+  //   return GestureDetector(
+  //     onTap: () {
+  //       if (_submissionError != null) {
+  //         setState(() {
+  //           _submissionError = null;
+  //         });
+  //       }
+  //       ref.read(selectedPaymentProvider.notifier).state = method;
+  //     },
+  //     child: Container(
+  //       padding: EdgeInsets.all(context.w(14)),
+  //       decoration: BoxDecoration(
+  //         color: AppColors.surfaceLight,
+  //         borderRadius: BorderRadius.circular(context.w(20)),
+  //         border: Border.all(
+  //           color: isSelected ? AppColors.primaryRedDark : Colors.transparent,
+  //         ),
+  //       ),
+  //       child: Row(
+  //         children: [
+  //           Container(
+  //             height: context.h(40),
+  //             width: context.h(40),
+  //             decoration: BoxDecoration(
+  //               color: AppColors.surface,
+  //               borderRadius: BorderRadius.circular(context.w(10)),
+  //             ),
+  //             child: Icon(
+  //               icon,
+  //               color: isSelected
+  //                   ? AppColors.primaryRedDark
+  //                   : AppColors.textPrimary,
+  //               size: context.w(20),
+  //             ),
+  //           ),
+  //           SizedBox(width: context.w(30)),
+  //           Expanded(
+  //             child: Column(
+  //               crossAxisAlignment: CrossAxisAlignment.start,
+  //               children: [
+  //                 Text(
+  //                   label,
+  //                   style: AppTextStyles.bodyLarge(context).copyWith(
+  //                     color: isSelected
+  //                         ? AppColors.primaryRedDark
+  //                         : AppColors.textPrimary,
+  //                   ),
+  //                 ),
+  //                 if (subtitle != null)
+  //                   Text(
+  //                     subtitle,
+  //                     style: AppTextStyles.bodySmall(context),
+  //                   ),
+  //               ],
+  //             ),
+  //           ),
+  //           Container(
+  //             height: context.h(24),
+  //             width: context.h(24),
+  //             decoration: BoxDecoration(
+  //               shape: BoxShape.circle,
+  //               color:
+  //                   isSelected ? AppColors.primaryRedDark : Colors.transparent,
+  //               border: Border.all(
+  //                 color:
+  //                     isSelected ? AppColors.primaryRedDark : AppColors.border,
+  //               ),
+  //             ),
+  //             child: isSelected
+  //                 ? Icon(
+  //                     Icons.check,
+  //                     color: AppColors.textPrimary,
+  //                     size: context.w(16),
+  //                   )
+  //                 : null,
+  //           ),
+  //         ],
+  //       ),
+  //     ),
+  //   );
+  // }
+
   Widget _paymentTile(
     BuildContext context,
     PaymentMethod method,
@@ -2550,6 +2789,14 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
           });
         }
         ref.read(selectedPaymentProvider.notifier).state = method;
+
+        // Warm Firebase Auth token for online checkout (non-blocking).
+        if (method == PaymentMethod.onlinePayment) {
+          final user = FirebaseAuth.instance.currentUser;
+          if (user != null) {
+            unawaited(user.getIdToken(false));
+          }
+        }
       },
       child: Container(
         padding: EdgeInsets.all(context.w(14)),

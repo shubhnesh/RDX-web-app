@@ -208,6 +208,99 @@ class ProductService {
   /// Only the requested page of document IDs is loaded from Firestore; the
   /// full filtered ID list is small metadata and is supplied by the filter
   /// callable already used by the menu.
+  // Future<PaginatedResult<MenuItemModel>> fetchFilteredProductsPage({
+  //   required List<String> itemIds,
+  //   required String filterType,
+  //   required String? filterValue,
+  //   required String sortOrder,
+  //   int page = 0,
+  //   int pageSize = defaultPageSize,
+  //   bool forceRefresh = false,
+  // }) async {
+  //   if (page < 0 || pageSize < 1) {
+  //     throw ArgumentError('Page must be non-negative and page size positive.');
+  //   }
+  //   final filterKey = CacheKeys.menuFilterResults(
+  //     filterType,
+  //     filterValue?.trim().toLowerCase(),
+  //     sortOrder,
+  //   );
+  //   final key = '${filterKey}_products_page_$page';
+  //   if (forceRefresh) {
+  //     if (page == 0) {
+  //       await _cache.removeWhere(
+  //         (cacheKey) => cacheKey.startsWith('${filterKey}_products_page_'),
+  //       );
+  //     } else {
+  //       await _cache.remove(key);
+  //     }
+  //   }
+
+  //   if (_cache.isFresh(key, CacheTtl.products)) {
+  //     final cached = _decodePage(key, page, pageSize);
+  //     if (cached != null) return cached;
+  //   }
+
+  //   final start = page * pageSize;
+  //   final pageIds = itemIds.skip(start).take(pageSize).toList();
+  //   if (pageIds.isEmpty) {
+  //     return PaginatedResult(
+  //       items: const [],
+  //       page: page,
+  //       pageSize: pageSize,
+  //       hasMore: false,
+  //     );
+  //   }
+
+  //   try {
+  //     final snapshots = await Future.wait(
+  //       <Future<QuerySnapshot<Map<String, dynamic>>>>[
+  //         for (var offset = 0; offset < pageIds.length; offset += 10)
+  //           _col
+  //               .where(
+  //                 FieldPath.documentId,
+  //                 whereIn: pageIds.skip(offset).take(10).toList(),
+  //               )
+  //               .get(),
+  //       ],
+  //     );
+  //     final productsById = <String, MenuItemModel>{};
+  //     for (final snapshot in snapshots) {
+  //       for (final doc in snapshot.docs) {
+  //         final product = MenuItemModel.fromFirestore(doc);
+  //         if (product.isAvailable) productsById[product.id] = product;
+  //       }
+  //     }
+
+  //     final items = pageIds
+  //         .map((id) => productsById[id])
+  //         .whereType<MenuItemModel>()
+  //         .toList();
+  //     final hasMore = start + pageIds.length < itemIds.length;
+  //     final result = PaginatedResult<MenuItemModel>(
+  //       items: items,
+  //       page: page,
+  //       pageSize: pageSize,
+  //       hasMore: hasMore,
+  //     );
+  //     await _cache.put(key, {
+  //       'items': _encodeProducts(items),
+  //       'hasMore': hasMore,
+  //       'pageSize': pageSize,
+  //     });
+  //     return result;
+  //   } catch (_) {
+  //     final cached = _decodePage(key, page, pageSize);
+  //     if (cached != null) return cached;
+  //     rethrow;
+  //   }
+  // }
+
+  /// Fetches one page of products in the order returned by the menu filter.
+  ///
+  /// Only the requested page of document IDs is loaded from Firestore; the
+  /// full filtered ID list is small metadata and is supplied by the filter
+  /// callable already used by the menu.
   Future<PaginatedResult<MenuItemModel>> fetchFilteredProductsPage({
     required List<String> itemIds,
     required String filterType,
@@ -236,7 +329,8 @@ class ProductService {
       }
     }
 
-    if (_cache.isFresh(key, CacheTtl.products)) {
+    // Prefer fresh page cache (instant on repeat filter taps).
+    if (!forceRefresh && _cache.isFresh(key, CacheTtl.products)) {
       final cached = _decodePage(key, page, pageSize);
       if (cached != null) return cached;
     }

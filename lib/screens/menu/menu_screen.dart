@@ -218,6 +218,49 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
     return options.toList();
   }
 
+  // Future<bool> _applyMenuFilters({
+  //   required MenuFilterType filterType,
+  //   required String? filterValue,
+  //   required MenuSortOrder sortOrder,
+  // }) async {
+  //   final requestSequence = ++_filterRequestSequence;
+  //   final resultController = ref.read(menuFilterResultProvider.notifier);
+
+  //   ref.read(selectedFilterTypeProvider.notifier).state = filterType;
+  //   ref.read(selectedFilterValueProvider.notifier).state = filterValue;
+  //   ref.read(selectedMenuSortOrderProvider.notifier).state = sortOrder;
+  //   resultController.state = const AsyncLoading<List<String>>();
+
+  //   try {
+  //     final itemIds = await ref.read(productServiceProvider).filterMenuItemIds(
+  //           filterType: filterType.name,
+  //           filterValue: filterValue,
+  //           sortOrder: sortOrder.name,
+  //         );
+  //     if (!mounted || requestSequence != _filterRequestSequence) return false;
+
+  //     ref.read(menuProvider.notifier).state = null;
+  //     resultController.state = AsyncData(itemIds);
+  //     await ref.read(productsPaginationProvider.notifier).loadInitial(
+  //           filterIds: itemIds,
+  //           filterType: filterType.name,
+  //           filterValue: filterValue,
+  //           sortOrder: sortOrder.name,
+  //         );
+  //     return true;
+  //   } catch (error, stackTrace) {
+  //     if (!mounted || requestSequence != _filterRequestSequence) return false;
+  //     final exception = ErrorHandler.handle(
+  //       error,
+  //       stackTrace: stackTrace,
+  //       context: 'Menu',
+  //       operation: 'apply menu filters',
+  //     );
+  //     resultController.state = AsyncError<List<String>>(exception, stackTrace);
+  //     return false;
+  //   }
+  // }
+
   Future<bool> _applyMenuFilters({
     required MenuFilterType filterType,
     required String? filterValue,
@@ -225,11 +268,37 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
   }) async {
     final requestSequence = ++_filterRequestSequence;
     final resultController = ref.read(menuFilterResultProvider.notifier);
+    final pagination = ref.read(productsPaginationProvider.notifier);
 
     ref.read(selectedFilterTypeProvider.notifier).state = filterType;
     ref.read(selectedFilterValueProvider.notifier).state = filterValue;
     ref.read(selectedMenuSortOrderProvider.notifier).state = sortOrder;
-    resultController.state = const AsyncLoading<List<String>>();
+
+    // --- Instant UI from already-loaded catalog (no empty shimmer) ---
+    final cachedCatalog =
+        ref.read(productsProvider).asData?.value ?? const <MenuItemModel>[];
+    final optimistic = localFilterProducts(
+      source: cachedCatalog,
+      filterType: filterType.name,
+      filterValue: filterValue,
+      sortOrder: sortOrder.name,
+    );
+    if (optimistic.isNotEmpty) {
+      // Seed pagination so the grid stays populated while the CF runs.
+      final optimisticIds = optimistic.map((p) => p.id).toList();
+      resultController.state = AsyncData(optimisticIds);
+      // Push optimistic products into page state without waiting on network.
+      await pagination.loadInitial(
+        forceRefresh: false,
+        preserveItems: false,
+        filterIds: optimisticIds,
+        filterType: filterType.name,
+        filterValue: filterValue,
+        sortOrder: sortOrder.name,
+      );
+    } else {
+      resultController.state = const AsyncLoading<List<String>>();
+    }
 
     try {
       final itemIds = await ref.read(productServiceProvider).filterMenuItemIds(
@@ -241,12 +310,24 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
 
       ref.read(menuProvider.notifier).state = null;
       resultController.state = AsyncData(itemIds);
-      await ref.read(productsPaginationProvider.notifier).loadInitial(
-            filterIds: itemIds,
-            filterType: filterType.name,
-            filterValue: filterValue,
-            sortOrder: sortOrder.name,
-          );
+
+      // Only re-fetch if server order/IDs differ from what we already showed.
+      final currentIds =
+          ref.read(productsPaginationProvider).items.map((p) => p.id).toList();
+      final sameOrder = currentIds.length == itemIds.length &&
+          List.generate(itemIds.length, (i) => currentIds[i] == itemIds[i])
+              .every((e) => e);
+
+      if (!sameOrder) {
+        await pagination.loadInitial(
+          forceRefresh: false,
+          preserveItems: true, // keep grid painted during swap
+          filterIds: itemIds,
+          filterType: filterType.name,
+          filterValue: filterValue,
+          sortOrder: sortOrder.name,
+        );
+      }
       return true;
     } catch (error, stackTrace) {
       if (!mounted || requestSequence != _filterRequestSequence) return false;
@@ -256,7 +337,11 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
         context: 'Menu',
         operation: 'apply menu filters',
       );
-      resultController.state = AsyncError<List<String>>(exception, stackTrace);
+      // Keep optimistic list if we had one; only hard-error when empty.
+      if (optimistic.isEmpty) {
+        resultController.state =
+            AsyncError<List<String>>(exception, stackTrace);
+      }
       return false;
     }
   }
