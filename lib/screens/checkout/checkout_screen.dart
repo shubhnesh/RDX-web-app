@@ -380,6 +380,152 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   //   }
   // }
 
+  // Future<void> _placeOrder({
+  //   required AddressModel address,
+  //   required PaymentMethod paymentMethod,
+  //   required List<CartItemModel> cart,
+  //   required String? couponCode,
+  //   required String? offerId,
+  //   required int rewardPointsToUse,
+  //   required String orderNotes,
+  // }) async {
+  //   setState(() {
+  //     _isPlacingOrder = true;
+  //     _submissionError = null;
+  //   });
+  //   if (kDebugMode) {
+  //     debugPrint(
+  //       '[Checkout] Starting order submission '
+  //       '(payment method: ${paymentMethod.name}).',
+  //     );
+  //   }
+
+  //   try {
+  //     final profile = ref.read(profileControllerProvider).valueOrNull;
+  //     final itemsWithImage = cart
+  //         .map(
+  //           (item) => {
+  //             'product_id': item.product.id,
+  //             'quantity': item.quantity,
+  //             'size': item.selectedSize,
+  //             'notes': item.notes,
+  //             if (item.extraForProductId != null)
+  //               'extra_for_product_id': item.extraForProductId,
+  //           },
+  //         )
+  //         .toList();
+  //     final claimedFreeItems = ref.read(claimedFreeItemsProvider);
+  //     for (final freeItem in claimedFreeItems) {
+  //       itemsWithImage.add({
+  //         'product_id': freeItem.productId,
+  //         'quantity': freeItem.quantity,
+  //         'size': freeItem.size,
+  //         'notes': 'Claimed free item',
+  //         'is_freebie': true,
+  //         'freebie_offer_id': freeItem.offerId,
+  //       });
+  //     }
+
+  //     if (kDebugMode) {
+  //       debugPrint('[Checkout] Calling createUserOrder.');
+  //     }
+  //     final orderCreationTimer = Stopwatch()..start();
+  //     final order = await ref.read(orderControllerProvider.notifier).placeOrder(
+  //           items: itemsWithImage,
+  //           couponCode: couponCode,
+  //           offerId: offerId,
+  //           deliveryAddress: address.addressLine,
+  //           deliverySubAddress: address.tag,
+  //           paymentMethod: paymentMethod == PaymentMethod.onlinePayment
+  //               ? 'online'
+  //               : 'cash',
+  //           customerName: profile?.fullName,
+  //           customerPhone: profile?.phone,
+  //           notes: orderNotes,
+  //           rewardPointsToUse: rewardPointsToUse,
+  //         );
+  //     if (kDebugMode) {
+  //       debugPrint(
+  //         '[Checkout] Order creation succeeded in '
+  //         '${orderCreationTimer.elapsedMilliseconds} ms.',
+  //       );
+  //     }
+  //     ref.read(claimedFreeItemsProvider.notifier).state = const [];
+
+  //     // ---------- ONLINE: stop button spinner, open Razorpay immediately ----------
+  //     if (paymentMethod == PaymentMethod.onlinePayment) {
+  //       if (!mounted) return;
+  //       // Clear the long spinner as soon as the draft order exists.
+  //       setState(() => _isPlacingOrder = false);
+
+  //       if (kDebugMode) {
+  //         debugPrint('[Checkout] Starting Razorpay payment.');
+  //       }
+  //       final paidOrder =
+  //           await ref.read(razorpayPaymentServiceProvider).payForOrder(
+  //                 orderId: order.id,
+  //                 customerName: profile?.fullName,
+  //                 customerPhone: profile?.phone,
+  //               );
+  //       ref.read(orderControllerProvider.notifier).setCurrentOrder(paidOrder);
+  //     }
+
+  //     if (!mounted) return;
+
+  //     // Clear promo UI state (same as before)
+  //     ref.read(appliedCouponProvider.notifier).state = null;
+  //     ref.read(selectedOfferProvider.notifier).state = null;
+  //     ref.read(promoApplyControllerProvider.notifier).remove();
+  //     _couponController.clear();
+
+  //     // Refresh cart in the background — do NOT block navigation / payment.
+  //     unawaited(() async {
+  //       try {
+  //         await ref.read(cartControllerProvider.notifier).reloadFromBackend();
+  //       } catch (error, stackTrace) {
+  //         ErrorHandler.handle(
+  //           error,
+  //           stackTrace: stackTrace,
+  //           context: 'Checkout',
+  //           operation: 'refresh cart after order',
+  //         );
+  //       }
+  //     }());
+
+  //     if (kDebugMode) {
+  //       debugPrint('[Checkout] Order/payment flow completed.');
+  //     }
+  //     if (!mounted) return;
+
+  //     setState(() => _isPlacingOrder = false);
+  //     context.go(AppRoutes.orderSuccess);
+  //   } on RazorpayPaymentCancelledException {
+  //     // User closed the Razorpay sheet — order stays as unpaid draft.
+  //     if (mounted) {
+  //       setState(() => _isPlacingOrder = false);
+  //     }
+  //   } catch (error, stackTrace) {
+  //     if (kDebugMode) {
+  //       debugPrint('[Checkout] Order/payment flow failed: $error');
+  //       debugPrintStack(stackTrace: stackTrace);
+  //     }
+  //     _showScreenException(
+  //       error,
+  //       stackTrace,
+  //       operation: 'place order',
+  //       retry: () => _placeOrder(
+  //         address: address,
+  //         paymentMethod: paymentMethod,
+  //         cart: cart,
+  //         couponCode: couponCode,
+  //         offerId: offerId,
+  //         rewardPointsToUse: rewardPointsToUse,
+  //         orderNotes: orderNotes,
+  //       ),
+  //     );
+  //   }
+  // }
+
   Future<void> _placeOrder({
     required AddressModel address,
     required PaymentMethod paymentMethod,
@@ -389,10 +535,16 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     required int rewardPointsToUse,
     required String orderNotes,
   }) async {
+    if (_isPlacingOrder) return; // ignore double-taps
+
     setState(() {
       _isPlacingOrder = true;
       _submissionError = null;
+      _screenException = null;
+      _screenExceptionStackTrace = null;
+      _screenErrorRetry = null;
     });
+
     if (kDebugMode) {
       debugPrint(
         '[Checkout] Starting order submission '
@@ -402,29 +554,26 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
 
     try {
       final profile = ref.read(profileControllerProvider).valueOrNull;
-      final itemsWithImage = cart
-          .map(
-            (item) => {
-              'product_id': item.product.id,
-              'quantity': item.quantity,
-              'size': item.selectedSize,
-              'notes': item.notes,
-              if (item.extraForProductId != null)
-                'extra_for_product_id': item.extraForProductId,
-            },
-          )
-          .toList();
-      final claimedFreeItems = ref.read(claimedFreeItemsProvider);
-      for (final freeItem in claimedFreeItems) {
-        itemsWithImage.add({
-          'product_id': freeItem.productId,
-          'quantity': freeItem.quantity,
-          'size': freeItem.size,
-          'notes': 'Claimed free item',
-          'is_freebie': true,
-          'freebie_offer_id': freeItem.offerId,
-        });
-      }
+      final itemsWithImage = <Map<String, dynamic>>[
+        for (final item in cart)
+          {
+            'product_id': item.product.id,
+            'quantity': item.quantity,
+            'size': item.selectedSize,
+            'notes': item.notes,
+            if (item.extraForProductId != null)
+              'extra_for_product_id': item.extraForProductId,
+          },
+        for (final freeItem in ref.read(claimedFreeItemsProvider))
+          {
+            'product_id': freeItem.productId,
+            'quantity': freeItem.quantity,
+            'size': freeItem.size,
+            'notes': 'Claimed free item',
+            'is_freebie': true,
+            'freebie_offer_id': freeItem.offerId,
+          },
+      ];
 
       if (kDebugMode) {
         debugPrint('[Checkout] Calling createUserOrder.');
@@ -450,35 +599,45 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
           '${orderCreationTimer.elapsedMilliseconds} ms.',
         );
       }
-      ref.read(claimedFreeItemsProvider.notifier).state = const [];
 
-      // ---------- ONLINE: stop button spinner, open Razorpay immediately ----------
+      // Keep claimed free items until payment succeeds so UI stays stable.
+      // Cleared only after we navigate away.
+
+      // ---------- ONLINE PAYMENT ----------
       if (paymentMethod == PaymentMethod.onlinePayment) {
         if (!mounted) return;
-        // Clear the long spinner as soon as the draft order exists.
-        setState(() => _isPlacingOrder = false);
 
+        // IMPORTANT: keep _isPlacingOrder == true while Razorpay is open.
+        // That blocks the empty-cart listener from popping/going home.
         if (kDebugMode) {
           debugPrint('[Checkout] Starting Razorpay payment.');
         }
+
         final paidOrder =
             await ref.read(razorpayPaymentServiceProvider).payForOrder(
                   orderId: order.id,
                   customerName: profile?.fullName,
                   customerPhone: profile?.phone,
                 );
+
+        if (!mounted) return;
         ref.read(orderControllerProvider.notifier).setCurrentOrder(paidOrder);
       }
 
       if (!mounted) return;
 
-      // Clear promo UI state (same as before)
+      // Success path only — clear promo state
+      ref.read(claimedFreeItemsProvider.notifier).state = const [];
       ref.read(appliedCouponProvider.notifier).state = null;
       ref.read(selectedOfferProvider.notifier).state = null;
       ref.read(promoApplyControllerProvider.notifier).remove();
       _couponController.clear();
 
-      // Refresh cart in the background — do NOT block navigation / payment.
+      // Navigate FIRST, then refresh cart in the background.
+      // Never await cart reload before leaving checkout.
+      setState(() => _isPlacingOrder = false);
+      context.go(AppRoutes.orderSuccess);
+
       unawaited(() async {
         try {
           await ref.read(cartControllerProvider.notifier).reloadFromBackend();
@@ -491,24 +650,21 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
           );
         }
       }());
-
-      if (kDebugMode) {
-        debugPrint('[Checkout] Order/payment flow completed.');
-      }
-      if (!mounted) return;
-
-      setState(() => _isPlacingOrder = false);
-      context.go(AppRoutes.orderSuccess);
     } on RazorpayPaymentCancelledException {
-      // User closed the Razorpay sheet — order stays as unpaid draft.
+      // User closed Razorpay — stay on checkout, draft order remains unpaid.
       if (mounted) {
-        setState(() => _isPlacingOrder = false);
+        setState(() {
+          _isPlacingOrder = false;
+          _submissionError = null;
+        });
       }
     } catch (error, stackTrace) {
       if (kDebugMode) {
         debugPrint('[Checkout] Order/payment flow failed: $error');
         debugPrintStack(stackTrace: stackTrace);
       }
+      if (!mounted) return;
+      setState(() => _isPlacingOrder = false);
       _showScreenException(
         error,
         stackTrace,
@@ -608,10 +764,22 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       ref.read(selectedOfferProvider.notifier).state = null;
     });
 
+    // ref.listen(cartControllerProvider, (previous, next) {
+    //   if (_isPlacingOrder || previous?.isNotEmpty != true || next.isNotEmpty) {
+    //     return;
+    //   }
+
+    //   if (context.canPop()) {
+    //     context.pop();
+    //   } else {
+    //     context.go(AppRoutes.home);
+    //   }
+    // });
+
     ref.listen(cartControllerProvider, (previous, next) {
-      if (_isPlacingOrder || previous?.isNotEmpty != true || next.isNotEmpty) {
-        return;
-      }
+      // Never leave checkout while place/pay is in progress.
+      if (_isPlacingOrder) return;
+      if (previous?.isNotEmpty != true || next.isNotEmpty) return;
 
       if (context.canPop()) {
         context.pop();
