@@ -369,7 +369,10 @@ final GoRouter appRouter = GoRouter(
     ),
     GoRoute(
       path: AppRoutes.profile,
-      builder: (context, state) => const SettingScreen(),
+      pageBuilder: (context, state) => _slowSlideFadePage(
+        key: state.pageKey,
+        child: const SettingScreen(),
+      ),
     ),
 
     // Coupons are intentionally outside the bottom-navigation shell.

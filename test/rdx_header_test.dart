@@ -44,6 +44,7 @@ void main() {
     expect(addressIconRect.left, closeTo(headerRect.left, 2));
     expect(profileRect.right, closeTo(headerRect.right, 0.001));
     expect(notificationRect.left, lessThan(profileRect.left));
+    expect(profileRect.left - notificationRect.right, lessThan(12));
     expect(find.byKey(const ValueKey('reward-points-pill')), findsNothing);
     expect(find.byTooltip('Profile'), findsOneWidget);
     expect(find.byTooltip('Notifications'), findsOneWidget);

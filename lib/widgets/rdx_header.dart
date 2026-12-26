@@ -258,7 +258,7 @@ class RdxHeader extends ConsumerWidget {
                   onNotificationsTap();
                 },
               ),
-              SizedBox(width: context.w(50)),
+              SizedBox(width: context.w(12)),
               _profileButton(context),
             ],
           ),
