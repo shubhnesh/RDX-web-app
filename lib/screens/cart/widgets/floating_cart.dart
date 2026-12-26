@@ -3,6 +3,9 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:rdx_app/models/cart_offer_progress.dart';
+import 'package:rdx_app/models/offer_model.dart';
+import 'package:rdx_app/services/offer_service.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/errors/error_handler.dart';
 import '../../../core/theme/app_colors.dart';
@@ -96,6 +99,42 @@ class _FloatingCartState extends ConsumerState<FloatingCart> {
                     child: Align(
                       alignment: Alignment.centerLeft,
                       child: Consumer(
+                        // builder: (context, ref, _) {
+                        //   final cart = ref.watch(cartControllerProvider);
+                        //   final progressAsync =
+                        //       ref.watch(serverCartOfferProgressProvider);
+                        //   final cachedProgress = ref
+                        //       .read(cartOfferProgressServiceProvider)
+                        //       .readFreshProgress(cart);
+                        //   final serverProgress = progressAsync.valueOrNull ??
+                        //       cachedProgress.progress;
+                        //   final isCheckingProgress = progressAsync.isLoading &&
+                        //       !cachedProgress.isFresh;
+                        //   final hasProgressError =
+                        //       progressAsync.hasError && !cachedProgress.isFresh;
+
+                        //   if (serverProgress != null) {
+                        //     return CartOfferProgressBanner(
+                        //       serverProgress: serverProgress,
+                        //       isCompact: true,
+                        //       onTap: _showOfferBottomSheet,
+                        //     );
+                        //   }
+                        //   if (isCheckingProgress) {
+                        //     return _buildOfferProgressStatus(
+                        //       context,
+                        //       isLoading: true,
+                        //     );
+                        //   }
+                        //   if (hasProgressError) {
+                        //     return _buildOfferProgressStatus(
+                        //       context,
+                        //       isLoading: false,
+                        //     );
+                        //   }
+                        //   return const SizedBox.shrink();
+                        // },
+
                         builder: (context, ref, _) {
                           final cart = ref.watch(cartControllerProvider);
                           final progressAsync =
@@ -105,10 +144,17 @@ class _FloatingCartState extends ConsumerState<FloatingCart> {
                               .readFreshProgress(cart);
                           final serverProgress = progressAsync.valueOrNull ??
                               cachedProgress.progress;
-                          final isCheckingProgress = progressAsync.isLoading &&
-                              !cachedProgress.isFresh;
-                          final hasProgressError =
-                              progressAsync.hasError && !cachedProgress.isFresh;
+
+                          // Local estimate from already-loaded offers (instant, no network).
+                          final localOffer =
+                              ref.watch(cartProgressOfferProvider);
+                          final cartSubtotal = ref.watch(cartTotalProvider);
+                          final localEligible = localOffer == null
+                              ? 0.0
+                              : OfferService.determineEligibleSubtotal(
+                                  offer: localOffer,
+                                  cart: cart,
+                                );
 
                           if (serverProgress != null) {
                             return CartOfferProgressBanner(
@@ -117,17 +163,29 @@ class _FloatingCartState extends ConsumerState<FloatingCart> {
                               onTap: _showOfferBottomSheet,
                             );
                           }
-                          if (isCheckingProgress) {
-                            return _buildOfferProgressStatus(
-                              context,
-                              isLoading: true,
+                          if (localOffer != null) {
+                            return CartOfferProgressBanner(
+                              offer: localOffer,
+                              eligibleSubtotal: localEligible > 0
+                                  ? localEligible
+                                  : cartSubtotal,
+                              isCompact: true,
+                              onTap: _showOfferBottomSheet,
                             );
                           }
+
+                          final isCheckingProgress = progressAsync.isLoading &&
+                              !cachedProgress.isFresh;
+                          final hasProgressError =
+                              progressAsync.hasError && !cachedProgress.isFresh;
+
+                          if (isCheckingProgress) {
+                            return _buildOfferProgressStatus(context,
+                                isLoading: true);
+                          }
                           if (hasProgressError) {
-                            return _buildOfferProgressStatus(
-                              context,
-                              isLoading: false,
-                            );
+                            return _buildOfferProgressStatus(context,
+                                isLoading: false);
                           }
                           return const SizedBox.shrink();
                         },
@@ -399,6 +457,50 @@ class _FloatingCartState extends ConsumerState<FloatingCart> {
                       // ------------------------------------------------------
 
                       Consumer(
+                        // builder: (context, ref, _) {
+                        //   final progressAsync =
+                        //       ref.watch(serverCartOfferProgressProvider);
+                        //   final cart = ref.watch(cartControllerProvider);
+                        //   final cached = ref
+                        //       .read(cartOfferProgressServiceProvider)
+                        //       .readFreshProgress(cart);
+                        //   final serverProgress =
+                        //       progressAsync.valueOrNull ?? cached.progress;
+                        //   if (serverProgress != null) {
+                        //     return Padding(
+                        //       padding: EdgeInsets.zero,
+                        //       child: Column(
+                        //         crossAxisAlignment: CrossAxisAlignment.stretch,
+                        //         children: [
+                        //           SizedBox(
+                        //             width: _offerWidth(context),
+                        //             child: CartOfferProgressBanner(
+                        //               serverProgress: serverProgress,
+                        //               isCompact: true,
+                        //               onTap: () {
+                        //                 Navigator.of(sheetContext).pop();
+                        //               },
+                        //             ),
+                        //           ),
+                        //         ],
+                        //       ),
+                        //     );
+                        //   }
+                        //   if (progressAsync.isLoading && !cached.isFresh) {
+                        //     return _buildOfferProgressStatus(
+                        //       context,
+                        //       isLoading: true,
+                        //     );
+                        //   }
+                        //   if (progressAsync.hasError && !cached.isFresh) {
+                        //     return _buildOfferProgressStatus(
+                        //       context,
+                        //       isLoading: false,
+                        //     );
+                        //   }
+                        //   return const SizedBox.shrink();
+                        // },
+
                         builder: (context, ref, _) {
                           final progressAsync =
                               ref.watch(serverCartOfferProgressProvider);
@@ -408,7 +510,22 @@ class _FloatingCartState extends ConsumerState<FloatingCart> {
                               .readFreshProgress(cart);
                           final serverProgress =
                               progressAsync.valueOrNull ?? cached.progress;
-                          if (serverProgress != null) {
+
+                          final localOffer =
+                              ref.watch(cartProgressOfferProvider);
+                          final cartSubtotal = ref.watch(cartTotalProvider);
+                          final localEligible = localOffer == null
+                              ? 0.0
+                              : OfferService.determineEligibleSubtotal(
+                                  offer: localOffer,
+                                  cart: cart,
+                                );
+
+                          Widget banner({
+                            CartOfferProgress? server,
+                            OfferModel? offer,
+                            double eligible = 0,
+                          }) {
                             return Padding(
                               padding: EdgeInsets.zero,
                               child: Column(
@@ -417,28 +534,37 @@ class _FloatingCartState extends ConsumerState<FloatingCart> {
                                   SizedBox(
                                     width: _offerWidth(context),
                                     child: CartOfferProgressBanner(
-                                      serverProgress: serverProgress,
+                                      serverProgress: server,
+                                      offer: offer,
+                                      eligibleSubtotal: eligible,
                                       isCompact: true,
-                                      onTap: () {
-                                        Navigator.of(sheetContext).pop();
-                                      },
+                                      onTap: () =>
+                                          Navigator.of(sheetContext).pop(),
                                     ),
                                   ),
                                 ],
                               ),
                             );
                           }
-                          if (progressAsync.isLoading && !cached.isFresh) {
-                            return _buildOfferProgressStatus(
-                              context,
-                              isLoading: true,
+
+                          if (serverProgress != null) {
+                            return banner(server: serverProgress);
+                          }
+                          if (localOffer != null) {
+                            return banner(
+                              offer: localOffer,
+                              eligible: localEligible > 0
+                                  ? localEligible
+                                  : cartSubtotal,
                             );
                           }
+                          if (progressAsync.isLoading && !cached.isFresh) {
+                            return _buildOfferProgressStatus(context,
+                                isLoading: true);
+                          }
                           if (progressAsync.hasError && !cached.isFresh) {
-                            return _buildOfferProgressStatus(
-                              context,
-                              isLoading: false,
-                            );
+                            return _buildOfferProgressStatus(context,
+                                isLoading: false);
                           }
                           return const SizedBox.shrink();
                         },

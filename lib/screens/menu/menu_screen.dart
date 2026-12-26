@@ -283,14 +283,29 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
       filterValue: filterValue,
       sortOrder: sortOrder.name,
     );
+    // if (optimistic.isNotEmpty) {
+    //   // Seed pagination so the grid stays populated while the CF runs.
+    //   final optimisticIds = optimistic.map((p) => p.id).toList();
+    //   resultController.state = AsyncData(optimisticIds);
+    //   // Push optimistic products into page state without waiting on network.
+    //   await pagination.loadInitial(
+    //     forceRefresh: false,
+    //     preserveItems: false,
+    //     filterIds: optimisticIds,
+    //     filterType: filterType.name,
+    //     filterValue: filterValue,
+    //     sortOrder: sortOrder.name,
+    //   );
+    // } else {
+    //   resultController.state = const AsyncLoading<List<String>>();
+    // }
+
+    final optimisticIds = optimistic.map((p) => p.id).toList();
+
     if (optimistic.isNotEmpty) {
-      // Seed pagination so the grid stays populated while the CF runs.
-      final optimisticIds = optimistic.map((p) => p.id).toList();
       resultController.state = AsyncData(optimisticIds);
-      // Push optimistic products into page state without waiting on network.
-      await pagination.loadInitial(
-        forceRefresh: false,
-        preserveItems: false,
+      pagination.seedLocal(
+        items: optimistic,
         filterIds: optimisticIds,
         filterType: filterType.name,
         filterValue: filterValue,
@@ -807,6 +822,53 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
           ),
         ),
       ),
+      // data: (products) {
+      //   final rowCount = (products.length + 1) ~/ 2;
+      //   return SliverList(
+      //     delegate: SliverChildBuilderDelegate(
+      //       (context, rowIndex) {
+      //         final firstIndex = rowIndex * 2;
+      //         final secondIndex = firstIndex + 1;
+      //         final firstProduct = products[firstIndex];
+      //         final secondProduct =
+      //             secondIndex < products.length ? products[secondIndex] : null;
+
+      //         return Padding(
+      //           padding: EdgeInsets.only(bottom: context.h(8)),
+      //           child: Row(
+      //             crossAxisAlignment: CrossAxisAlignment.start,
+      //             children: [
+      //               Expanded(
+      //                 child: FadeRiseIn(
+      //                   key: ValueKey('menu-product-${firstProduct.id}'),
+      //                   delay: Duration.zero,
+      //                   child: MenuItemCard(
+      //                     product: firstProduct,
+      //                     onAdd: () => _addToCart(firstProduct),
+      //                   ),
+      //                 ),
+      //               ),
+      //               SizedBox(width: context.w(10)),
+      //               Expanded(
+      //                 child: secondProduct == null
+      //                     ? const SizedBox.shrink()
+      //                     : FadeRiseIn(
+      //                         key: ValueKey('menu-product-${secondProduct.id}'),
+      //                         delay: Duration.zero,
+      //                         child: MenuItemCard(
+      //                           product: secondProduct,
+      //                           onAdd: () => _addToCart(secondProduct),
+      //                         ),
+      //                       ),
+      //               ),
+      //             ],
+      //           ),
+      //         );
+      //       },
+      //       childCount: rowCount,
+      //     ),
+      //   );
+      // },
       data: (products) {
         final rowCount = (products.length + 1) ~/ 2;
         return SliverList(
@@ -819,31 +881,26 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
                   secondIndex < products.length ? products[secondIndex] : null;
 
               return Padding(
+                key: ValueKey('menu-row-$rowIndex'),
                 padding: EdgeInsets.only(bottom: context.h(8)),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(
-                      child: FadeRiseIn(
-                        key: ValueKey('menu-product-${firstProduct.id}'),
-                        delay: Duration.zero,
-                        child: MenuItemCard(
-                          product: firstProduct,
-                          onAdd: () => _addToCart(firstProduct),
-                        ),
+                      child: MenuItemCard(
+                        key: ValueKey('product-${firstProduct.id}'),
+                        product: firstProduct,
+                        onAdd: () => _addToCart(firstProduct),
                       ),
                     ),
                     SizedBox(width: context.w(10)),
                     Expanded(
                       child: secondProduct == null
                           ? const SizedBox.shrink()
-                          : FadeRiseIn(
-                              key: ValueKey('menu-product-${secondProduct.id}'),
-                              delay: Duration.zero,
-                              child: MenuItemCard(
-                                product: secondProduct,
-                                onAdd: () => _addToCart(secondProduct),
-                              ),
+                          : MenuItemCard(
+                              key: ValueKey('product-${secondProduct.id}'),
+                              product: secondProduct,
+                              onAdd: () => _addToCart(secondProduct),
                             ),
                     ),
                   ],
@@ -851,6 +908,8 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
               );
             },
             childCount: rowCount,
+            addAutomaticKeepAlives: false,
+            addRepaintBoundaries: true,
           ),
         );
       },

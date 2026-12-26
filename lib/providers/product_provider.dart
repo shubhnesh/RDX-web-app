@@ -279,6 +279,29 @@ class ProductsPaginationController extends StateNotifier<ProductsPageState> {
     super.dispose();
   }
 
+  /// Paint [items] immediately with no Firestore/CF call (optimistic filter).
+  void seedLocal({
+    required List<ProductModel> items,
+    required List<String> filterIds,
+    required String filterType,
+    required String? filterValue,
+    required String sortOrder,
+  }) {
+    _loadGeneration++; // cancel any in-flight loadInitial/loadMore
+    _filterIds = filterIds;
+    _filterType = filterType;
+    _filterValue = filterValue;
+    _sortOrder = sortOrder;
+    state = ProductsPageState(
+      items: List<ProductModel>.of(items),
+      page: 0,
+      hasMore: false,
+      isLoading: false,
+      isLoadingMore: false,
+      isFromCache: true,
+    );
+  }
+
   Future<void> loadInitial({
     bool forceRefresh = false,
     bool preserveItems = true,

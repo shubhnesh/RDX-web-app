@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:rdx_app/screens/cart/widgets/food_item_card.dart';
+import 'package:rdx_app/services/offer_service.dart';
 import '../../core/router/app_router.dart';
 import '../../core/errors/error_handler.dart';
 import '../../core/theme/app_colors.dart';
@@ -444,6 +445,7 @@ class _CartAddOnSectionState extends ConsumerState<_CartAddOnSection> {
     final hasProgressError =
         serverProgressAsync.hasError && !cachedProgress.isFresh;
     final offer = ref.watch(cartProgressOfferProvider);
+
     final cartProductIds = cart.map((item) => item.product.id).toSet();
     final dipProducts = products
         .where(
@@ -499,6 +501,53 @@ class _CartAddOnSectionState extends ConsumerState<_CartAddOnSection> {
         _visibleRecommendedCount < _maxRecommendedProducts &&
             recommendedProducts.length > visibleRecommendedProducts.length;
 
+    // if (extraMatches.isEmpty &&
+    //     dipProducts.isEmpty &&
+    //     recommendedProducts.isEmpty &&
+    //     offer == null &&
+    //     !isCheckingProgress &&
+    //     !hasProgressError &&
+    //     serverProgress == null) {
+    //   return const SizedBox.shrink();
+    // }
+
+    // return Padding(
+    //   padding: EdgeInsets.only(top: context.h(64)),
+    //   child: Column(
+    //     crossAxisAlignment: CrossAxisAlignment.start,
+    //     children: [
+    //       if (isCheckingProgress)
+    //         _offerProgressStatus(context, isLoading: true)
+    //       else if (hasProgressError)
+    //         _offerProgressStatus(
+    //           context,
+    //           isLoading: false,
+    //           onRetry: () async {
+    //             await ref
+    //                 .read(cartOfferProgressServiceProvider)
+    //                 .invalidateProgress(cart);
+    //             if (context.mounted) {
+    //               ref.invalidate(serverCartOfferProgressProvider);
+    //             }
+    //           },
+    //         )
+    //       else if (serverProgress case final progress?)
+    //         CartOfferProgressBanner(
+    //           serverProgress: progress,
+    //           isCompact: true,
+    //           disableTapWhenUnlocked: true,
+    //           onTap: () {
+    //             debugPrint('[CartScreen] Open offer add-on sheet.');
+    //             showCartAddOnSheet(context, ref);
+    //           },
+    //         ),
+    //       if (serverProgress != null || isCheckingProgress || hasProgressError)
+    //         SizedBox(height: context.h(18)),
+    final cartSubtotal = ref.watch(cartTotalProvider);
+    final localEligible = offer == null
+        ? 0.0
+        : OfferService.determineEligibleSubtotal(offer: offer, cart: cart);
+
     if (extraMatches.isEmpty &&
         dipProducts.isEmpty &&
         recommendedProducts.isEmpty &&
@@ -514,7 +563,29 @@ class _CartAddOnSectionState extends ConsumerState<_CartAddOnSection> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (isCheckingProgress)
+          if (serverProgress case final progress?)
+            CartOfferProgressBanner(
+              serverProgress: progress,
+              isCompact: true,
+              disableTapWhenUnlocked: true,
+              onTap: () {
+                debugPrint('[CartScreen] Open offer add-on sheet.');
+                showCartAddOnSheet(context, ref);
+              },
+            )
+          else if (offer != null)
+            CartOfferProgressBanner(
+              offer: offer,
+              eligibleSubtotal:
+                  localEligible > 0 ? localEligible : cartSubtotal,
+              isCompact: true,
+              disableTapWhenUnlocked: true,
+              onTap: () {
+                debugPrint('[CartScreen] Open offer add-on sheet.');
+                showCartAddOnSheet(context, ref);
+              },
+            )
+          else if (isCheckingProgress)
             _offerProgressStatus(context, isLoading: true)
           else if (hasProgressError)
             _offerProgressStatus(
@@ -528,18 +599,11 @@ class _CartAddOnSectionState extends ConsumerState<_CartAddOnSection> {
                   ref.invalidate(serverCartOfferProgressProvider);
                 }
               },
-            )
-          else if (serverProgress case final progress?)
-            CartOfferProgressBanner(
-              serverProgress: progress,
-              isCompact: true,
-              disableTapWhenUnlocked: true,
-              onTap: () {
-                debugPrint('[CartScreen] Open offer add-on sheet.');
-                showCartAddOnSheet(context, ref);
-              },
             ),
-          if (serverProgress != null || isCheckingProgress || hasProgressError)
+          if (serverProgress != null ||
+              offer != null ||
+              isCheckingProgress ||
+              hasProgressError)
             SizedBox(height: context.h(18)),
           const Divider(height: 1, color: AppColors.border),
           SizedBox(height: context.h(20)),
