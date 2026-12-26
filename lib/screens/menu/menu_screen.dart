@@ -563,7 +563,7 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
                       ),
                       child: _MenuHeaderData(
                         onAddressTap: () => _openAddressSelector(context),
-                        onRewardsTap: () => context.push(AppRoutes.rewards),
+                        onProfileTap: () => context.push(AppRoutes.profile),
                         onNotificationsTap: () =>
                             context.push(AppRoutes.notifications),
                         transparent: true,
@@ -919,13 +919,13 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
 
 class _MenuHeaderData extends ConsumerWidget {
   final VoidCallback onAddressTap;
-  final VoidCallback onRewardsTap;
+  final VoidCallback onProfileTap;
   final VoidCallback onNotificationsTap;
   final bool transparent;
 
   const _MenuHeaderData({
     required this.onAddressTap,
-    required this.onRewardsTap,
+    required this.onProfileTap,
     required this.onNotificationsTap,
     required this.transparent,
   });
@@ -939,13 +939,10 @@ class _MenuHeaderData extends ConsumerWidget {
     final selectedAddress = ref.watch(selectedAddressProvider) ??
         defaultAddress ??
         (addresses.isEmpty ? null : addresses.first);
-    final rewardWallet = ref.watch(rewardWalletProvider(0));
-
     return RdxHeader(
       address: selectedAddress,
-      rewardWallet: rewardWallet,
       onAddressTap: onAddressTap,
-      onRewardsTap: onRewardsTap,
+      onProfileTap: onProfileTap,
       onNotificationsTap: onNotificationsTap,
       transparent: transparent,
     );

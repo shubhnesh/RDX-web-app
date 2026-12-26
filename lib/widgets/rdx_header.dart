@@ -11,23 +11,20 @@ import '../core/theme/text_styles.dart';
 import '../core/utils/responsive.dart';
 import '../models/address_model.dart';
 import '../models/customer_notification_model.dart';
-import '../models/reward_models.dart';
 import '../providers/notification_provider.dart';
 
 class RdxHeader extends ConsumerWidget {
   final AddressModel? address;
-  final AsyncValue<RewardWallet> rewardWallet;
   final VoidCallback onAddressTap;
-  final VoidCallback onRewardsTap;
+  final VoidCallback onProfileTap;
   final VoidCallback onNotificationsTap;
   final bool transparent;
 
   const RdxHeader({
     super.key,
     required this.address,
-    required this.rewardWallet,
     required this.onAddressTap,
-    required this.onRewardsTap,
+    required this.onProfileTap,
     required this.onNotificationsTap,
     this.transparent = false,
   });
@@ -107,74 +104,6 @@ class RdxHeader extends ConsumerWidget {
     );
   }
 
-  Widget _rewardPointsButton(BuildContext context) {
-    final statusLabel = rewardWallet.when(
-      data: (wallet) => '${wallet.balance} reward points',
-      loading: () => 'Loading reward points',
-      error: (_, __) => 'Reward points unavailable. Open rewards to retry.',
-    );
-
-    return Semantics(
-      button: true,
-      label: statusLabel,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onRewardsTap,
-          borderRadius: BorderRadius.circular(context.w(15)),
-          child: SizedBox(
-            width: context.w(85),
-            height: context.h(25),
-            child: Container(
-              key: const ValueKey('reward-points-pill'),
-              padding: EdgeInsets.zero,
-              decoration: BoxDecoration(
-                color: AppColors.surfaceElevated,
-                borderRadius: BorderRadius.circular(context.w(20)),
-              ),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Padding(
-                  padding: EdgeInsets.only(left: context.w(8)),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.stars_rounded,
-                        color: AppColors.primaryRedDark,
-                        size: context.w(20),
-                      ),
-                      SizedBox(width: context.w(5)),
-                      rewardWallet.when(
-                        data: (wallet) => Text(
-                          wallet.balance.toString(),
-                          style: AppTextStyles.bodySmallSemi(context).copyWith(
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
-                        loading: () => SizedBox(
-                          width: context.w(12),
-                          height: context.w(12),
-                          child:
-                              const CircularProgressIndicator(strokeWidth: 2),
-                        ),
-                        error: (_, __) => Icon(
-                          Icons.refresh_rounded,
-                          color: AppColors.textPrimary,
-                          size: context.w(14),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _notificationsButton(
     BuildContext context, {
     required bool hasNewNotifications,
@@ -233,6 +162,41 @@ class RdxHeader extends ConsumerWidget {
     );
   }
 
+  Widget _profileButton(BuildContext context) {
+    return Tooltip(
+      message: 'Profile',
+      child: Semantics(
+        button: true,
+        label: 'Profile',
+        child: Material(
+          color: Colors.transparent,
+          shape: const CircleBorder(),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onProfileTap,
+            customBorder: const CircleBorder(),
+            child: Container(
+              key: const ValueKey('profile-icon-circle'),
+              width: context.w(44),
+              height: context.h(44),
+              decoration: const BoxDecoration(
+                color: AppColors.surfaceElevated,
+                shape: BoxShape.circle,
+              ),
+              child: Center(
+                child: Icon(
+                  Icons.person_rounded,
+                  color: AppColors.textPrimary,
+                  size: context.w(24),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final userId = ref.watch(notificationCurrentUserIdProvider);
@@ -267,8 +231,6 @@ class RdxHeader extends ConsumerWidget {
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              _rewardPointsButton(context),
-              SizedBox(width: context.w(50)),
               _notificationsButton(
                 context,
                 hasNewNotifications: hasNewNotifications,
@@ -296,6 +258,8 @@ class RdxHeader extends ConsumerWidget {
                   onNotificationsTap();
                 },
               ),
+              SizedBox(width: context.w(50)),
+              _profileButton(context),
             ],
           ),
         ],

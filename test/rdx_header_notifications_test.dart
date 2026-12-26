@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rdx_app/core/theme/app_colors.dart';
 import 'package:rdx_app/models/customer_notification_model.dart';
-import 'package:rdx_app/models/reward_models.dart';
 import 'package:rdx_app/providers/notification_provider.dart';
 import 'package:rdx_app/widgets/rdx_header.dart';
 
@@ -34,18 +33,8 @@ void main() {
           home: Scaffold(
             body: RdxHeader(
               address: null,
-              rewardWallet: const AsyncData(
-                RewardWallet(
-                  enabled: true,
-                  balance: 0,
-                  totalEarned: 0,
-                  totalRedeemed: 0,
-                  maxRedeemableForOrder: 0,
-                  pointsToRupee: 1,
-                ),
-              ),
               onAddressTap: () {},
-              onRewardsTap: () {},
+              onProfileTap: () {},
               onNotificationsTap: () {},
             ),
           ),
@@ -62,7 +51,10 @@ void main() {
             find.byKey(const ValueKey('notifications-icon-circle')),
           )
           .decoration,
-      const BoxDecoration(color: AppColors.border, shape: BoxShape.circle),
+      const BoxDecoration(
+        color: AppColors.surfaceElevated,
+        shape: BoxShape.circle,
+      ),
     );
     expect(find.byIcon(Icons.notifications_rounded), findsOneWidget);
 

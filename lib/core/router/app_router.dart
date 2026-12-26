@@ -45,7 +45,7 @@ import '../../screens/support/support_topic_detail_screen.dart';
 ///   /menu
 ///   /orders
 ///   /cart
-///   /profile
+///   /rewards
 ///
 /// These are owned by the StatefulShellRoute.
 class AppRoutes {
@@ -339,14 +339,17 @@ final GoRouter appRouter = GoRouter(
         ),
 
         // -------------------------------------------------------------------
-        // PROFILE BRANCH
+        // REWARDS BRANCH
         // -------------------------------------------------------------------
 
         StatefulShellBranch(
           routes: [
             GoRoute(
-              path: AppRoutes.profile,
-              builder: (context, state) => const SettingScreen(),
+              path: AppRoutes.rewards,
+              pageBuilder: (context, state) => _slowSlideFadePage(
+                key: state.pageKey,
+                child: const RewardsScreen(),
+              ),
             ),
           ],
         ),
@@ -363,6 +366,10 @@ final GoRouter appRouter = GoRouter(
               : null,
         ),
       ),
+    ),
+    GoRoute(
+      path: AppRoutes.profile,
+      builder: (context, state) => const SettingScreen(),
     ),
 
     // Coupons are intentionally outside the bottom-navigation shell.
@@ -491,13 +498,6 @@ final GoRouter appRouter = GoRouter(
       pageBuilder: (context, state) => _slowSlideFadePage(
         key: state.pageKey,
         child: const PermissionsSettingsScreen(),
-      ),
-    ),
-    GoRoute(
-      path: AppRoutes.rewards,
-      pageBuilder: (context, state) => _slowSlideFadePage(
-        key: state.pageKey,
-        child: const RewardsScreen(),
       ),
     ),
     GoRoute(

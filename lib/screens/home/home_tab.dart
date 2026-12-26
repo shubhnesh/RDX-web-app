@@ -640,13 +640,10 @@ class _HomeTabState extends ConsumerState<HomeTab> {
                                 : addresses.isEmpty
                                     ? null
                                     : addresses.first);
-                    final rewardWallet = ref.watch(rewardWalletProvider(0));
-
                     return RdxHeader(
                       address: selectedAddress,
-                      rewardWallet: rewardWallet,
                       onAddressTap: () => _openAddressSelector(context, ref),
-                      onRewardsTap: () => context.push(AppRoutes.rewards),
+                      onProfileTap: () => context.push(AppRoutes.profile),
                       onNotificationsTap: () =>
                           context.push(AppRoutes.notifications),
                       transparent: true,

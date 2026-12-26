@@ -16,10 +16,8 @@ import '../../providers/coupon_provider.dart';
 import '../../providers/filter_provider.dart';
 import '../../providers/offer_provider.dart';
 import '../../providers/product_provider.dart';
-import '../../providers/profile_provider.dart';
 import '../../providers/reward_provider.dart';
 import '../../providers/home_visibility_provider.dart';
-import '../../widgets/rdx_header.dart';
 import 'main_bottom_nav.dart';
 import '../cart/widgets/floating_cart.dart';
 
@@ -121,7 +119,7 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen>
         return 2;
       case AppRoutes.cart:
         return 3;
-      case AppRoutes.profile:
+      case AppRoutes.rewards:
         return 4;
       default:
         return null;
@@ -228,8 +226,6 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen>
   Widget build(BuildContext context) {
     final currentPath =
         _routerDelegate?.currentConfiguration.uri.path ?? widget.currentPath;
-    final profile = ref.watch(profileControllerProvider).valueOrNull;
-    final profileInitial = RdxHeader.accountInitial(profile?.fullName);
     final supportsFloatingCart = AppRoutes.supportsFloatingCart(currentPath);
     final isBottomSheetOpen = ref.watch(activeBottomSheetCountProvider) > 0;
     final hasActiveScreenError = _hasActiveScreenError(currentPath);
@@ -250,7 +246,6 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen>
           MainBottomNav(
             selectedIndex: widget.navigationShell.currentIndex,
             onTap: (index) => _onTabSelected(context, index),
-            profileInitial: profileInitial,
           ),
         ],
       ),

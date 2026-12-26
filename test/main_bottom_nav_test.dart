@@ -13,18 +13,16 @@ void main() {
           bottomNavigationBar: MainBottomNav(
             selectedIndex: 0,
             onTap: selectedIndexes.add,
-            profileInitial: 'A',
           ),
         ),
       ),
     );
 
     expect(find.text('Cart'), findsOneWidget);
-    expect(find.text('Profile'), findsOneWidget);
-    expect(find.text('A'), findsOneWidget);
-    expect(find.byKey(const Key('profile-nav-avatar')), findsOneWidget);
+    expect(find.text('Rewards'), findsOneWidget);
+    expect(find.byIcon(Icons.stars_rounded), findsOneWidget);
     expect(
-      tester.getTopLeft(find.byKey(const Key('profile-nav-avatar'))).dx,
+      tester.getTopLeft(find.text('Rewards')).dx,
       greaterThan(tester.getTopLeft(find.text('Cart')).dx),
     );
 
@@ -33,7 +31,7 @@ void main() {
       ('Menu', 1),
       ('Orders', 2),
       ('Cart', 3),
-      ('Profile', 4),
+      ('Rewards', 4),
     ]) {
       await tester.tap(find.text(entry.$1));
       expect(selectedIndexes.last, entry.$2);

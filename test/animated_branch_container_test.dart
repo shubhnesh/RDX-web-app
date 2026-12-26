@@ -187,7 +187,6 @@ void main() {
             bottomNavigationBar: MainBottomNav(
               selectedIndex: navigationShell.currentIndex,
               onTap: navigationShell.goBranch,
-              profileInitial: 'A',
             ),
           ),
           navigatorContainerBuilder: (context, navigationShell, children) =>
@@ -219,7 +218,7 @@ void main() {
       ('Menu', 1),
       ('Orders', 2),
       ('Cart', 3),
-      ('Profile', 4),
+      ('Rewards', 4),
       ('Home', 0),
     ]) {
       await tester.tap(find.text(entry.$1));
