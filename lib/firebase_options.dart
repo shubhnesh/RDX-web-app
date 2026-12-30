@@ -25,15 +25,9 @@ class DefaultFirebaseOptions {
       case TargetPlatform.iOS:
         return ios;
       case TargetPlatform.macOS:
-        throw UnsupportedError(
-          'DefaultFirebaseOptions have not been configured for macos - '
-          'you can reconfigure this by running the FlutterFire CLI again.',
-        );
+        return macos;
       case TargetPlatform.windows:
-        throw UnsupportedError(
-          'DefaultFirebaseOptions have not been configured for windows - '
-          'you can reconfigure this by running the FlutterFire CLI again.',
-        );
+        return windows;
       case TargetPlatform.linux:
         throw UnsupportedError(
           'DefaultFirebaseOptions have not been configured for linux - '
@@ -46,14 +40,24 @@ class DefaultFirebaseOptions {
     }
   }
 
+  // static const FirebaseOptions web = FirebaseOptions(
+  //   apiKey: 'AIzaSyBDm6pK-wqGnsmljWWSYv9JsEUJiq2F2yY',
+  //   appId: '1:953464873394:web:5556476da9d9bdd415c4ab',
+  //   messagingSenderId: '953464873394',
+  //   projectId: 'rdx-restaurant-3ca6c',
+  //   authDomain: 'rdx-restaurant-3ca6c.firebaseapp.com',
+  //   storageBucket: 'rdx-restaurant-3ca6c.firebasestorage.app',
+  //   measurementId: 'G-57ND8H31X2',
+  // );
+
   static const FirebaseOptions web = FirebaseOptions(
-    apiKey: 'AIzaSyBDm6pK-wqGnsmljWWSYv9JsEUJiq2F2yY',
-    appId: '1:953464873394:web:5556476da9d9bdd415c4ab',
-    messagingSenderId: '953464873394',
-    projectId: 'rdx-restaurant-3ca6c',
-    authDomain: 'rdx-restaurant-3ca6c.firebaseapp.com',
-    storageBucket: 'rdx-restaurant-3ca6c.firebasestorage.app',
-    measurementId: 'G-57ND8H31X2',
+    apiKey: "AIzaSyBDm6pK-wqGnsmljWWSYv9JsEUJiq2F2yY",
+    authDomain: "rdx-restaurant-3ca6c.firebaseapp.com",
+    projectId: "rdx-restaurant-3ca6c",
+    storageBucket: "rdx-restaurant-3ca6c.firebasestorage.app",
+    messagingSenderId: "953464873394",
+    appId: "1:953464873394:web:59e314202329926115c4ab",
+    measurementId: "G-16DP12M9SC",
   );
 
   static const FirebaseOptions android = FirebaseOptions(
@@ -63,13 +67,38 @@ class DefaultFirebaseOptions {
     projectId: 'rdx-restaurant-3ca6c',
     storageBucket: 'rdx-restaurant-3ca6c.firebasestorage.app',
   );
-
   static const FirebaseOptions ios = FirebaseOptions(
     apiKey: 'AIzaSyBlJN1QzzNFeidFHLfyOTEi0dX_g0MFksE',
-    appId: '1:953464873394:ios:a7471f23c5b79aea15c4ab',
+    appId: '1:953464873394:ios:3cf2880b1d7a855115c4ab',
     messagingSenderId: '953464873394',
     projectId: 'rdx-restaurant-3ca6c',
     storageBucket: 'rdx-restaurant-3ca6c.firebasestorage.app',
-    iosBundleId: 'com.restaurant.rdx',
+    androidClientId:
+        '953464873394-51q807din7jkci5fe3juqkl30l9fg149.apps.googleusercontent.com',
+    iosClientId:
+        '953464873394-b8hg5n5lt90g5fdnusp3v91t4evg6vb5.apps.googleusercontent.com',
+    iosBundleId: 'com.example.rdx',
+  );
+  static const FirebaseOptions macos = FirebaseOptions(
+    apiKey: 'AIzaSyBlJN1QzzNFeidFHLfyOTEi0dX_g0MFksE',
+    appId: '1:953464873394:ios:3cf2880b1d7a855115c4ab',
+    messagingSenderId: '953464873394',
+    projectId: 'rdx-restaurant-3ca6c',
+    storageBucket: 'rdx-restaurant-3ca6c.firebasestorage.app',
+    androidClientId:
+        '953464873394-51q807din7jkci5fe3juqkl30l9fg149.apps.googleusercontent.com',
+    iosClientId:
+        '953464873394-b8hg5n5lt90g5fdnusp3v91t4evg6vb5.apps.googleusercontent.com',
+    iosBundleId: 'com.example.rdx',
+  );
+
+  static const FirebaseOptions windows = FirebaseOptions(
+    apiKey: 'AIzaSyBDm6pK-wqGnsmljWWSYv9JsEUJiq2F2yY',
+    appId: '1:953464873394:web:c4385ff9db0a909615c4ab',
+    messagingSenderId: '953464873394',
+    projectId: 'rdx-restaurant-3ca6c',
+    authDomain: 'rdx-restaurant-3ca6c.firebaseapp.com',
+    storageBucket: 'rdx-restaurant-3ca6c.firebasestorage.app',
+    measurementId: 'G-613KYXWVY7',
   );
 }

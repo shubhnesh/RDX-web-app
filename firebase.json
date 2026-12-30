@@ -1,0 +1,25 @@
+{
+    "flutter": {
+        "platforms": {
+            "android": {
+                "default": {
+                    "projectId": "rdx-restaurant-3ca6c",
+                    "appId": "1:953464873394:android:35e0526250968a4215c4ab",
+                    "fileOutput": "android/app/google-services.json"
+                }
+            },
+            "dart": {
+                "lib/firebase_options.dart": {
+                    "projectId": "rdx-restaurant-3ca6c",
+                    "configurations": {
+                        "android": "1:953464873394:android:35e0526250968a4215c4ab",
+                        "ios": "1:953464873394:ios:3cf2880b1d7a855115c4ab",
+                        "macos": "1:953464873394:ios:3cf2880b1d7a855115c4ab",
+                        "web": "1:953464873394:web:59e314202329926115c4ab",
+                        "windows": "1:953464873394:web:c4385ff9db0a909615c4ab"
+                    }
+                }
+            }
+        }
+    }
+}

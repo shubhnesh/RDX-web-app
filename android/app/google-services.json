@@ -7,12 +7,17 @@
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:953464873394:android:35e0526250968a4215c4ab",
+        "mobilesdk_app_id": "1:953464873394:android:7cef3e3ef4eb501d15c4ab",
         "android_client_info": {
-          "package_name": "com.restaurant.rdx"
+          "package_name": "com.example.rdx_admin"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "953464873394-2jpcnj0ve26mubnp8kk28t701joc34iu.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyB7nP11O39NLHhL4BXNj3YcbyCEv0MKeoI"
@@ -20,7 +25,63 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "953464873394-2jpcnj0ve26mubnp8kk28t701joc34iu.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "953464873394-b8hg5n5lt90g5fdnusp3v91t4evg6vb5.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.rdx"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:953464873394:android:35e0526250968a4215c4ab",
+        "android_client_info": {
+          "package_name": "com.restaurant.rdx"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "953464873394-51q807din7jkci5fe3juqkl30l9fg149.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.restaurant.rdx",
+            "certificate_hash": "edd43ab23dd9d819d0192241d2c564be3c4da95e"
+          }
+        },
+        {
+          "client_id": "953464873394-2jpcnj0ve26mubnp8kk28t701joc34iu.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB7nP11O39NLHhL4BXNj3YcbyCEv0MKeoI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "953464873394-2jpcnj0ve26mubnp8kk28t701joc34iu.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "953464873394-b8hg5n5lt90g5fdnusp3v91t4evg6vb5.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.rdx"
+              }
+            }
+          ]
         }
       }
     }
