@@ -1,28 +1,22 @@
 {
-    "rewrites": [
+  "headers": [
+    {
+      "source": "/flutter_bootstrap.js",
+      "headers": [
         {
-            "source": "/((?!assets/).*)",
-            "destination": "/index.html"
+          "key": "Cache-Control",
+          "value": "no-cache"
         }
-    ],
-    "headers": [
+      ]
+    },
+    {
+      "source": "/main.dart.js",
+      "headers": [
         {
-            "source": "/flutter_bootstrap.js",
-            "headers": [
-                {
-                    "key": "Cache-Control",
-                    "value": "no-cache"
-                }
-            ]
-        },
-        {
-            "source": "/main.dart.js",
-            "headers": [
-                {
-                    "key": "Cache-Control",
-                    "value": "no-cache"
-                }
-            ]
+          "key": "Cache-Control",
+          "value": "no-cache"
         }
-    ]
+      ]
+    }
+  ]
 }
