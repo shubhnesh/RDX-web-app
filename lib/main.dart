@@ -25,18 +25,18 @@ Future<void> main() async {
         debugPrint('[Startup] Flutter binding and error handler initialized');
         await _initializeApp();
       } catch (error, stackTrace) {
-        ErrorHandler.handle(
-          error,
-          stackTrace: stackTrace,
-          context: 'App startup',
-          operation: 'initialize app',
-        );
-        if (Firebase.apps.isEmpty) {
-          _runStartupFailureApp();
-        } else {
-          _runMainApp();
-        }
-      }
+  debugPrint('[Startup] Fatal app startup error: $error');
+  debugPrintStack(stackTrace: stackTrace);
+
+  ErrorHandler.handle(
+    error,
+    stackTrace: stackTrace,
+    context: 'App startup',
+    operation: 'initialize app',
+  );
+
+  _runStartupFailureApp();
+}
     },
     (error, stackTrace) {
       debugPrint('[Startup] Uncaught zone error: $error');
@@ -134,20 +134,20 @@ Future<void> _initializeApp() async {
     debugPrint('[Startup] Running main app');
     _runMainApp();
   } catch (error, stackTrace) {
-    debugPrint('[Startup] FATAL startup error in "$startupOperation": $error');
-    debugPrintStack(stackTrace: stackTrace);
-    ErrorHandler.handle(
-      error,
-      stackTrace: stackTrace,
-      context: 'App startup',
-      operation: startupOperation,
-    );
-    if (Firebase.apps.isEmpty) {
-      _runStartupFailureApp();
-    } else {
-      _runMainApp();
-    }
-  }
+  debugPrint(
+    '[Startup] FATAL startup error in "$startupOperation": $error',
+  );
+  debugPrintStack(stackTrace: stackTrace);
+
+  ErrorHandler.handle(
+    error,
+    stackTrace: stackTrace,
+    context: 'App startup',
+    operation: startupOperation,
+  );
+
+  _runStartupFailureApp();
+}
 }
 
 bool _mainAppStarted = false;
